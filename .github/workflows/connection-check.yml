@@ -1,0 +1,58 @@
+name: Nirvana connection check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check Gemini and Telegram safely
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          key, token = os.getenv('GEMINI_API_KEY', ''), os.getenv('TELEGRAM_BOT_TOKEN', '')
+          if not key or not token:
+              print('ERROR: GEMINI_API_KEY or TELEGRAM_BOT_TOKEN is missing.'); sys.exit(1)
+          def get(url, headers=None):
+              try:
+                  req = urllib.request.Request(url, headers=headers or {})
+                  with urllib.request.urlopen(req, timeout=25) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as e:
+                  print('Request failed with HTTP status', e.code); return None
+              except Exception:
+                  print('Request failed: network or service error.'); return None
+          models = get('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {'x-goog-api-key': key})
+          if not models or 'models' not in models:
+              print('GEMINI: connection failed'); sys.exit(1)
+          names = [m.get('name', '') for m in models['models']]
+          print('GEMINI: API connection OK')
+          print('GEMINI: 2.5 Flash available =', any(n == 'models/gemini-2.5-flash' for n in names))
+          base = 'https://api.telegram.org/bot' + token + '/'
+          me = get(base + 'getMe')
+          if not me or not me.get('ok'):
+              print('TELEGRAM: bot connection failed'); sys.exit(1)
+          print('TELEGRAM: bot connection OK')
+          print('TELEGRAM: username =', me['result'].get('username', 'unknown'))
+          updates = get(base + 'getUpdates?timeout=0&limit=100')
+          if not updates or not updates.get('ok'):
+              print('TELEGRAM: unable to read updates (a webhook may be set)'); sys.exit(1)
+          ids = set()
+          for item in updates.get('result', []):
+              msg = item.get('message', {})
+              chat, sender = msg.get('chat', {}), msg.get('from', {})
+              if chat.get('type') == 'private' and chat.get('id') == sender.get('id') and str(msg.get('text','')).startswith('/start'):
+                  ids.add(chat['id'])
+          if len(ids) == 1:
+              print('TELEGRAM: one private /start chat found. Chat ID =', next(iter(ids)))
+          elif len(ids) == 0:
+              print('TELEGRAM: no private /start message found; send /start to your bot and rerun.')
+          else:
+              print('TELEGRAM: multiple private /start chats found; pairing needs manual verification.')
+              print('TELEGRAM: candidate IDs =', ', '.join(map(str, sorted(ids))))
+          PY
