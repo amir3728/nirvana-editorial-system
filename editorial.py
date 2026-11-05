@@ -145,6 +145,7 @@ def json_response(text, stage='unknown'):
         if text.startswith('```') and text.rstrip().endswith('```'):
             text=re.sub(r'^```(?:json)?\s*|\s*```$', '', text.strip())
         out=json.loads(text)
+        if isinstance(out,list) and out and isinstance(out[0],dict): out=out[0]
         if not isinstance(out,dict): raise ValueError('Expected object')
         return out
     except Exception as e: raise Stop('Invalid AI JSON at '+stage+' ('+type(e).__name__+', length '+str(len(text))+'); no draft created') from None
