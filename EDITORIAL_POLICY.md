@@ -1,0 +1,52 @@
+# Nirvana editorial rules
+
+## Writing
+- Write in English with full technical depth when useful.
+- Serve a beginner in the opening paragraph: explain practical usefulness and the
+  relevant distinction, or the practical question the article answers.
+- Give useful information in the first one or two sentences. Avoid generic
+  introductions about the importance of procurement or selecting materials.
+- Introduce and define the subject next, then gradually explain terminology,
+  mechanisms, raw materials, tests and standards.
+- Define unfamiliar terms at first use. Do not substitute unsupported
+  simplifications for accurate technical distinctions.
+- Apply this approach in drafting and both AI editorial passes, not only in
+  articles about porcelain. AI review is not a factual guarantee.
+
+## AI routing and runtime
+- Current text route: Gemini, then optional OpenRouter `openrouter/free`.
+- The same route applies to topic selection, source assessment, writing and review.
+- Configure the optional key only as a GitHub Actions secret.
+- One attempt per provider per stage, with a hard limit of 10 model requests per
+  run. A provider that fails is skipped for the rest of that run.
+- No automatic paid models or paid plugins. No long retry/sleep loops.
+- A backup response must pass the same JSON, article, source and approval gates.
+- No backup may manufacture missing sources or substitute ungrounded content for
+  a required grounded-search response.
+- OpenRouter is optional and is not operational until its key and a hosted test
+  are completed. Its free router does not guarantee a particular underlying model.
+
+## Images
+- No externally hotlinked images in published articles.
+- Images are optional. Publish no image rather than an irrelevant, misleading,
+  visibly flawed or unreviewed image.
+- The current pilot does not generate or attach images; its HTML validator
+  rejects image tags. The following are requirements for a future image stage,
+  not implemented image checks.
+- Prefer suitable company-owned images with confirmed usage rights.
+- Generated images must be relevant and must not masquerade as real Nirvana
+  products, factories or completed projects.
+- Store an accepted image in the site's own WordPress media library.
+- Proposed default for blog images: WebP, longest edge at most 1280 px, target
+  80–150 KiB and a maximum of 150 KiB. Verify dimensions and actual bytes.
+- Allow at most one generation attempt and two local compression attempts.
+  If relevance, visual quality, rights or size cannot be confirmed, omit the image.
+- Do not generate an image during Telegram polling. Generate at most once per
+  article version and reuse it.
+- Any future image-model stage requires its own tested free backup or a
+  company-owned-image/no-image fallback, rather than unlimited retries.
+
+## Publication
+- Keep the existing explicit Telegram approval gate for the exact article version.
+- Hold drafts with unresolved factual issues. Do not enable scheduling before
+  end-to-end verification and budget checks.
