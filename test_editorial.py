@@ -1,4 +1,4 @@
-import copy, sys, unittest
+import copy, os, sys, unittest
 from unittest.mock import patch
 sys.path.insert(0, __import__('os').path.dirname(__file__))
 import editorial as e
@@ -9,6 +9,52 @@ def callback(action, post=POST, sender=55, sig=None):
     return {'id':'callback','from':{'id':sender},'message':{'chat':{'id':55,'type':'private'}},'data':f'{action}:13:{sig or e.fingerprint(post)}'}
 
 class Tests(unittest.TestCase):
+    def setUp(self):
+        e._model_requests=0
+        e._unavailable_providers.clear()
+    def test_backup_not_called_when_primary_works(self):
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'primary_model',return_value=('{"ok":true}',{})),patch.object(e,'backup_model') as backup:
+            e.gemini('test',json_mode=True)
+            backup.assert_not_called()
+            self.assertEqual(e._model_requests,1)
+    def test_primary_failure_uses_backup_without_waiting(self):
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'primary_model',side_effect=e.Stop('Gemini returned HTTP 429')) as primary,patch.object(e,'backup_model',return_value=('{"ok":true}',{})) as backup:
+            e.gemini('test',json_mode=True)
+            e.gemini('next stage',json_mode=True)
+            self.assertEqual(primary.call_count,1)
+            self.assertEqual(backup.call_count,2)
+            self.assertEqual(e._model_requests,3)
+    def test_invalid_primary_json_uses_backup(self):
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'primary_model',return_value=('invalid',{})),patch.object(e,'backup_model',return_value=('{"ok":true}',{})) as backup:
+            e.gemini('test',json_mode=True)
+            backup.assert_called_once()
+    def test_no_backup_key_stops_safely(self):
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':''}),patch.object(e,'primary_model',side_effect=e.Stop('primary unavailable')),patch.object(e,'backup_model') as backup:
+            with self.assertRaises(e.Stop): e.gemini('test')
+            backup.assert_not_called()
+    def test_both_providers_fail_without_retry_loop(self):
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'primary_model',side_effect=e.Stop('primary unavailable')) as primary,patch.object(e,'backup_model',side_effect=e.Stop('backup unavailable')) as backup:
+            for _ in range(2):
+                with self.assertRaises(e.Stop): e.gemini('test')
+            primary.assert_called_once(); backup.assert_called_once()
+    def test_grounding_never_replaced_with_ungrounded_backup(self):
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'primary_model',side_effect=e.Stop('primary unavailable')),patch.object(e,'backup_model') as backup:
+            with self.assertRaises(e.Stop): e.gemini('test',search=True)
+            backup.assert_not_called()
+    def test_request_budget_stops_before_network(self):
+        e._model_requests=e.MAX_MODEL_REQUESTS
+        with patch.object(e,'primary_model') as primary:
+            with self.assertRaises(e.Stop): e.gemini('test')
+            primary.assert_not_called()
+    def test_backup_request_is_free_router_only(self):
+        response={'choices':[{'finish_reason':'stop','message':{'content':'{"ok":true}'}}]}
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})) as request:
+            e.backup_model('test',json_mode=True)
+            payload=request.call_args.args[1]
+            self.assertEqual(payload['model'],'openrouter/free')
+            self.assertNotIn('models',payload)
+            self.assertNotIn('plugins',payload)
+            self.assertEqual(payload['response_format'],{'type':'json_object'})
     def test_fingerprint_changes_after_edit(self):
         p=copy.deepcopy(POST); p['content']['raw']+='changed'
         self.assertNotEqual(e.fingerprint(p),e.fingerprint(POST))
@@ -42,7 +88,7 @@ class Tests(unittest.TestCase):
     def test_article_rejects_script_and_unapproved_links(self):
         base={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','rationale':'r','article_html':'<p>'+('word '*410)+'</p>'}
         e.validate_article(base,[])
-        for suffix in ('<script>alert(1)</script>','<a href="https://evil.test/">x</a>'):
+        for suffix in ('<script>alert(1)</script>','<a href="https://evil.test/">x</a>','<img src="https://external.test/image.webp">'):
             with self.assertRaises(e.Stop): e.validate_article({**base,'article_html':base['article_html']+suffix},[])
 
 if __name__=='__main__': unittest.main()
