@@ -1,0 +1,42 @@
+name: Research connectivity check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check free search and source access
+        run: |
+          python3 - <<'PY'
+          from editorial import fetch_public, Stop
+          from html.parser import HTMLParser
+          from urllib.parse import urlencode, parse_qs, urlparse
+          class Links(HTMLParser):
+              def __init__(self): super().__init__(); self.urls=[]
+              def handle_starttag(self,tag,attrs):
+                  d=dict(attrs)
+                  if tag=='a' and 'result-link' in d.get('class','').split():
+                      self.urls += parse_qs(urlparse(d.get('href','')).query).get('uddg',[])
+          try:
+              _,body,_=fetch_public('https://lite.duckduckgo.com/lite/?'+urlencode({'q':'porcelain ceramic tile water absorption technical standards ISO'}))
+              p=Links(); p.feed(body); print('Search result links:',len(p.urls))
+              if not p.urls: raise SystemExit('No search links available; automation not ready')
+              count=0; domains=set()
+              for u in p.urls[:12]:
+                  h=urlparse(u).hostname or ''
+                  if any(x in h for x in ('wikipedia.org','scribd.com','wikiwand.com','dictionary')) or u.lower().endswith('.pdf'): continue
+                  try:
+                      final,body,_=fetch_public(u); host=urlparse(final).hostname or ''
+                      if len(body)>500 and host not in domains:
+                          print('Accessible candidate:',host); domains.add(host); count+=1
+                  except Stop: continue
+                  if count>=3: break
+              print('Accessible distinct candidates:',count)
+              if count<2: raise SystemExit('Insufficient source access; automation not ready')
+          except Stop: raise SystemExit('Search unavailable; automation not ready')
+          PY
