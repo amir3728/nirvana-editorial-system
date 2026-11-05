@@ -41,7 +41,8 @@ def api(url, payload=None, headers=None, method=None):
         with urlopen(Request(url, data=data, headers=hs, method=method), timeout=45) as r:
             return json.load(r), r.headers
     except HTTPError as e:
-        raise Stop('Remote API returned HTTP ' + str(e.code)) from None
+        target = ('WordPress ' + urlparse(url).path) if url.startswith(WP) else ('Gemini' if 'generativelanguage.googleapis.com' in urlparse(url).netloc else 'Telegram')
+        raise Stop(target + ' returned HTTP ' + str(e.code)) from None
     except Exception:
         raise Stop('Remote API/network request failed') from None
 
