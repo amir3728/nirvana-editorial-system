@@ -13,6 +13,17 @@
 - Apply this approach in drafting and both AI editorial passes, not only in
   articles about porcelain. AI review is not a factual guarantee.
 
+## Conversion and on-page SEO
+- Close each article with one brief, topic-specific invitation linked to a verified
+  internal contact or relevant product page. Avoid unsupported promises or pushy copy.
+- Use accurate, descriptive titles and meta descriptions, natural topic terminology,
+  useful headings and contextual internal links. Do not optimize for a plugin score
+  at the expense of usefulness, or invent search volumes, difficulty or ranking results.
+- The automated pilot proposes SEO metadata but does not yet save Rank Math fields.
+  Snippet fields set manually on a pilot draft are not evidence of automated integration.
+- Assess indexing, canonical tags, structured data and performance separately on
+  the eventual public page; draft text alone cannot establish search performance.
+
 ## AI routing and runtime
 - Current text route: Gemini, then optional OpenRouter `openrouter/free`.
 - The same route applies to topic selection, source assessment, writing and review.
@@ -23,8 +34,9 @@
 - A backup response must pass the same JSON, article, source and approval gates.
 - No backup may manufacture missing sources or substitute ungrounded content for
   a required grounded-search response.
-- OpenRouter is optional and is not operational until its key and a hosted test
-  are completed. Its free router does not guarantee a particular underlying model.
+- OpenRouter is optional. Its key and an isolated hosted fallback test were verified;
+  this is not an end-to-end article-quality test. The free router does not guarantee
+  a particular underlying model.
 
 ## Images
 - No externally hotlinked images in published articles.
