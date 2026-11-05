@@ -21,6 +21,11 @@ class Tests(unittest.TestCase):
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=p),patch.object(e,'wp') as write,patch.object(e,'send') as send:
             e.callback(callback('a'),7)
             write.assert_not_called(); send.assert_called_once()
+    def test_held_post_cannot_publish(self):
+        p=copy.deepcopy(POST); p['title']['raw']=e.HOLD+p['title']['raw']
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=p),patch.object(e,'wp') as write,patch.object(e,'send'):
+            e.callback(callback('a',post=p),7); write.assert_not_called()
+        with self.assertRaises(e.Stop): e.wait_for_review(p)
     def test_other_authors_never_publish(self):
         p=copy.deepcopy(POST); p['author']=9
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=p),patch.object(e,'wp') as write,patch.object(e,'send'):
