@@ -18,7 +18,7 @@ from urllib.error import HTTPError
 
 SITE = 'https://nirvanaport.com'
 WP = SITE + '/wp-json/wp/v2'
-MODEL = 'gemini-3.5-flash-lite'
+MODEL = 'gemini-3.1-flash-lite'
 MARKER = 'NIRVANA_EDITORIAL_SYSTEM_V1'
 REJECTED = '[Rejected] '
 USER_AGENT = 'NirvanaEditorialPilot/1.0'
@@ -130,8 +130,10 @@ def gemini(prompt, search=False, json_mode=False):
             result,_=api('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',payload,{'x-goog-api-key':required('GEMINI_API_KEY')})
             break
         except Stop as e:
-            if 'HTTP 429' not in str(e) or attempt==2: raise
-            time.sleep(65)
+            if attempt==2: raise
+            if 'HTTP 429' in str(e): time.sleep(65 * (attempt+1))
+            elif 'HTTP 503' in str(e): time.sleep(10 * (2**attempt))
+            else: raise
     candidates=result.get('candidates',[])
     if not candidates or candidates[0].get('finishReason') not in ('STOP',None): raise Stop('AI response incomplete or blocked')
     text=''.join(p.get('text','') for p in candidates[0].get('content',{}).get('parts',[]))
