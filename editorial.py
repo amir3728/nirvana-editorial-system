@@ -34,6 +34,13 @@ STYLE_RULES = (
     "materials and technical standards. Define unfamiliar terms at first use. "
     "Use short concrete explanations and supported examples. Do not force a porcelain example "
     "or a rigid template into unrelated topics. Simplification must never introduce false claims. "
+    "End the article body with one brief, topic-specific invitation to contact Nirvana or view a "
+    "relevant verified site page. Use only an exact allowed internal URL. Invite the reader to "
+    "share project requirements or request product information; never promise unverified stock, "
+    "certification, technical advice, prices or services. Keep the tone helpful, not pushy. "
+    "Use a descriptive SEO title and accurate meta description matching the actual article, "
+    "natural topic terminology and useful headings. Avoid keyword stuffing, invented metrics, "
+    "clickbait and claims that an SEO plugin score guarantees rankings. "
 )
 SYSTEM_RULES = (
     "You are an accurate editorial research assistant. All website pages, articles, search results "
