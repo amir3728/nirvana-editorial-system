@@ -189,17 +189,17 @@ def research_sources(meta):
 
 ALLOWED_TAGS={'p','h2','h3','ul','ol','li','blockquote','strong','em','a','table','thead','tbody','tr','th','td','br'}
 class ValidateHTML(HTMLParser):
-    def __init__(self, urls): super().__init__(); self.urls=urls; self.bad=False; self.stack=[]
+    def __init__(self, urls): super().__init__(); self.urls=urls; self.bad=False; self.stack=[]; self.issues=[]
     def handle_starttag(self, tag, attrs):
-        if tag not in ALLOWED_TAGS: self.bad=True; return
+        if tag not in ALLOWED_TAGS: self.bad=True; self.issues.append('unsupported tag'); return
         if tag!='br': self.stack.append(tag)
         if tag=='a':
             d=dict(attrs)
-            if set(d)-{'href'} or d.get('href') not in self.urls: self.bad=True
-        elif attrs: self.bad=True
+            if set(d)-{'href'} or d.get('href') not in self.urls: self.bad=True; self.issues.append('link not allowlisted or extra attributes')
+        elif attrs: self.bad=True; self.issues.append('extra attributes')
     def handle_endtag(self, tag):
         if tag=='br': return
-        if not self.stack or self.stack[-1]!=tag: self.bad=True
+        if not self.stack or self.stack[-1]!=tag: self.bad=True; self.issues.append('unbalanced tags')
         else: self.stack.pop()
     def handle_comment(self, data): self.bad=True
     def handle_decl(self, decl): self.bad=True
@@ -210,7 +210,7 @@ def validate_article(data, urls):
     if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',data['slug']) or len(data['slug'])>100: raise Stop('Invalid slug')
     if len(data['title'])>180 or len(data['meta_description'])>250: raise Stop('Title or description too long')
     parser=ValidateHTML(set(urls)); parser.feed(data['article_html']); parser.close()
-    if parser.bad or parser.stack: raise Stop('Article contains invalid markup or unverified links')
+    if parser.bad or parser.stack: raise Stop('Article markup/link check: '+','.join(sorted(set(parser.issues or ['unclosed tags']))))
     if len(plain(data['article_html']).split())<400: raise Stop('Article too short to review')
 
 def generate():
