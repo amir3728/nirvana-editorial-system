@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editorial:
-    if: github.event_name == 'workflow_dispatch' || vars.NIRVANA_AUTOMATION_ENABLED == 'true'
+    if: github.event_name == 'workflow_dispatch' || vars.NIRVANA_AUTOMATION_ENABLED == 'true' || (vars.NIRVANA_POLLING_ENABLED == 'true' && github.event.schedule == '7,37 * * * *')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
