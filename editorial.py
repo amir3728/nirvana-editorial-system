@@ -21,6 +21,7 @@ WP = SITE + '/wp-json/wp/v2'
 MODEL = 'gemini-3.1-flash-lite'
 MARKER = 'NIRVANA_EDITORIAL_SYSTEM_V1'
 REJECTED = '[Rejected] '
+HOLD = '[Needs verification] '
 USER_AGENT = 'NirvanaEditorialPilot/1.0'
 
 class Stop(Exception):
@@ -165,6 +166,7 @@ def digest_inventory(rows):
     return [{'title':plain(title(p)), 'url':p.get('link',''), 'status':p.get('status','publish'), 'excerpt':plain(raw(p))[:3500]} for p in rows]
 
 def wait_for_review(post, extra=''):
+    if title(post).startswith(HOLD): raise Stop('Draft held for source verification; do not approve')
     if post.get('status') != 'draft': raise Stop('Review target is not a draft')
     token=fingerprint(post); pid=post['id']
     preview=SITE+'/?p='+str(pid)+'&preview=true'
@@ -287,6 +289,7 @@ def callback(cb, uid):
     if not m: return
     action,pid,signature=m.groups(); p=current_post(int(pid))
     if not is_ours(p,uid): send('این نوشته متعلق به سیستم نیست و تغییری انجام نشد.'); return
+    if title(p).startswith(HOLD): send('این پیش‌نویس برای بررسی منابع متوقف شده است و منتشر نمی‌شود.'); return
     if p.get('status')=='publish': send('این نوشته قبلاً منتشر شده است: '+p.get('link','')); return
     if p.get('status')!='draft' or title(p).startswith(REJECTED): send('این پیش‌نویس دیگر منتظر تأیید نیست.'); return
     if fingerprint(p)!=signature:
