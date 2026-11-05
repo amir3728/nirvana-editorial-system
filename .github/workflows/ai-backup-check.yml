@@ -1,0 +1,34 @@
+name: AI backup connectivity check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run safety tests
+        run: python3 test_editorial.py
+      - name: Test real free backup with simulated primary outage
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import editorial as e
+          def offline(*args, **kwargs):
+              raise e.Stop('Intentional primary outage for isolated backup test')
+          e.primary_model = offline
+          try:
+              text, _ = e.gemini('Return only a JSON object with exactly one field: "status" equal to "ok". This is a connectivity test, not an article.', json_mode=True)
+              assert e.json_response(text, 'backup connectivity') == {'status': 'ok'}
+              assert e._model_requests == 2
+              assert 'Gemini' in e._unavailable_providers
+              print('PASS: actual OpenRouter free response and automatic fallback validated. No WordPress or Telegram credentials provided; no article created or published.')
+          except e.Stop as exc:
+              print('SAFE STOP:', str(exc))
+              raise SystemExit(1)
+          PY
