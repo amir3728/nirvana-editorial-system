@@ -71,6 +71,20 @@ def required(name):
         raise Stop('Missing required configuration: ' + name)
     return value
 
+def openrouter_error_type(error):
+    """Read only a documented, allowlisted error category; never surface body text."""
+    allowed={'context_length_exceeded','max_tokens_exceeded','token_limit_exceeded',
+             'string_too_long','invalid_request','invalid_prompt','not_found',
+             'precondition_failed','payload_too_large','unprocessable',
+             'content_policy_violation','refusal','rate_limit_exceeded',
+             'authentication','provider_overloaded','provider_unavailable',
+             'timeout','server','unmapped'}
+    try:
+        body=json.loads(error.read(65536))
+        value=body.get('error',{}).get('metadata',{}).get('error_type')
+        return value if isinstance(value,str) and value in allowed else ''
+    except Exception: return ''
+
 def api(url, payload=None, headers=None, method=None):
     hs = {'User-Agent': USER_AGENT, **(headers or {})}
     data = None
@@ -82,7 +96,8 @@ def api(url, payload=None, headers=None, method=None):
             return json.load(r), r.headers
     except HTTPError as e:
         target = ('WordPress ' + urlparse(url).path) if url.startswith(WP) else ('Gemini' if urlparse(url).hostname == 'generativelanguage.googleapis.com' else ('OpenRouter' if urlparse(url).hostname == 'openrouter.ai' else 'Telegram'))
-        raise Stop(target + ' returned HTTP ' + str(e.code)) from None
+        category=openrouter_error_type(e) if urlparse(url).hostname=='openrouter.ai' else ''
+        raise Stop(target + ' returned HTTP ' + str(e.code) + ((' (type: '+category+')') if category else '')) from None
     except Exception:
         raise Stop('Remote API/network request failed') from None
 
