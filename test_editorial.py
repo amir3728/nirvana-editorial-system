@@ -75,6 +75,24 @@ class Tests(unittest.TestCase):
         with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})):
             with self.assertRaises(e.Stop) as caught: e.backup_model('test')
             self.assertIn('other or missing',str(caught.exception));self.assertNotIn('untrusted-secret-text',str(caught.exception))
+    def test_openrouter_http_error_reports_only_allowlisted_type(self):
+        from urllib.error import HTTPError
+        import io, json
+        body={'error':{'message':'private body should never appear','metadata':{'error_type':'context_length_exceeded','raw':'private prompt'}}}
+        err=HTTPError('https://openrouter.ai/api/v1/chat/completions',400,'Bad Request',{},io.BytesIO(json.dumps(body).encode()))
+        with patch.object(e,'urlopen',side_effect=err):
+            with self.assertRaises(e.Stop) as caught: e.api('https://openrouter.ai/api/v1/chat/completions',{})
+        self.assertIn('HTTP 400 (type: context_length_exceeded)',str(caught.exception))
+        self.assertNotIn('private',str(caught.exception))
+    def test_openrouter_http_error_never_echoes_untrusted_type(self):
+        from urllib.error import HTTPError
+        import io, json
+        for body in ({'error':{'metadata':{'error_type':'untrusted-secret'}}}, {'error':{'metadata':None}}, 'bad-json'):
+            raw=body if isinstance(body,str) else json.dumps(body)
+            err=HTTPError('https://openrouter.ai/api/v1/chat/completions',400,'Bad Request',{},io.BytesIO(raw.encode()))
+            with patch.object(e,'urlopen',side_effect=err):
+                with self.assertRaises(e.Stop) as caught: e.api('https://openrouter.ai/api/v1/chat/completions',{})
+            self.assertEqual(str(caught.exception),'OpenRouter returned HTTP 400')
     def test_backup_usage_logs_only_bounded_numeric_metadata(self):
         response={'usage':{'prompt_tokens':123,'completion_tokens':456,'completion_tokens_details':{'reasoning_tokens':400},'secret':'never-log-me'},'choices':[{'finish_reason':'length','message':{'content':'private-generated-text'}}]}
         with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})),patch('builtins.print') as output:
