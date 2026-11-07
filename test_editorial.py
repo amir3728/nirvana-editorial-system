@@ -120,6 +120,11 @@ class Tests(unittest.TestCase):
     def test_research_results_interleave_and_deduplicate(self):
         groups=[[('https://a.example/1','a'),('https://b.example/2','b')],[('https://a.example/1','dup'),('https://c.example/3','c')],[('https://d.example/4','d'),('https://nirvanaport.com/a','self')]]
         self.assertEqual([u for u,_ in e.interleave_candidates(groups)],['https://a.example/1','https://d.example/4','https://b.example/2','https://c.example/3'])
+    def test_curated_sources_are_topic_matched_not_global(self):
+        self.assertEqual(len(e.curated_candidates('Understanding Tile Caliber and Shade Variation')),1)
+        self.assertEqual(len(e.curated_candidates('Rectified and Calibrated Tile Explained')),1)
+        self.assertEqual(e.curated_candidates('Porcelain Tile Water Absorption'),[])
+        self.assertEqual(e.topic_search_anchor('Understanding Calibrated Tile for Buyers'),'Calibrated Tile')
     def test_duplicate_topic_can_retry_once_but_not_repeat(self):
         json=__import__('json'); rows=[{'title':'Porcelain Tile Specifications: A Practical Buyer’s Guide'}]
         repeated={'topic':'Interpreting Porcelain Tile Technical Specifications'}; good={'topic':'Choosing Tile Size and Finish'}
