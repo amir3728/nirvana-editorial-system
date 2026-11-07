@@ -160,6 +160,10 @@ class Tests(unittest.TestCase):
         data={'candidates':[{'source_index':1,'role':'manufacturer','identity_quote':'A wholly fabricated publisher identity','relevance_quote':'A wholly fabricated product explanation'}, {'source_index':0,'role':'manufacturer','identity_quote':'A manufacturer produces tiles','relevance_quote':'tiles with reliably measured dimensions.'}]}
         with patch.object(e,'gemini',return_value=(json.dumps(data),{})),patch('builtins.print'):
             self.assertEqual(e.verify_primary_identity([0,1],sources),[0])
+    def test_primary_candidates_add_only_selected_first_party_context(self):
+        sources=[{'identity_text':'first-party context'}, {'identity_text':'unselected context'}, {'text':'other selected'}]
+        self.assertEqual(e.primary_candidates([2],[0,2],sources),[0,2])
+        self.assertEqual(e.primary_candidates([],[2],sources),[])
     def test_primary_identity_format_retry_is_bounded_and_exact(self):
         json=__import__('json');sources=[{'text':'A manufacturer produces tiles with reliably measured dimensions.'}]
         good={'candidates':[{'source_index':0,'role':'manufacturer','identity_quote':'A manufacturer produces tiles','relevance_quote':'tiles with reliably measured dimensions.'}]}
