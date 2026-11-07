@@ -123,6 +123,7 @@ class Tests(unittest.TestCase):
     def test_curated_sources_are_topic_matched_not_global(self):
         self.assertEqual(len(e.curated_candidates('Understanding Tile Caliber and Shade Variation')),1)
         self.assertEqual(len(e.curated_candidates('Rectified and Calibrated Tile Explained')),1)
+        self.assertEqual(len(e.curated_candidates('Tile Calibration and Rectification Processes')),1)
         self.assertEqual(e.curated_candidates('Porcelain Tile Water Absorption'),[])
         self.assertEqual(e.topic_search_anchor('Understanding Calibrated Tile for Buyers'),'Calibrated Tile')
     def test_duplicate_topic_can_retry_once_but_not_repeat(self):
