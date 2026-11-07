@@ -64,6 +64,27 @@ class Tests(unittest.TestCase):
         with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})):
             with self.assertRaises(e.Stop) as caught: e.backup_model('test')
             self.assertIn('other or missing',str(caught.exception));self.assertNotIn('untrusted-secret-text',str(caught.exception))
+    def test_backup_usage_logs_only_bounded_numeric_metadata(self):
+        response={'usage':{'prompt_tokens':123,'completion_tokens':456,'completion_tokens_details':{'reasoning_tokens':400},'secret':'never-log-me'},'choices':[{'finish_reason':'length','message':{'content':'private-generated-text'}}]}
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})),patch('builtins.print') as output:
+            with self.assertRaises(e.Stop): e.backup_model('private-prompt')
+        printed=' '.join(str(c) for c in output.call_args_list)
+        for expected in ('prompt_tokens','completion_tokens','reasoning_tokens','visible_characters','123','456','400'): self.assertIn(expected,printed)
+        for secret in ('never-log-me','private-generated-text','private-prompt','test-placeholder'): self.assertNotIn(secret,printed)
+    def test_backup_usage_rejects_untrusted_values(self):
+        response={'usage':{'prompt_tokens':True,'completion_tokens':'injected-secret','completion_tokens_details':{'reasoning_tokens':-1}},'choices':[{'message':{'content':None}}]}
+        with patch('builtins.print') as output: e.log_backup_usage(response); output.assert_not_called()
+    def test_bounded_context_preserves_complete_json_and_evidence(self):
+        json=__import__('json'); data={'site':{'name':'کاشی'},'sources':[{'text':'exact evidence'}],'allowed_links':['https://example.org/']}
+        encoded=e.bounded_context(data,1000,'Article'); self.assertEqual(json.loads(encoded),data)
+    def test_bounded_context_fails_closed_not_partial_json(self):
+        data={'site':'x'*100,'sources':[{'text':'evidence'}],'allowed_links':['https://example.org/']}
+        with self.assertRaisesRegex(e.Stop,'Article context exceeds safe size limit'): e.bounded_context(data,50,'Article')
+        self.assertEqual(__import__('json').loads(e.bounded_context(data,1000,'Article')),data)
+    def test_bounded_context_limit_is_inclusive(self):
+        json=__import__('json'); data={'text':'کاشی'}; size=len(json.dumps(data,ensure_ascii=False))
+        self.assertEqual(json.loads(e.bounded_context(data,size,'Topic')),data)
+        with self.assertRaises(e.Stop): e.bounded_context(data,size-1,'Topic')
     def test_fingerprint_changes_after_edit(self):
         p=copy.deepcopy(POST); p['content']['raw']+='changed'
         self.assertNotEqual(e.fingerprint(p),e.fingerprint(POST))
