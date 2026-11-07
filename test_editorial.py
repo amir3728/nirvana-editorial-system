@@ -122,6 +122,29 @@ class Tests(unittest.TestCase):
         with patch.object(e,'gemini',side_effect=[(json.dumps(repeated),{}),(json.dumps(repeated),{})]) as model,patch('builtins.print'):
             with self.assertRaises(e.Stop):e.choose_topic('brief',rows)
             self.assertEqual(model.call_count,2)
+    def test_primary_identity_needs_exact_identity_and_relevance(self):
+        json=__import__('json');sources=[{'text':'This manufacturer makes porcelain tiles and publishes product dimensional data.'}]
+        candidate={'candidates':[{'source_index':0,'role':'manufacturer','identity_quote':'This manufacturer makes porcelain tiles','relevance_quote':'publishes product dimensional data.'}]}
+        with patch.object(e,'gemini',return_value=(json.dumps(candidate),{})),patch('builtins.print'):
+            self.assertEqual(e.verify_primary_identity([0],sources),[0])
+        candidate['candidates'][0]['identity_quote']='a wholly fabricated manufacturer identity quotation'
+        with patch.object(e,'gemini',return_value=(json.dumps(candidate),{})):
+            with self.assertRaises(e.Stop):e.verify_primary_identity([0],sources)
+        with patch.object(e,'gemini',return_value=('{"candidates":[]}',{})):
+            with self.assertRaises(e.Stop):e.verify_primary_identity([0],sources)
+    def test_originality_gate_blocks_long_exact_source_spans(self):
+        passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
+        with self.assertRaises(e.Stop):e.originality_check('<p>'+passage+'</p>',[{'text':'prefix '+passage+' suffix'}])
+        e.originality_check('<p>one two three four five six seven eight nine ten eleven twelve thirteen but different</p>',[{'text':passage}])
+    def test_verbatim_rewrite_is_bounded_and_rechecked(self):
+        json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
+        article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*410)+'</p>'}
+        revised={**article,'article_html':'<p>'+('originalword '*410)+'</p>'}
+        with patch.object(e,'gemini',return_value=(json.dumps(revised),{})) as model,patch('builtins.print'):
+            self.assertEqual(e.revise_if_verbatim(article,[{'text':passage}],'context',[]),revised);self.assertEqual(model.call_count,1)
+        with patch.object(e,'gemini',return_value=(json.dumps(article),{})) as model,patch('builtins.print'):
+            with self.assertRaises(e.Stop):e.revise_if_verbatim(article,[{'text':passage}],'context',[])
+            self.assertEqual(model.call_count,1)
     def test_near_duplicate_topic_is_blocked(self):
         rows=[{'title':'Porcelain Tile Specifications: A Practical Buyer’s Guide'}]
         with self.assertRaises(e.Stop): e.reject_near_duplicate('Interpreting Porcelain Tile Technical Specifications',rows)
@@ -130,7 +153,7 @@ class Tests(unittest.TestCase):
     def test_dry_run_bypasses_held_draft_without_writing_or_sending(self):
         held=copy.deepcopy(POST); held['title']['raw']=e.HOLD+'Held'
         article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','rationale':'reason','article_html':'<p>'+('word '*410)+'</p>'}
-        answers=[{'topic':'Test','queries':['relevant manufacturer test','relevant standards test']}, {'selected_indices':[0,1],'primary_indices':[0]}, article, article, article]
+        answers=[{'topic':'Test','queries':['relevant manufacturer test','relevant standards test']}, {'selected_indices':[0,1],'primary_indices':[0]}, {'candidates':[{'source_index':0,'role':'manufacturer','identity_quote':'substantive source text substantive source text','relevance_quote':'substantive source text substantive source text'}]}, article, article, article]
         def fetch(url,limit=240000):
             if 'duckduckgo.com' in url:
                 return url, '<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>', {}
