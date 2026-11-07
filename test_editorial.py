@@ -153,6 +153,11 @@ class Tests(unittest.TestCase):
             with self.assertRaises(e.Stop):e.verify_primary_identity([0],sources)
         with patch.object(e,'gemini',return_value=('{"candidates":[]}',{})):
             with self.assertRaises(e.Stop):e.verify_primary_identity([0],sources)
+    def test_invalid_primary_candidate_does_not_erase_independently_verified_one(self):
+        json=__import__('json');sources=[{'text':'A manufacturer produces tiles with reliably measured dimensions.'},{'text':'Retailer page only.'}]
+        data={'candidates':[{'source_index':1,'role':'manufacturer','identity_quote':'A wholly fabricated publisher identity','relevance_quote':'A wholly fabricated product explanation'}, {'source_index':0,'role':'manufacturer','identity_quote':'A manufacturer produces tiles','relevance_quote':'tiles with reliably measured dimensions.'}]}
+        with patch.object(e,'gemini',return_value=(json.dumps(data),{})),patch('builtins.print'):
+            self.assertEqual(e.verify_primary_identity([0,1],sources),[0])
     def test_originality_gate_blocks_long_exact_source_spans(self):
         passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
         with self.assertRaises(e.Stop):e.originality_check('<p>'+passage+'</p>',[{'text':'prefix '+passage+' suffix'}])
