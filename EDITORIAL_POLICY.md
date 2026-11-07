@@ -36,6 +36,9 @@
 - Backup diagnostics log bounded token counts and visible character counts only;
   missing or unsupported reasoning usage is not proof of its cause.
 - A backup response must pass the same JSON, article, source and approval gates.
+- For JSON requests, require providers supporting all requested parameters;
+  an unavailable compatible free endpoint stops safely. Continue to validate JSON
+  independently: parameter support is not a guarantee of a correct response.
 - No backup may manufacture missing sources or substitute ungrounded content for
   a required grounded-search response.
 - OpenRouter is optional. Its key and an isolated hosted fallback test were verified;
