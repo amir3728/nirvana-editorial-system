@@ -8,6 +8,7 @@ on:
         required: true
         options:
           - generate
+          - dry-run
           - poll
   schedule:
     - cron: '7,37 * * * *'
@@ -48,4 +49,4 @@ jobs:
           else
             mode=poll
           fi
-          case "$mode" in generate|poll) python3 editorial.py "$mode";; *) exit 1;; esac
+          case "$mode" in generate|dry-run|poll) python3 editorial.py "$mode";; *) exit 1;; esac
