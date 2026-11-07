@@ -203,7 +203,10 @@ def backup_model(prompt, search=False, json_mode=False):
     # Explicitly free router only: no paid models, plugins, or paid fallback list.
     payload={'model':'openrouter/free','messages':[{'role':'system','content':SYSTEM_RULES},{'role':'user','content':prompt}],
              'temperature':0.35,'max_tokens':10000,'stream':False}
-    if json_mode: payload['response_format']={'type':'json_object'}
+    if json_mode:
+        payload['response_format']={'type':'json_object'}
+        # Fail rather than silently route to providers that ignore requested JSON.
+        payload['provider']={'require_parameters':True}
     result,_=api('https://openrouter.ai/api/v1/chat/completions',payload,
                  {'Authorization':'Bearer '+required('OPENROUTER_API_KEY')})
     log_backup_usage(result)
