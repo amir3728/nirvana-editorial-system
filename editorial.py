@@ -454,6 +454,7 @@ def topic_words(value):
 CURATED_SOURCES=(
     ('https://www.crossville.com/tile-tech/understanding-the-difference-between-rectified-and-calibrated-porcelain-tile/', 'Crossville: rectified and calibrated tile', {'rectified','calibrated','caliber'}, 'https://www.crossville.com/company/our-story/'),
     ('https://www.marazziusa.com/style-and-design/resources/faqs', 'Marazzi: shade and caliber', {'shade','caliber','variation','batch'}, 'https://www.marazziusa.com/our-history'),
+    ('https://www.tileletter.com/tolerances-for-tile/', 'TileLetter: tile tolerances', {'rectified','calibrated','caliber','tolerance'}, ''),
 )
 
 def curated_candidates(topic):
@@ -579,6 +580,10 @@ def verify_primary_identity(primary,sources):
         data=json_response(gemini(prompt+extra,json_mode=True)[0],'primary publisher identity')
         print('Primary source identity assessment:',json.dumps(data,ensure_ascii=False),flush=True)
         candidates=data.get('candidates')
+        # Some models return a single candidate object instead of its list wrapper.
+        # Wrapping does not waive any identity, role or exact-quote validation.
+        if candidates is None and all(k in data for k in ('source_index','role','identity_quote','relevance_quote')):
+            candidates=[data]
         if not isinstance(candidates,list): continue
         valid=[]
         for row in candidates:
