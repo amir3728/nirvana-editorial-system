@@ -1,12 +1,21 @@
 name: AI backup connectivity check
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Choose connectivity or an isolated reasoning comparison
+        required: true
+        type: choice
+        default: connectivity
+        options:
+          - connectivity
+          - reasoning-comparison
 permissions:
   contents: read
 jobs:
   backup-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -14,6 +23,7 @@ jobs:
       - name: Run safety tests
         run: python3 test_editorial.py
       - name: Test real free backup with simulated primary outage
+        if: inputs.mode == 'connectivity'
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
@@ -31,4 +41,65 @@ jobs:
           except e.Stop as exc:
               print('SAFE STOP:', str(exc))
               raise SystemExit(1)
+          PY
+      - name: Compare default and low reasoning with synthetic input
+        if: inputs.mode == 'reasoning-comparison'
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import copy, json, re
+          import editorial as e
+          # Synthetic, non-sensitive inputs only. Both requests use the same
+          # prompt and token limit. Dynamic routing can choose different models.
+          row = ('A fictional project records a numbered item, an inspection note, '
+                 'a follow-up question and a documentation status. '
+                 'This is a synthetic example, not a product specification. ')
+          data = [{'record': i, 'note': row * 2} for i in range(180)]
+          prompt = ('Use these invented records only as background. Return one JSON object '
+                    'with exactly two string keys: status, set to ok, and body. '
+                    'Write 400 to 600 words of clear original English about organizing '
+                    'records and checking information, without real-world product claims. '
+                    'Return JSON only. DATA: ' + json.dumps(data))
+          payload = {'model': 'openrouter/free', 'messages': [
+              {'role': 'system', 'content': e.SYSTEM_RULES},
+              {'role': 'user', 'content': prompt}],
+              'temperature': 0.35, 'max_tokens': 10000, 'stream': False,
+              'response_format': {'type': 'json_object'}}
+          outcomes = []
+          for name in ('default', 'low'):
+              request = copy.deepcopy(payload)
+              if name == 'low': request['reasoning'] = {'effort': 'low'}
+              print('Diagnostic mode:', name, flush=True)
+              try:
+                  result, _ = e.api('https://openrouter.ai/api/v1/chat/completions', request,
+                                    {'Authorization': 'Bearer ' + e.required('OPENROUTER_API_KEY')})
+                  e.log_backup_usage(result)
+                  model = result.get('model')
+                  if isinstance(model, str) and re.fullmatch(r'[A-Za-z0-9._:/-]{1,150}', model):
+                      print('Selected model:', model, flush=True)
+                  choices = result.get('choices', [])
+                  if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict): raise e.Stop('No choices')
+                  reason = choices[0].get('finish_reason')
+                  if reason != 'stop':
+                      safe = reason if reason in ('length', 'content_filter', 'error', 'tool_calls') else 'other or missing'
+                      raise e.Stop('Non-stop finish: ' + safe)
+                  message = choices[0].get('message', {})
+                  if not isinstance(message, dict): raise e.Stop('No message')
+                  text = message.get('content', '')
+                  if not isinstance(text, str): raise e.Stop('Non-text response')
+                  parsed = e.json_response(text, 'synthetic diagnostic')
+                  if set(parsed) != {'status', 'body'} or parsed.get('status') != 'ok' or not isinstance(parsed.get('body'), str):
+                      raise e.Stop('Unexpected JSON shape')
+                  count = len(parsed['body'].split())
+                  print('JSON valid; body word count:', count, flush=True)
+                  if not 400 <= count <= 600: raise e.Stop('Word count outside requested range')
+                  outcomes.append(True)
+                  print('RESULT: structurally valid synthetic response', flush=True)
+              except e.Stop as exc:
+                  outcomes.append(False)
+                  print('RESULT: SAFE STOP:', str(exc), flush=True)
+          print('Two synthetic requests only; no WordPress or Telegram credentials or actions.', flush=True)
+          print('Different selected models and nondeterminism mean this is not a controlled same-model comparison or a quality evaluation.', flush=True)
+          if not all(outcomes): raise SystemExit(1)
           PY
