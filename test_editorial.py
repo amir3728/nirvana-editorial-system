@@ -111,6 +111,17 @@ class Tests(unittest.TestCase):
         bad=copy.deepcopy(ok); bad['blocks'][0]['evidence'][0]['source_index']=1; variants.append(bad)
         for item in variants:
             with self.assertRaises(e.Stop): e.verify_evidence_audit(blocks,sources,item)
+    def test_research_results_interleave_and_deduplicate(self):
+        groups=[[('https://a.example/1','a'),('https://b.example/2','b')],[('https://a.example/1','dup'),('https://c.example/3','c')],[('https://d.example/4','d'),('https://nirvanaport.com/a','self')]]
+        self.assertEqual([u for u,_ in e.interleave_candidates(groups)],['https://a.example/1','https://d.example/4','https://b.example/2','https://c.example/3'])
+    def test_duplicate_topic_can_retry_once_but_not_repeat(self):
+        json=__import__('json'); rows=[{'title':'Porcelain Tile Specifications: A Practical Buyer’s Guide'}]
+        repeated={'topic':'Interpreting Porcelain Tile Technical Specifications'}; good={'topic':'Choosing Tile Size and Finish'}
+        with patch.object(e,'gemini',side_effect=[(json.dumps(repeated),{}),(json.dumps(good),{})]) as model,patch('builtins.print'):
+            self.assertEqual(e.choose_topic('brief',rows),good);self.assertEqual(model.call_count,2)
+        with patch.object(e,'gemini',side_effect=[(json.dumps(repeated),{}),(json.dumps(repeated),{})]) as model,patch('builtins.print'):
+            with self.assertRaises(e.Stop):e.choose_topic('brief',rows)
+            self.assertEqual(model.call_count,2)
     def test_near_duplicate_topic_is_blocked(self):
         rows=[{'title':'Porcelain Tile Specifications: A Practical Buyer’s Guide'}]
         with self.assertRaises(e.Stop): e.reject_near_duplicate('Interpreting Porcelain Tile Technical Specifications',rows)
