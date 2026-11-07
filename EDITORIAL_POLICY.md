@@ -72,6 +72,15 @@
 - Manual `dry-run` performs research and AI drafting without creating a post or
   sending Telegram messages. An incomplete audit or mismatched quotation stops
   safely. Failed dry runs are not publication-ready evidence.
+- Research interleaves search results and a small, topic-matched directory of
+  technical sources; each still requires relevance and identity screening.
+  A screen that identifies unsupported claims can trigger one article revision,
+  followed by a fresh complete audit; it never changes the original audit verdict.
+  Model screens and quotation matches cannot replace human source and claim review.
+- The approval fingerprint covers title, body, slug, excerpt, featured image,
+  categories and tags, but Rank Math fields are not exposed in the authenticated
+  WordPress post response and are not fingerprinted. Verify those separately;
+  changing Rank Math fields alone will not invalidate an existing button.
 - The current pilot still does not set Rank Math fields automatically and does
   not add images. Do not turn on weekly generation until the full review,
   metadata, approval and publishing path is verified.
