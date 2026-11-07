@@ -121,10 +121,10 @@ class Tests(unittest.TestCase):
         groups=[[('https://a.example/1','a'),('https://b.example/2','b')],[('https://a.example/1','dup'),('https://c.example/3','c')],[('https://d.example/4','d'),('https://nirvanaport.com/a','self')]]
         self.assertEqual([u for u,_ in e.interleave_candidates(groups)],['https://a.example/1','https://d.example/4','https://b.example/2','https://c.example/3'])
     def test_curated_sources_are_topic_matched_not_global(self):
-        self.assertEqual(len(e.curated_candidates('Understanding Tile Caliber and Shade Variation')),2)
-        self.assertEqual(len(e.curated_candidates('Rectified and Calibrated Tile Explained')),1)
-        self.assertEqual(len(e.curated_candidates('Tile Calibration and Rectification Processes')),1)
-        self.assertEqual(len(e.curated_candidates('Tile Calibration and Dimensional Tolerances in Large-Format Porcelain')),1)
+        self.assertEqual(len(e.curated_candidates('Understanding Tile Caliber and Shade Variation')),3)
+        self.assertEqual(len(e.curated_candidates('Rectified and Calibrated Tile Explained')),2)
+        self.assertEqual(len(e.curated_candidates('Tile Calibration and Rectification Processes')),2)
+        self.assertEqual(len(e.curated_candidates('Tile Calibration and Dimensional Tolerances in Large-Format Porcelain')),2)
         self.assertEqual(e.curated_candidates('Calibrated industrial instruments'),[])
         self.assertEqual(e.curated_candidates('Porcelain Tile Water Absorption'),[])
         self.assertEqual(e.topic_search_anchor('Understanding Calibrated Tile for Buyers'),'Calibrated Tile')
@@ -167,6 +167,8 @@ class Tests(unittest.TestCase):
     def test_primary_identity_format_retry_is_bounded_and_exact(self):
         json=__import__('json');sources=[{'text':'A manufacturer produces tiles with reliably measured dimensions.'}]
         good={'candidates':[{'source_index':0,'role':'manufacturer','identity_quote':'A manufacturer produces tiles','relevance_quote':'tiles with reliably measured dimensions.'}]}
+        with patch.object(e,'gemini',return_value=(json.dumps(good['candidates'][0]),{})) as model,patch('builtins.print'):
+            self.assertEqual(e.verify_primary_identity([0],sources),[0]);self.assertEqual(model.call_count,1)
         with patch.object(e,'gemini',side_effect=[('{"wrong":[]}',{}),(json.dumps(good),{})]) as model,patch('builtins.print'):
             self.assertEqual(e.verify_primary_identity([0],sources),[0]);self.assertEqual(model.call_count,2)
         with patch.object(e,'gemini',return_value=('{"candidates":[]}',{})) as model,patch('builtins.print'):
