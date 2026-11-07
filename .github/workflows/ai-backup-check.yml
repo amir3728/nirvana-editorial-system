@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Choose connectivity or an isolated reasoning comparison
+        description: Choose connectivity or an isolated settings comparison
         required: true
         type: choice
         default: connectivity
