@@ -129,6 +129,23 @@ class Tests(unittest.TestCase):
         with patch.object(e,'wp',return_value={'id':13}),patch.object(e,'current_post',return_value=POST),patch.object(e,'send') as notify:
             with self.assertRaises(e.Stop): e.create_quality_hold(polished,'text',7)
             notify.assert_not_called()
+    def test_invalid_quote_gets_one_bounded_exact_repair(self):
+        source={'text':'The source contains a complete and verifiable passage about the topic.'}
+        bad={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':'This fabricated evidence is not in the source text.'}]}]}
+        good={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':'a complete and verifiable passage about the topic.'}]}]}
+        json=__import__('json')
+        with patch.object(e,'gemini',side_effect=[(json.dumps(bad),{}),(json.dumps(good),{})]) as model,patch('builtins.print'):
+            e.audit_article_evidence('<p>A claim.</p>',[source]); self.assertEqual(model.call_count,2)
+        changed=copy.deepcopy(good); changed['blocks'][0]['verdict']='nonfactual';changed['blocks'][0]['evidence']=[]
+        with patch.object(e,'gemini',side_effect=[(json.dumps(bad),{}),(json.dumps(changed),{})]) as model,patch('builtins.print'):
+            with self.assertRaises(e.Stop): e.audit_article_evidence('<p>A claim.</p>',[source])
+            self.assertEqual(model.call_count,2)
+    def test_quote_repair_never_retries_unsupported_verdict(self):
+        json=__import__('json')
+        bad={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':'A fabricated evidence quotation that does not exist.'}]},{'id':1,'verdict':'unsupported','evidence':[]}]}
+        with patch.object(e,'gemini',return_value=(json.dumps(bad),{})) as model,patch('builtins.print'):
+            with self.assertRaises(e.Stop): e.audit_article_evidence('<p>Claim A.</p><p>Claim B.</p>',[{'text':'The source contains a sufficiently long exact quotation.'}])
+            self.assertEqual(model.call_count,1)
     def test_evidence_failure_prevents_passing(self):
         article='<p>There is a technical claim.</p>'
         with patch.object(e,'gemini',return_value=('{"blocks":[{"id":0,"verdict":"unsupported","evidence":[]}]}',{})):
