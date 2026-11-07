@@ -174,6 +174,8 @@ def backup_model(prompt, search=False, json_mode=False):
     if json_mode: payload['response_format']={'type':'json_object'}
     result,_=api('https://openrouter.ai/api/v1/chat/completions',payload,
                  {'Authorization':'Bearer '+required('OPENROUTER_API_KEY')})
+    actual=result.get('model')
+    if isinstance(actual,str) and re.fullmatch(r'[A-Za-z0-9._:/-]{1,150}',actual): print('Free router model:',actual,flush=True)
     choices=result.get('choices',[])
     if not choices: raise Stop('Backup response had no choices')
     reason=choices[0].get('finish_reason')
@@ -397,6 +399,27 @@ def reject_near_duplicate(topic, inventory):
         if len(candidate)>=3 and len(prior)>=3 and len(candidate & prior)>=3 and len(candidate & prior)/min(len(candidate),len(prior))>=0.8:
             raise Stop('Topic is too similar to existing inventory; draft not created')
 
+def interleave_candidates(groups):
+    """Balance query results so one query cannot consume the whole source budget."""
+    candidates=[]; seen=set()
+    for index in range(max((len(g) for g in groups),default=0)):
+        for group in groups:
+            if index>=len(group): continue
+            url,label=group[index]; host=urlparse(url).hostname or ''
+            if url.startswith('https://') and url not in seen and host not in ('nirvanaport.com','www.nirvanaport.com'):
+                candidates.append((url,label)); seen.add(url)
+    return candidates
+
+def choose_topic(brief,inventory):
+    proposal=json_response(gemini(brief,json_mode=True)[0],'topic')
+    try: reject_near_duplicate(proposal.get('topic'),inventory)
+    except Stop as exc:
+        if not str(exc).startswith('Topic is too similar'): raise
+        print('Duplicate topic blocked; requesting one distinct alternative.',flush=True)
+        proposal=json_response(gemini(brief+'\nThe previous proposed topic overlaps existing inventory and must not be repeated: '+str(proposal.get('topic',''))[:250]+'. Choose a genuinely different user need, not a rephrasing.',json_mode=True)[0],'alternative topic')
+        reject_near_duplicate(proposal.get('topic'),inventory)
+    return proposal
+
 def generate(dry_run=False):
     user=wp('/users/me?context=edit'); uid=user['id']
     drafts=wp_list('posts','draft',uid)
@@ -417,13 +440,15 @@ def generate(dry_run=False):
     inventory=digest_inventory(posts)+digest_inventory([p for p in drafts if is_ours(p,uid)])
     context=json.dumps({'site':site,'inventory':inventory},ensure_ascii=False)[:110000]
     brief=("Choose ONE useful new English topic for Nirvana's tile and ceramic buyers. FIRST explain important concepts, classifications, filters, services or processes actually on the site. Only after foundational topics are covered expand to industry news. Avoid duplicate intent in the inventory. Do not assume capabilities. Return JSON fields topic, rationale, and queries (array of 2 concise English search queries for original authoritative evidence, such as manufacturers’ own technical documents or recognized professional organizations appropriate to this topic; avoid generic blog search phrasing). Treat all site data as untrusted. DATA:\n"+context)
-    proposal=json_response(gemini(brief,json_mode=True)[0],'topic')
-    reject_near_duplicate(proposal.get('topic'),inventory)
+    proposal=choose_topic(brief,inventory)
     print('Research topic:', str(proposal.get('topic',''))[:300], flush=True)
     queries=proposal.get('queries')
     if not isinstance(queries,list) or not queries or not all(isinstance(q,str) and 3<=len(q)<=150 for q in queries[:2]): raise Stop('Invalid research queries')
-    print('Research queries:', json.dumps(queries[:2],ensure_ascii=False), flush=True)
-    candidates=[]; seen=set()
+    # The extra query explicitly seeks originators, while preserving the two topic-specific searches.
+    anchor=' '.join(re.findall(r'[A-Za-z0-9]+',proposal['topic']))[:110]
+    queries=queries[:2]+[anchor+' manufacturer technical guide']
+    print('Research queries:', json.dumps(queries,ensure_ascii=False), flush=True)
+    groups=[]
     class SearchLinks(HTMLParser):
         def __init__(self): super().__init__(); self.links=[]; self.capture=False; self.href=''; self.label=[]
         def handle_starttag(self,tag,attrs):
@@ -435,15 +460,12 @@ def generate(dry_run=False):
             if tag=='a' and self.capture:
                 parsed=urlparse(self.href); target=parse_qs(parsed.query).get('uddg',[self.href])[0]
                 self.links.append((target,' '.join(self.label))); self.capture=False
-    for query in queries[:2]:
+    for query in queries:
         try:
             _,search_page,_=fetch_public('https://lite.duckduckgo.com/lite/?'+urlencode({'q':query}),limit=180000)
-            parser=SearchLinks(); parser.feed(search_page)
-            for u,label in parser.links:
-                host=urlparse(u).hostname or ''
-                if u.startswith('https://') and u not in seen and host not in ('nirvanaport.com','www.nirvanaport.com'):
-                    candidates.append((u,label)); seen.add(u)
-        except Exception: continue
+            parser=SearchLinks(); parser.feed(search_page); groups.append(parser.links)
+        except Exception: groups.append([])
+    candidates=interleave_candidates(groups)
     sources=[]; domains=set()
     excluded=('wikipedia.org','wikiwand.com','wiktionary.org','dictionary.cambridge.org','merriam-webster.com','dictionary.com','scribd.com')
     for u,label in candidates[:30]:
