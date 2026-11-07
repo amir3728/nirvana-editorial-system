@@ -316,15 +316,29 @@ def validate_article(data, urls):
     if parser.bad or parser.stack: raise Stop('Article markup/link check: '+','.join(sorted(set(parser.issues or ['unclosed tags']))))
     if len(plain(data['article_html']).split())<400: raise Stop('Article too short to review')
 
+def originality_matches(article_html,sources,min_words=14,max_matches=12):
+    """Find bounded, non-overlapping article excerpts for targeted revision."""
+    words=re.findall(r'[a-z0-9]+',plain(article_html).lower())
+    if len(words)<min_words: return []
+    source_chunks=[]
+    for source in sources:
+        sw=re.findall(r'[a-z0-9]+',source.get('text','').lower())
+        source_chunks.append({tuple(sw[j:j+min_words]) for j in range(len(sw)-min_words+1)})
+    matches=[]; i=0
+    while i<=len(words)-min_words and len(matches)<max_matches:
+        chunk=tuple(words[i:i+min_words])
+        index=next((j for j,parts in enumerate(source_chunks) if chunk in parts),None)
+        if index is not None:
+            matches.append({'source_index':index,'matched_words':' '.join(chunk)})
+            i+=min_words
+        else: i+=1
+    return matches
+
 def originality_check(article_html,sources,min_words=14):
     """Detect long exact word sequences; this is not a complete plagiarism check."""
-    words=re.findall(r'[a-z0-9]+',plain(article_html).lower())
-    if len(words)<min_words: return
-    chunks={tuple(words[i:i+min_words]) for i in range(len(words)-min_words+1)}
-    for i,source in enumerate(sources):
-        source_words=re.findall(r'[a-z0-9]+',source.get('text','').lower())
-        if any(tuple(source_words[j:j+min_words]) in chunks for j in range(len(source_words)-min_words+1)):
-            raise Stop('Article contains a long verbatim source passage (source '+str(i)+'); draft not created')
+    matches=originality_matches(article_html,sources,min_words,1)
+    if matches:
+        raise Stop('Article contains a long verbatim source passage (source '+str(matches[0]['source_index'])+'); draft not created')
 
 def risky_wording_check(article_html):
     text=plain(article_html)
@@ -340,7 +354,9 @@ def revise_if_verbatim(article,sources,data_context,urls):
         risky_wording_check(article['article_html'])
     except Stop:
         print('Source overlap or risky wording detected; one rewrite requested.',flush=True)
+        overlaps=originality_matches(article['article_html'],sources)
         prompt=(STYLE_RULES+' Rewrite the article to eliminate copied phrasing while preserving all supported factual distinctions. '
+                'The following are detected article word sequences that overlap with sources; locate and rewrite them, do not reproduce them. The list may not be exhaustive: '+json.dumps(overlaps,ensure_ascii=False)+'\n'
                 'Return the complete JSON with the same fields and allowed HTML and links. Never add unsupported claims. '
                 'Use your own original sentence structure and wording; do not retain long verbatim source sequences. Avoid absolute wording such as perfectly, guarantee and impossible. Do not claim that rectification gives perfect edges or a perfectly flat substrate is required. Do not equate a production lot with caliber. Never imply Nirvana has production or manufacturing capabilities without direct site evidence; invite project inquiries without capability claims. '
                 'Avoid presenting voluntary standards as universal guarantees, saying rectification guarantees compatibility, '
