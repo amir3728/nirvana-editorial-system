@@ -303,6 +303,9 @@ def verify_evidence_audit(blocks, sources, result):
     rows=result.get('blocks')
     if not isinstance(rows,list) or len(rows)!=len(blocks):
         raise Stop('Evidence audit incomplete; draft not created')
+    # Never repair away an explicit unsupported finding.
+    if any(isinstance(row,dict) and row.get('verdict')=='unsupported' for row in rows):
+        raise Stop('Unverified claims; draft not created')
     ids=set()
     for row in rows:
         if not isinstance(row,dict): raise Stop('Invalid evidence audit')
@@ -320,7 +323,7 @@ def verify_evidence_audit(blocks, sources, result):
                 raise Stop('Invalid evidence source')
             quote=normalized_evidence(quote)
             if len(quote)<20 or quote not in normalized_evidence(sources[idx]['text']):
-                raise Stop('Evidence quotation not found in source; draft not created')
+                raise Stop('Evidence quotation not found in source for block '+str(i)+' source '+str(idx)+'; draft not created')
 
 def audit_article_evidence(article_html, sources):
     parser=EvidenceBlocks(); parser.feed(article_html); parser.close()
@@ -342,7 +345,29 @@ def audit_article_evidence(article_html, sources):
             json.dumps({'blocks':blocks,'sources':sources},ensure_ascii=False))
     result=json_response(gemini(prompt,json_mode=True)[0],'evidence audit')
     print('Evidence audit details:',json.dumps({'expected_blocks':len(blocks),'result':result},ensure_ascii=False),flush=True)
-    verify_evidence_audit(blocks,sources,result)
+    try:
+        verify_evidence_audit(blocks,sources,result)
+    except Stop as error:
+        # A model may reword what it calls a quote. One bounded formatting repair
+        # is permitted, never a relaxed match or a changed verdict.
+        if not str(error).startswith('Evidence quotation not found in source for block '): raise
+        original=result['blocks']
+        if any(not isinstance(r,dict) or type(r.get('id'))!=int or r.get('verdict') not in ('supported','nonfactual') for r in original) or sorted(r['id'] for r in original)!=list(range(len(blocks))):
+            raise Stop('Invalid evidence audit structure; draft not created')
+        verdicts=sorted((r['id'],r['verdict']) for r in original)
+        repair=(prompt+'\nA quotation in the previous audit was not an exact contiguous substring: '+str(error)+
+                '. Correct only the quotation evidence with exact text copied from the provided source excerpts. '
+                'Return the complete JSON, retaining exactly the same block IDs and verdicts. '
+                'If no exact supporting quotation exists, leave the item unchanged. Do not rewrite or invent a quote. '
+                'PREVIOUS AUDIT:\n'+json.dumps(result,ensure_ascii=False))
+        revised=json_response(gemini(repair,json_mode=True)[0],'evidence quote repair')
+        new_rows=revised.get('blocks')
+        if not isinstance(new_rows,list) or any(not isinstance(r,dict) or type(r.get('id'))!=int or not isinstance(r.get('verdict'),str) for r in new_rows):
+            raise Stop('Invalid repaired evidence audit; draft not created')
+        if sorted((r['id'],r['verdict']) for r in new_rows)!=verdicts:
+            raise Stop('Evidence repair changed audit verdicts; draft not created')
+        print('Repaired evidence audit:',json.dumps(revised,ensure_ascii=False),flush=True)
+        verify_evidence_audit(blocks,sources,revised)
     print('Evidence audit passed for',len(blocks),'blocks; human verification remains necessary.',flush=True)
 
 def create_quality_hold(polished,content,uid):
@@ -426,7 +451,7 @@ def generate(dry_run=False):
     indices=list(dict.fromkeys(indices))
     primary=check.get('primary_indices')
     if not isinstance(primary,list) or any(type(i)!=int or i not in indices for i in primary) or not primary:
-        raise Stop('No verified primary or professional source identified; draft not created')
+        raise Stop('No candidate primary or professional source identified; draft not created')
     sources=[sources[i] for i in indices]
     if len(sources)<2: raise Stop('Research sources did not meet topic-relevance check; draft not created')
     research=json.dumps(proposal,ensure_ascii=False)
