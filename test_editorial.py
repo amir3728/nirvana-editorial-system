@@ -85,6 +85,27 @@ class Tests(unittest.TestCase):
         published=copy.deepcopy(POST); published['status']='publish'; published['link']='https://nirvanaport.com/blog/example/'
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=POST),patch.object(e,'wp',return_value=published) as write,patch.object(e,'api',return_value=(published,{})),patch.object(e,'fetch_public',return_value=(published['link'],'ok',{})),patch.object(e,'send'),patch.object(e,'telegram'):
             e.callback(callback('a'),7); self.assertEqual(write.call_args.args[1],{'status':'publish'})
+    def test_evidence_blocks_cover_headings_paragraphs_and_cells(self):
+        parser=e.EvidenceBlocks(); parser.feed('<h2>Topic</h2><p>A <strong>fact</strong>.</p><ul><li>Detail</li></ul><table><tr><td>Cell</td></tr></table>')
+        self.assertEqual([b['text'] for b in parser.blocks],['Topic','A fact .','Detail','Cell'])
+    def test_evidence_audit_requires_exact_quotes_and_complete_blocks(self):
+        blocks=[{'id':0,'text':'Fact'}, {'id':1,'text':'Heading'}]
+        sources=[{'text':'This is a sufficiently long exact source quotation about facts.'}]
+        ok={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':'sufficiently long exact source quotation'}]}, {'id':1,'verdict':'nonfactual','evidence':[]}]}
+        e.verify_evidence_audit(blocks,sources,ok)
+        variants=[]
+        bad=copy.deepcopy(ok); bad['blocks'][0]['evidence'][0]['quote']='made up evidence not in the excerpt'; variants.append(bad)
+        bad=copy.deepcopy(ok); bad['blocks'][0]['verdict']='unsupported'; variants.append(bad)
+        bad=copy.deepcopy(ok); bad['blocks'][0]['evidence']=[]; variants.append(bad)
+        bad=copy.deepcopy(ok); bad['blocks'][1]['id']=0; variants.append(bad)
+        bad=copy.deepcopy(ok); bad['blocks'].pop(); variants.append(bad)
+        bad=copy.deepcopy(ok); bad['blocks'][0]['evidence'][0]['source_index']=1; variants.append(bad)
+        for item in variants:
+            with self.assertRaises(e.Stop): e.verify_evidence_audit(blocks,sources,item)
+    def test_evidence_failure_prevents_passing(self):
+        article='<p>There is a technical claim.</p>'
+        with patch.object(e,'gemini',return_value=('{"blocks":[{"id":0,"verdict":"unsupported","evidence":[]}]}',{})):
+            with self.assertRaises(e.Stop): e.audit_article_evidence(article,[{'text':'A source.'}])
     def test_article_rejects_script_and_unapproved_links(self):
         base={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','rationale':'r','article_html':'<p>'+('word '*410)+'</p>'}
         e.validate_article(base,[])
