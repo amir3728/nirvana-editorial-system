@@ -426,6 +426,8 @@ CURATED_SOURCES=(
 
 def curated_candidates(topic):
     words=topic_words(topic)
+    aliases={'calibration':'calibrated','calibrate':'calibrated','rectification':'rectified','rectify':'rectified','variation':'variation'}
+    words|={aliases[w] for w in words if w in aliases}
     return [(url,label) for url,label,tags,_ in CURATED_SOURCES if len(words & tags)>=2]
 
 def topic_search_anchor(topic):
