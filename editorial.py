@@ -539,20 +539,23 @@ def verify_primary_identity(primary,sources):
     data=json_response(gemini(prompt,json_mode=True)[0],'primary publisher identity')
     candidates=data.get('candidates')
     if not isinstance(candidates,list): raise Stop('Invalid primary source identity assessment')
+    print('Primary source identity assessment:',json.dumps(data,ensure_ascii=False),flush=True)
     valid=[]
     for row in candidates:
-        if not isinstance(row,dict): raise Stop('Invalid primary source identity assessment')
+        # Reject invalid entries individually; a separate candidate must independently
+        # satisfy every check. No unverified entry becomes a valid primary.
+        if not isinstance(row,dict): continue
         i=row.get('source_index'); role=row.get('role')
         if type(i)!=int or i not in primary or role not in ('manufacturer','professional_body','standards_body'):
-            raise Stop('Invalid primary source identity assessment')
+            continue
+        good=True
         for key in ('identity_quote','relevance_quote'):
             value=row.get(key)
             available=sources[i]['text']+(' '+sources[i].get('identity_text','') if key=='identity_quote' else '')
             if not isinstance(value,str) or len(normalized_evidence(value))<20 or normalized_evidence(value) not in normalized_evidence(available):
-                raise Stop('Primary source identity or relevance quotation not found')
-        valid.append(i)
-    if not valid: raise Stop('No source publisher identity is evidenced; draft not created')
-    print('Primary source identity candidates:',json.dumps(data,ensure_ascii=False),flush=True)
+                good=False;break
+        if good and i not in valid: valid.append(i)
+    if not valid: raise Stop('No source publisher identity and relevance are evidenced; draft not created')
     return valid
 
 def generate(dry_run=False):
