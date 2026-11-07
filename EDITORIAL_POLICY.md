@@ -58,6 +58,21 @@
 - Any future image-model stage requires its own tested free backup or a
   company-owned-image/no-image fallback, rather than unlimited retries.
 
+## Pilot quality gate
+- A source-assessment model may misclassify secondary material as primary, and
+  a verbatim quotation does not prove that it supports a claim. Both source
+  identity and entailment need independent editorial checking.
+- Before any approval buttons are sent, newly generated drafts are saved with
+  `[Needs verification]` and held for human editorial review. Removing the hold
+  and requesting a fresh review are deliberate steps; old buttons cannot approve
+  a changed or held version.
+- Manual `dry-run` performs research and AI drafting without creating a post or
+  sending Telegram messages. An incomplete audit or mismatched quotation stops
+  safely. Failed dry runs are not publication-ready evidence.
+- The current pilot still does not set Rank Math fields automatically and does
+  not add images. Do not turn on weekly generation until the full review,
+  metadata, approval and publishing path is verified.
+
 ## Publication
 - Keep the existing explicit Telegram approval gate for the exact article version.
 - Hold drafts with unresolved factual issues. Do not enable scheduling before
