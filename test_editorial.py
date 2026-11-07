@@ -55,6 +55,15 @@ class Tests(unittest.TestCase):
             self.assertNotIn('models',payload)
             self.assertNotIn('plugins',payload)
             self.assertEqual(payload['response_format'],{'type':'json_object'})
+    def test_backup_finish_reason_is_reported_without_output(self):
+        response={'choices':[{'finish_reason':'length','message':{'content':'untrusted response'}}]}
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})):
+            with self.assertRaisesRegex(e.Stop,'finish reason: length'): e.backup_model('test',json_mode=True)
+    def test_unexpected_finish_reason_is_sanitized(self):
+        response={'choices':[{'finish_reason':'untrusted-secret-text','message':{}}]}
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})):
+            with self.assertRaises(e.Stop) as caught: e.backup_model('test')
+            self.assertIn('other or missing',str(caught.exception));self.assertNotIn('untrusted-secret-text',str(caught.exception))
     def test_fingerprint_changes_after_edit(self):
         p=copy.deepcopy(POST); p['content']['raw']+='changed'
         self.assertNotEqual(e.fingerprint(p),e.fingerprint(POST))
