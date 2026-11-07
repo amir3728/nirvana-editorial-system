@@ -355,11 +355,11 @@ def create_quality_hold(polished,content,uid):
     send('🟡 پیش‌نویس آزمایشی ساخته شد، اما هنوز برای تأیید آماده نیست. بررسی منابع و محتوای آن لازم است. هیچ چیزی منتشر نشده است.\n'+SITE+'/?p='+str(post['id'])+'&preview=true')
     return post
 
-def generate():
+def generate(dry_run=False):
     user=wp('/users/me?context=edit'); uid=user['id']
     drafts=wp_list('posts','draft',uid)
     pending=[p for p in drafts if is_ours(p,uid) and not title(p).startswith(REJECTED)]
-    if pending:
+    if pending and not dry_run:
         if title(pending[0]).startswith(HOLD):
             send('🟡 پیش‌نویس قبلی هنوز در انتظار بررسی منابع است؛ نوشته جدیدی ساخته نشد و دکمه انتشار فعال نیست.')
             print('Existing draft remains on quality hold.'); return
@@ -453,6 +453,10 @@ def generate():
     refs=''.join('<li><a href="'+html.escape(s['url'],quote=True)+'">'+html.escape(s['title'])+'</a></li>' for s in sources)
     # Marker is visible as a harmless short paragraph only in WP source; hide it neither with CSS nor scripts.
     content=polished['article_html']+'\n<h2>References</h2><ul>'+refs+'</ul>\n<!-- '+MARKER+' -->'
+    if dry_run:
+        print('DRY RUN OUTPUT:',json.dumps({'article':polished,'sources':sources},ensure_ascii=False),flush=True)
+        print('Dry run finished; no post created or message sent.')
+        return
     create_quality_hold(polished,content,uid)
     print('Draft created on hold for independent editorial review; approval not sent.')
 
@@ -508,18 +512,21 @@ def poll():
     if offset is not None: telegram('getUpdates',{'timeout':0,'limit':1,'offset':offset,'allowed_updates':['message','callback_query']})
 
 def main():
-    if len(sys.argv)!=2 or sys.argv[1] not in ('generate','poll'): raise Stop('Expected generate or poll')
+    if len(sys.argv)!=2 or sys.argv[1] not in ('generate','dry-run','poll'): raise Stop('Expected generate, dry-run or poll')
     if sys.argv[1]=='generate': generate()
+    elif sys.argv[1]=='dry-run': generate(dry_run=True)
     else: poll()
 if __name__=='__main__':
     try: main()
     except Stop as e:
         print('SAFE STOP:',str(e),file=sys.stderr)
-        try: send('⚠️ سیستم متوقف شد. وضعیت نوشته را در وردپرس بررسی کنید؛ جزئیات در گزارش GitHub Actions ثبت شد: '+str(e))
+        try:
+            if sys.argv[1:] != ['dry-run']: send('⚠️ سیستم متوقف شد. وضعیت نوشته را در وردپرس بررسی کنید؛ جزئیات در گزارش GitHub Actions ثبت شد: '+str(e))
         except Exception: pass
         sys.exit(1)
     except Exception as e:
         print('SAFE STOP: unexpected '+type(e).__name__,file=sys.stderr)
-        try: send('⚠️ سیستم با خطای غیرمنتظره متوقف شد؛ گزارش GitHub Actions را بررسی کنید.')
+        try:
+            if sys.argv[1:] != ['dry-run']: send('⚠️ سیستم با خطای غیرمنتظره متوقف شد؛ گزارش GitHub Actions را بررسی کنید.')
         except Exception: pass
         sys.exit(1)
