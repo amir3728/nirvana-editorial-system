@@ -1,7 +1,7 @@
 # پروندهٔ کامل تحویل و ادامهٔ پروژه Nirvana Editorial System
 
-**نسخهٔ مستند:** 2026-11-07، حدود 10:15 UTC. **وضعیت:** فعال، پایلوت ناقص؛ تولید هفتگی خاموش.  
-**مبنای کد ضمیمه:** commit `c87896b6a717983ded8475da114435f47eb41461` در شاخهٔ `main`؛ این شناسه مربوط به کد قبل از افزودن همین پرونده است. وضعیت، سهمیه‌ها، دسترسی‌ها و لاگ‌ها ممکن است بعداً تغییر کنند؛ پیش از اقدام وضعیت زنده را دوباره بخوان.
+**نسخهٔ مستند:** 2026-11-07، حدود 11:30 UTC. **وضعیت:** فعال، پایلوت ناقص؛ تولید هفتگی خاموش.  
+**مبنای کد ضمیمه:** commit `fc51a48c49084d45b1300d36026404ba4f332c9b` در شاخهٔ `main`؛ این شناسه مربوط به کد قبل از افزودن همین پرونده است. وضعیت، سهمیه‌ها، دسترسی‌ها و لاگ‌ها ممکن است بعداً تغییر کنند؛ پیش از اقدام وضعیت زنده را دوباره بخوان.
 
 > **برای چت یا عامل بعدی:** این پرونده را کامل بخوان؛ مأموریت نیمه‌تمام زیر را از همین‌جا ادامه بده و دربارهٔ مواردی که پاسخشان اینجاست دوباره سؤال نکن. اول وضعیت زنده، هش فایل‌ها، دسترسی‌ها و جدیدترین لاگ‌ها را بررسی کن؛ snapshot انتهای فایل پشتیبان است نه مجوز بازنویسی نسخهٔ جدیدتر. کار را تا رسیدن به یک نتیجهٔ قابل‌استفاده یا نیاز واقعی به تصمیم/دسترسی کاربر ادامه بده، نه صرفاً تا گزارش یک خطا. در پایان هر تغییر مهم، وضعیت، تاریخ، تصمیم‌ها، محدودیت‌ها و در صورت تغییر، snapshot کد همین پرونده را به‌روز کن همین فایل را در GitHub به‌روز کن و به کاربر اطلاع بده تا خودش نسخهٔ تازه را دانلود کند. از وعدهٔ کار پس‌زمینه که واقعاً انجام نمی‌شود بپرهیز.
 
@@ -28,7 +28,7 @@
 - نمونهٔ اول ID `257` منتشر شده: https://nirvanaport.com/porcelain-tile-technical-specifications-guide/ . قبلاً با مجوز کاربر در تلگرام منتشر شد، ولی مقاله با ویرایش دستی به کیفیت لازم رسید و تنظیم عنوان/توضیح Rank Math نیز دستی بود؛ **موفقیت تولید کاملاً خودکار نیست.** وضعیت انتشار عمومی دوباره در زمان ایجاد این پرونده بررسی شد.
 - پیش‌نویس ID `264`، عنوان `[Needs verification] Tile Packaging and Logistics for B2B Procurement`، وضعیت `draft`: https://nirvanaport.com/wp-admin/post.php?post=264&action=edit . این نوشته قبلاً ادعاهای نامطمئن داشت؛ برای انتشار آماده نیست. نگه‌دار؛ از دکمه‌های قدیمی استفاده نکن و بدون بررسی دقیق محتوا/منابع hold را برندار. یک پیش‌نویس ردشدهٔ قدیمی ID `253` وجود داشته است؛ پیش از هر اقدام وضعیت زنده را بخوان، چیزی را صرفاً بر اساس این گزارش حذف نکن.
 - `NIRVANA_POLLING_ENABLED=true` در زمان بررسی؛ اجرای poll در دقیقهٔ ۷ و ۳۷ هر ساعت UTC تنظیم است. `NIRVANA_AUTOMATION_ENABLED` در فهرست متغیرها در زمان بررسی مشاهده نشد، بنابراین زمان‌بندی تولید هفتگی فعال نبوده است. cron هفتگی در فایل وجود دارد (`17 6 * * 1`, UTC) اما وجود cron به معنی فعال بودن آن نیست. هر دو را در زمان اقدام دوباره بررسی کن.
-- اجرای زمان‌بندی‌شدهٔ [#87](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42360855292) در آخرین بررسی موفق بود؛ این موفقیت **poll** است، نه اثبات موفقیت تولید مقاله. GitHub هشدار انتقال محیط runner و Node action را نشان داده؛ فوریت و سازگاری آن را جداگانه بررسی کن، تغییر بدون آزمون نده.
+- اجرای زمان‌بندی‌شدهٔ [#90](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42364790691) در آخرین بررسی موفق بود؛ این موفقیت **poll** است، نه اثبات موفقیت تولید مقاله. GitHub هشدار انتقال محیط runner و Node action را نشان داده؛ فوریت و سازگاری آن را جداگانه بررسی کن، تغییر بدون آزمون نده.
 
 ## ۴. معماری و کنترل‌ها
 
@@ -41,18 +41,22 @@
 
 ## ۵. آخرین آزمون‌ها و علت ادامه‌نیافتن اتوماتیک
 
-- نسخهٔ فعلی مستقرشده با **۴۹ آزمون محلی موفق** دوباره در زمان تهیهٔ سند اجرا شد. این‌ها آزمون واحدند، نه تضمین کیفیت واقعی سرویس.
+- نسخهٔ فعلی مستقرشده با **۵۳ آزمون محلی موفق** دوباره در زمان تهیهٔ سند اجرا شد. این‌ها آزمون واحدند، نه تضمین کیفیت واقعی سرویس.
 - [اجرای آزمایشی #85](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42358987913) از مرحلهٔ فنی گذشت و در لاگ خروجی حدود ۶۵۶ کلمه‌ای ساخت؛ چیزی در وردپرس نساخت. ولی بازبینی مستقل نشان داد متن ادعاهای افراطی مانند لزوم سطح «کاملاً صاف»، لبهٔ «کاملاً» مستقیم، هم‌ارزی اشتباه lot و caliber و دعوت متضمن قابلیت تولید تأییدنشده دارد؛ بنابراین نمونه قابل انتشار نیست. کنترل تازهٔ عبارت‌های پرخطر روی همان نمونه به‌طور محلی آن را مسدود کرد؛ این فقط یک نشانه است، نه تضمین رفع همهٔ ادعاها.
 - [اجرای #86](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42359205877) بعد از افزودن کنترل تازه: Gemini خطای HTTP 503 داد و مسیر رایگان OpenRouter در مرحلهٔ نگارش پاسخ ناقص با `finish_reason=length` داد؛ پایلوت ایمن متوقف شد و پست/پیامی نساخت. OpenRouter مدل‌های مختلفی را برمی‌گرداند و عملکرد مدل پشتیبان هنوز سرتاسری تأیید نشده است. خطای 503 و سهمیه/دسترسی گذرا هستند، قبل از تصمیم دوباره به‌صورت محدود تست و لاگ را بررسی کن. از 503 به‌تنهایی نتیجه نگیر که کاربر باید کلید جدید بسازد.
 - [اجرای آزمایشی #88](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42362536155) با Gemini موضوع کالیبراسیون و تلرانس را نوشت، اما حتی پس از یک بازنویسی، کنترل تشابه یک قطعهٔ متنی طولانی را تشخیص داد و بدون ساخت پست متوقف شد. به بازنویس اکنون تا ۱۲ قطعهٔ ۱۴واژه‌ای تشخیص‌داده‌شده، بدون ثبت آن قطعات در لاگ، نشان داده می‌شود؛ سپس همان کنترل اصالت و کنترل عبارت‌های پرخطر دوباره اجرا می‌شوند. بازنویسی همچنان حداکثر یک‌بار و با همان سقف کل درخواست مدل انجام می‌شود؛ این تغییر تضمین موفقیت یا اصالت کامل نیست.
 - [اجرای آزمایشی #89](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42362778585) با کد `c87896b...`، ۴۹ آزمون ایمنی و Gemini آغاز شد؛ Gemini در میانهٔ تولید/ویرایش با خطای شبکه متوقف شد. پشتیبان رایگان یک پاسخ معتبر برگرداند، اما در درخواست بعدی مدل `cohere/north-mini-code:free` متن JSON نامعتبر داد و اجرا ایمن و بدون پست متوقف شد. آمار گزارش‌شدهٔ همان پاسخ نامعتبر: ۳۲٬۳۷۵ توکن ورودی، ۵٬۴۶۶ توکن خروجی که ۴٬۴۶۶ مورد reasoning گزارش شد، و ۹٬۲۰۴ نویسهٔ قابل‌مشاهده؛ این اعداد دلیل دقیق JSON نامعتبر یا مشکل #86 را ثابت نمی‌کنند. در همان اجرا مدل دیگری (`xingchen-agi/xing4.0-29b-a4b:free`) پاسخ معتبر داد؛ روتر آزاد مدل متفاوت برمی‌گزیند، بنابراین از یک پاسخ نتیجهٔ کلی نگیر. این اجرا به کنترل بازنویسی هدفمند جدید نرسید و عملکرد زندهٔ آن هنوز اثبات نشده است.
+- [اجرای آزمایشی اصلی #91](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42367712835) با کد `4bd3300...`: Gemini خطای 503 داد؛ پشتیبان رایگان با الزام پشتیبانی پارامترها چند مرحله شامل انتخاب موضوع، ارزیابی منبع، شناسایی منبع اولیه و نگارش/ویرایش را طی کرد. در موضوع مقاومت لغزش، کنترل تشابه یا عبارت پرخطر، بازنویسی خواست اما درخواست پشتیبان در آن مرحله HTTP 400 داد؛ هیچ پست یا پیامی ایجاد نشد، ممیزی کامل شواهد انجام نشد و خروجی آمادهٔ انتشار نیست. علت 400 نامشخص است؛ صرفاً از کد خطا نتیجه نگیر و فرض نکن قطعاً تنظیم جدید یا اندازهٔ ورودی باعث آن بوده است. عملکرد زندهٔ بازنویسی هدفمند هنوز تأیید نشده است.
+- برای تقویت قالب، `backup_model` در حالت JSON اکنون `provider.require_parameters=true` می‌فرستد. مستند OpenRouter می‌گوید فقط ارائه‌دهندگانی که پارامترها را پشتیبانی می‌کنند مجازند؛ دامنهٔ انتخاب ممکن است کوچک شود. این نه تضمین JSON درست است، نه مجوز دورزدن parse و سایر کنترل‌ها؛ در صورت نبود پاسخ قابل‌استفاده، ایمن متوقف شو. در [آزمون اتصال #4](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42367671463) با شبیه‌سازی قطع Gemini یک پاسخ JSON کوتاه واقعی با مسیر جدید دریافت شد؛ این اثبات کیفیت مقاله یا پایداری نیست. مستند: https://openrouter.ai/docs/guides/routing/provider-selection .
+- آزمون مقایسه‌ای جداگانهٔ [#2](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42367139203) فقط دو درخواست با اطلاعات ساختگی به `openrouter/free` فرستاد؛ حالت پیش‌فرض JSON معتبر ۴۲۲ کلمه‌ای داد، ولی در حالت `reasoning.effort=low` مدل دیگری با `finish_reason=length` متوقف شد. پس low به تولید اضافه نشده است. [آزمون #3](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42367411998) پیش‌فرض و `require_parameters=true` را روی دادهٔ ساختگی مقایسه کرد و هر دو JSON معتبر در محدودهٔ خواسته‌شده دادند؛ یک نمونه نشانهٔ امکان اجراست نه اثبات برتری، کیفیت یا ثبات. روتر می‌تواند مدل/ارائه‌دهنده را تغییر دهد. در بعضی پاسخ‌ها شمارش reasoning گزارش‌شده حتی از تعداد completion بیشتر بود؛ آمار را دادهٔ گزارش‌شده بدان، نه سنجهٔ دقیق قطعی یا مبنای استنتاج علت.
+- ابزار تشخیص در `.github/workflows/ai-backup-check.yml` فقط دستی است: حالت `connectivity` و دو حالت `reasoning-comparison` و `format-comparison`. حالت مقایسه فقط دو درخواست مصنوعی محدود می‌فرستد، به WordPress و Telegram دسترسی ندارد، و متن پاسخ یا رمز را ثبت نمی‌کند. از تکرار بی‌رویه و مصرف سهمیه خودداری کن. در آخرین commit، دستهٔ استاندارد و allowlist‌شدهٔ `error.metadata.error_type` در خطای OpenRouter در صورت وجود به‌شکل ایمن به لاگ افزوده شد؛ متن خام خطا یا داده‌ها هرگز چاپ نمی‌شوند. این تشخیص فقط با آزمون محلی بررسی شده و خطای قبلی #91 را عطف‌به‌ماسبق مشخص نمی‌کند. مستند: https://openrouter.ai/docs/api/reference/errors-and-debugging .
 - اصلاح دیگر: دادهٔ JSON موضوع و متن قبلاً بعد از serialize در سقف ۱۱۰٬۰۰۰ و ۱۶۰٬۰۰۰ نویسه بریده می‌شد؛ احتمال داشت JSON نامعتبر شود و منابع یا لینک‌های مجاز حذف شوند. اکنون JSON کامل می‌ماند و اگر از سقف بگذرد به‌جای حذف خاموش، بدون ساخت پیش‌نویس متوقف می‌شود. این یک نقص بالقوه بود؛ اندازهٔ واقعی بستهٔ انتخاب موضوع در یک بررسی ۷۶٬۲۳۱ نویسه بود و مدرکی نیست که علت توقف #86 همین بوده است. اگر بعداً سقف باعث توقف شد، داده‌های غیرضروری را پیش از serialization با حفظ همهٔ منابع لازم و توضیح صریح خلاصه کن؛ کنترل‌ها را حذف نکن.
 - برای تشخیص مشکل پشتیبان، فقط عددهای معتبر `prompt_tokens`, `completion_tokens`, `reasoning_tokens` در صورت موجود بودن و طول خروجی قابل‌مشاهده ثبت می‌شوند، نه خود متن یا کلیدها. متادیتا ممکن است در برخی مدل‌ها موجود نباشد؛ برای #86 علت دقیق `length` ثابت نشده و تنظیم reasoning مدل اصلی/پشتیبان تغییر نکرده است. جزئیات رسمی: https://openrouter.ai/docs/guides/best-practices/reasoning-tokens .
 - اشکال‌های قبلی که قبلاً مهار/اصلاح شدند: خطا در شماره‌گذاری منابع، نقل‌قول چندبخشیِ غیرپیوسته، تأیید نادرست منابع ثانویه به‌عنوان اولیه، بازنویسی لفظی طولانی، و ادعاهای پشتیبانی‌نشده. این‌ها هنوز نیازمند آزمون و بازبینی انسانی هستند.
 
 ## ۶. نقشهٔ ادامه به‌ترتیب
 
-1. وضعیت زندهٔ `main`, فایل‌ها، Actions، متغیرها، پیش‌نویس‌های WordPress، بودجه و خطاهای سرویس را بررسی کن. کد ضمیمه آخرین حقیقت همیشگی نیست. با رعایت سهمیه یک آزمون امن و محدود `dry-run` انجام بده؛ به‌ویژه مدل اصلی و پاسخ ناقص OpenRouter، زمان/حجم ورودی و کیفیت/زمینهٔ انتخاب مدل پشتیبان را بررسی کن. امنیت، عدم‌پرداخت و سخت‌گیری را برای سبز شدن آزمون تضعیف نکن.
+1. وضعیت زندهٔ `main`, فایل‌ها، Actions، متغیرها، پیش‌نویس‌های WordPress، بودجه و خطاهای سرویس را بررسی کن. کد ضمیمه آخرین حقیقت همیشگی نیست. با رعایت سهمیه یک آزمون امن و محدود `dry-run` انجام بده؛ به‌ویژه 503 مدل اصلی، دستهٔ خطای 400 پشتیبان، اندازهٔ ورودی و کیفیت/زمینهٔ مدل انتخابی را بررسی کن. تشخیص error_type ممکن است خالی باشد؛ نبود آن را علت‌تراشی نکن. امنیت، عدم‌پرداخت و سخت‌گیری را برای سبز شدن آزمون تضعیف نکن.
 2. علت‌های واقعی توقف را با تست‌های واحد و آزمون زندهٔ محدود رفع کن. خروجی مقاله را **در کنار منابع واقعی جمله‌به‌جمله و از نظر سبک، دقت، اصالت، CTA و سئو** به‌طور مستقل بازبینی کن؛ سبز بودن workflow یا ممیزی AI کافی نیست. اگر ادعایی پشتیبانی نمی‌شود، آن را در خود سیستم اصلاح و دوباره کامل ممیزی کن. یک موفقیت تصادفی اثبات پایداری تکرارپذیر نیست.
 3. برای پیش‌نویس قدیمی `264` تصمیم ایمنِ مبتنی بر وضعیت واقعی بگیر: تا رفع مشکلات نگه‌دار، از انتشار یا حذف بدون مجوز خودداری کن. در صورت تولید نمونهٔ مناسب با سیستم، راه کنترل‌شده‌ای برای نگهداری نسخهٔ مورد بررسی و ثبت منابع و سئوی آن به کار ببر. **به کاربر دکمهٔ تأیید نفرست تا مقاله و منابع آمادهٔ بررسی او باشند.**
 4. Rank Math را واقعاً و با حداقل دسترسی، صحت و read-back بررسی و پیاده‌سازی کن؛ `excerpt` وردپرس به‌خودی‌خود معادل ذخیره شدن عنوان و توضیح متای Rank Math نیست. API داخلی نصب‌شده `rankmath/v1/updateMeta` در مرورگر با OPTIONS دیده شده؛ وجود endpoint اثبات اجازهٔ application password، ذخیرهٔ درست یا خواندن مستقل نیست. پیش از تغییر، مستندات و نسخهٔ نصب‌شده را بررسی کن؛ آزمایش ایمن فقط روی پیش‌نویس آزمایشی. برای متای SEO هم اتصال به تأیید نسخه را به‌شکل قابل‌اتکا حل کن یا محدودیت را صریح نگه‌دار. سئوی فنی، ایندکس و نتایج جست‌وجو را جداگانه و بر اساس شواهد ارزیابی کن.
@@ -62,7 +66,7 @@
 
 ## ۷. چه چیزی الان از کاربر لازم است؟
 
-در زمان آخرین به‌روزرسانی این پرونده **هیچ اقدام فنی فوری از کاربر لازم نیست**. سرویس اصلی گهگاه 503 یا خطای شبکه داده و پشتیبان گاهی پاسخ ناقص یا JSON نامعتبر داشته؛ این‌ها فعلاً اول نیاز به عیب‌یابی و آزمون دارند، نه تعویض اجباری کلید. وقتی مقالهٔ جدید واقعاً آماده شد، کاربر باید آن را در پیش‌نمایش بخواند و در تلگرام صریحاً تأیید یا رد کند. اگر در چت آینده ورود به GitHub/WordPress یا تأیید دومرحله‌ای لازم شود، از کاربر فقط همان مرحلهٔ ضروری را از مسیر امن بخواه؛ ممکن است فایل‌های سایت برای تغییرات سمت WordPress لازم باشند. پیش‌نویس 264 را فعلاً تأیید نکند.
+در زمان آخرین به‌روزرسانی این پرونده **هیچ اقدام فنی فوری از کاربر لازم نیست**. سرویس اصلی گهگاه 503 یا خطای شبکه داده و پشتیبان گاهی پاسخ ناقص یا JSON نامعتبر یا خطای 400 داشته؛ این‌ها فعلاً اول نیاز به عیب‌یابی و آزمون دارند، نه تعویض اجباری کلید. وقتی مقالهٔ جدید واقعاً آماده شد، کاربر باید آن را در پیش‌نمایش بخواند و در تلگرام صریحاً تأیید یا رد کند. اگر در چت آینده ورود به GitHub/WordPress یا تأیید دومرحله‌ای لازم شود، از کاربر فقط همان مرحلهٔ ضروری را از مسیر امن بخواه؛ ممکن است فایل‌های سایت برای تغییرات سمت WordPress لازم باشند. پیش‌نویس 264 را فعلاً تأیید نکند.
 
 ## ۸. بازیابی، اعتبار نسخه و به‌روزرسانی سند
 
@@ -72,11 +76,11 @@ Snapshot زیر تمام فایل‌های ریشه و پنج workflow موجو�
 
 ### فهرست فایل‌ها و SHA-256
 - `README.md` — `6f7998c30c3f1ce4c5c0da509d06f37b8e1715d3a2bce9e6ff8fa420c0fd986c` — خط جدید پایانی: ندارد
-- `EDITORIAL_POLICY.md` — `3a88af5dcb595eb29c60fb9bfee1019d1edb8641a55b855580922208c1223c37` — خط جدید پایانی: دارد
-- `editorial.py` — `81c014f538524c074a5d7d31b1bdf35c98745b0ca03bcf9da962a6d5f09e874a` — خط جدید پایانی: دارد
-- `test_editorial.py` — `9efff7eed13feb090e5d18bd1e6e16b596e5161233ac0c267e6276e067fa3a07` — خط جدید پایانی: دارد
+- `EDITORIAL_POLICY.md` — `7b41f36913243ab14d5fd6f283a54e688c0b6e01661ae6d91f602c0e47c91b0c` — خط جدید پایانی: دارد
+- `editorial.py` — `a27ac3f79fbc70f4959c2311fd9ac85969ffe9ac6eb4efb0bdd17d646956a921` — خط جدید پایانی: دارد
+- `test_editorial.py` — `c91e3b96c79172f480b709a8b775536a986d607b666be9d3c97b28fe430e4a9c` — خط جدید پایانی: دارد
 - `.github/workflows/editorial-pilot.yml` — `262255419b748bfb7344d921f804ba3b79e8e6a88feda8e24b0d16c233d38dfb` — خط جدید پایانی: دارد
-- `.github/workflows/ai-backup-check.yml` — `3662e45d6f7c61212713413e85c74622b2fa1ddaf95184fe751945de1b59c6fc` — خط جدید پایانی: دارد
+- `.github/workflows/ai-backup-check.yml` — `49f4e8ec455eedbe9a30c58f97d0c8f1576e0f33b14bcebcb6ce4b03db833aa6` — خط جدید پایانی: دارد
 - `.github/workflows/connection-check.yml` — `4d8e536247fff103d64bca96b35cd8eb7e6d531c501ab17ab1309ced81e53c0d` — خط جدید پایانی: دارد
 - `.github/workflows/research-check.yml` — `30d332ebeb47237f8d9439163c5e34d1f3ca826875709a8764574799275352e7` — خط جدید پایانی: دارد
 - `.github/workflows/wordpress-check.yml` — `b35ac2f93e30db6a0a74d76aad7e9f0b33f2635be88338ee1cde1b92b4c03f22` — خط جدید پایانی: دارد
@@ -132,6 +136,9 @@ Snapshot زیر تمام فایل‌های ریشه و پنج workflow موجو�
 - Backup diagnostics log bounded token counts and visible character counts only;
   missing or unsupported reasoning usage is not proof of its cause.
 - A backup response must pass the same JSON, article, source and approval gates.
+- For JSON requests, require providers supporting all requested parameters;
+  an unavailable compatible free endpoint stops safely. Continue to validate JSON
+  independently: parameter support is not a guarantee of a correct response.
 - No backup may manufacture missing sources or substitute ungrounded content for
   a required grounded-search response.
 - OpenRouter is optional. Its key and an isolated hosted fallback test were verified;
@@ -267,6 +274,20 @@ def required(name):
         raise Stop('Missing required configuration: ' + name)
     return value
 
+def openrouter_error_type(error):
+    """Read only a documented, allowlisted error category; never surface body text."""
+    allowed={'context_length_exceeded','max_tokens_exceeded','token_limit_exceeded',
+             'string_too_long','invalid_request','invalid_prompt','not_found',
+             'precondition_failed','payload_too_large','unprocessable',
+             'content_policy_violation','refusal','rate_limit_exceeded',
+             'authentication','provider_overloaded','provider_unavailable',
+             'timeout','server','unmapped'}
+    try:
+        body=json.loads(error.read(65536))
+        value=body.get('error',{}).get('metadata',{}).get('error_type')
+        return value if isinstance(value,str) and value in allowed else ''
+    except Exception: return ''
+
 def api(url, payload=None, headers=None, method=None):
     hs = {'User-Agent': USER_AGENT, **(headers or {})}
     data = None
@@ -278,7 +299,8 @@ def api(url, payload=None, headers=None, method=None):
             return json.load(r), r.headers
     except HTTPError as e:
         target = ('WordPress ' + urlparse(url).path) if url.startswith(WP) else ('Gemini' if urlparse(url).hostname == 'generativelanguage.googleapis.com' else ('OpenRouter' if urlparse(url).hostname == 'openrouter.ai' else 'Telegram'))
-        raise Stop(target + ' returned HTTP ' + str(e.code)) from None
+        category=openrouter_error_type(e) if urlparse(url).hostname=='openrouter.ai' else ''
+        raise Stop(target + ' returned HTTP ' + str(e.code) + ((' (type: '+category+')') if category else '')) from None
     except Exception:
         raise Stop('Remote API/network request failed') from None
 
@@ -399,7 +421,10 @@ def backup_model(prompt, search=False, json_mode=False):
     # Explicitly free router only: no paid models, plugins, or paid fallback list.
     payload={'model':'openrouter/free','messages':[{'role':'system','content':SYSTEM_RULES},{'role':'user','content':prompt}],
              'temperature':0.35,'max_tokens':10000,'stream':False}
-    if json_mode: payload['response_format']={'type':'json_object'}
+    if json_mode:
+        payload['response_format']={'type':'json_object'}
+        # Fail rather than silently route to providers that ignore requested JSON.
+        payload['provider']={'require_parameters':True}
     result,_=api('https://openrouter.ai/api/v1/chat/completions',payload,
                  {'Authorization':'Bearer '+required('OPENROUTER_API_KEY')})
     log_backup_usage(result)
@@ -1107,6 +1132,17 @@ class Tests(unittest.TestCase):
             self.assertNotIn('models',payload)
             self.assertNotIn('plugins',payload)
             self.assertEqual(payload['response_format'],{'type':'json_object'})
+            self.assertEqual(payload['provider'],{'require_parameters':True})
+    def test_backup_plain_text_does_not_require_json_capability(self):
+        response={'choices':[{'finish_reason':'stop','message':{'content':'plain text'}}]}
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})) as request:
+            self.assertEqual(e.backup_model('test')[0],'plain text')
+            self.assertNotIn('response_format',request.call_args.args[1])
+            self.assertNotIn('provider',request.call_args.args[1])
+    def test_backup_parameter_requirement_never_bypasses_json_validation(self):
+        response={'choices':[{'finish_reason':'stop','message':{'content':'malformed-json'}}]}
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'primary_model',side_effect=e.Stop('offline')),patch.object(e,'api',return_value=(response,{})),patch('builtins.print'):
+            with self.assertRaisesRegex(e.Stop,'Invalid AI JSON'): e.gemini('test',json_mode=True)
     def test_backup_finish_reason_is_reported_without_output(self):
         response={'choices':[{'finish_reason':'length','message':{'content':'untrusted response'}}]}
         with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})):
@@ -1116,6 +1152,24 @@ class Tests(unittest.TestCase):
         with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})):
             with self.assertRaises(e.Stop) as caught: e.backup_model('test')
             self.assertIn('other or missing',str(caught.exception));self.assertNotIn('untrusted-secret-text',str(caught.exception))
+    def test_openrouter_http_error_reports_only_allowlisted_type(self):
+        from urllib.error import HTTPError
+        import io, json
+        body={'error':{'message':'private body should never appear','metadata':{'error_type':'context_length_exceeded','raw':'private prompt'}}}
+        err=HTTPError('https://openrouter.ai/api/v1/chat/completions',400,'Bad Request',{},io.BytesIO(json.dumps(body).encode()))
+        with patch.object(e,'urlopen',side_effect=err):
+            with self.assertRaises(e.Stop) as caught: e.api('https://openrouter.ai/api/v1/chat/completions',{})
+        self.assertIn('HTTP 400 (type: context_length_exceeded)',str(caught.exception))
+        self.assertNotIn('private',str(caught.exception))
+    def test_openrouter_http_error_never_echoes_untrusted_type(self):
+        from urllib.error import HTTPError
+        import io, json
+        for body in ({'error':{'metadata':{'error_type':'untrusted-secret'}}}, {'error':{'metadata':None}}, 'bad-json'):
+            raw=body if isinstance(body,str) else json.dumps(body)
+            err=HTTPError('https://openrouter.ai/api/v1/chat/completions',400,'Bad Request',{},io.BytesIO(raw.encode()))
+            with patch.object(e,'urlopen',side_effect=err):
+                with self.assertRaises(e.Stop) as caught: e.api('https://openrouter.ai/api/v1/chat/completions',{})
+            self.assertEqual(str(caught.exception),'OpenRouter returned HTTP 400')
     def test_backup_usage_logs_only_bounded_numeric_metadata(self):
         response={'usage':{'prompt_tokens':123,'completion_tokens':456,'completion_tokens_details':{'reasoning_tokens':400},'secret':'never-log-me'},'choices':[{'finish_reason':'length','message':{'content':'private-generated-text'}}]}
         with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})),patch('builtins.print') as output:
@@ -1417,12 +1471,22 @@ jobs:
 name: AI backup connectivity check
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Choose connectivity or an isolated settings comparison
+        required: true
+        type: choice
+        default: connectivity
+        options:
+          - connectivity
+          - reasoning-comparison
+          - format-comparison
 permissions:
   contents: read
 jobs:
   backup-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1430,6 +1494,7 @@ jobs:
       - name: Run safety tests
         run: python3 test_editorial.py
       - name: Test real free backup with simulated primary outage
+        if: inputs.mode == 'connectivity'
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
@@ -1447,6 +1512,72 @@ jobs:
           except e.Stop as exc:
               print('SAFE STOP:', str(exc))
               raise SystemExit(1)
+          PY
+      - name: Compare free-router settings with synthetic input
+        if: inputs.mode == 'reasoning-comparison' || inputs.mode == 'format-comparison'
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DIAGNOSTIC_MODE: ${{ inputs.mode }}
+        run: |
+          python3 - <<'PY'
+          import copy, json, os, re
+          import editorial as e
+          # Synthetic, non-sensitive inputs only. Both requests use the same
+          # prompt and token limit. Dynamic routing can choose different models.
+          row = ('A fictional project records a numbered item, an inspection note, '
+                 'a follow-up question and a documentation status. '
+                 'This is a synthetic example, not a product specification. ')
+          data = [{'record': i, 'note': row * 2} for i in range(180)]
+          prompt = ('Use these invented records only as background. Return one JSON object '
+                    'with exactly two string keys: status, set to ok, and body. '
+                    'Write 400 to 600 words of clear original English about organizing '
+                    'records and checking information, without real-world product claims. '
+                    'Return JSON only. DATA: ' + json.dumps(data))
+          payload = {'model': 'openrouter/free', 'messages': [
+              {'role': 'system', 'content': e.SYSTEM_RULES},
+              {'role': 'user', 'content': prompt}],
+              'temperature': 0.35, 'max_tokens': 10000, 'stream': False,
+              'response_format': {'type': 'json_object'}}
+          outcomes = []
+          mode = os.environ.get('DIAGNOSTIC_MODE')
+          if mode not in ('reasoning-comparison', 'format-comparison'): raise SystemExit(1)
+          alternative = 'low' if mode == 'reasoning-comparison' else 'require-parameters'
+          for name in ('default', alternative):
+              request = copy.deepcopy(payload)
+              if name == 'low': request['reasoning'] = {'effort': 'low'}
+              if name == 'require-parameters': request['provider'] = {'require_parameters': True}
+              print('Diagnostic mode:', name, flush=True)
+              try:
+                  result, _ = e.api('https://openrouter.ai/api/v1/chat/completions', request,
+                                    {'Authorization': 'Bearer ' + e.required('OPENROUTER_API_KEY')})
+                  e.log_backup_usage(result)
+                  model = result.get('model')
+                  if isinstance(model, str) and re.fullmatch(r'[A-Za-z0-9._:/-]{1,150}', model):
+                      print('Selected model:', model, flush=True)
+                  choices = result.get('choices', [])
+                  if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict): raise e.Stop('No choices')
+                  reason = choices[0].get('finish_reason')
+                  if reason != 'stop':
+                      safe = reason if reason in ('length', 'content_filter', 'error', 'tool_calls') else 'other or missing'
+                      raise e.Stop('Non-stop finish: ' + safe)
+                  message = choices[0].get('message', {})
+                  if not isinstance(message, dict): raise e.Stop('No message')
+                  text = message.get('content', '')
+                  if not isinstance(text, str): raise e.Stop('Non-text response')
+                  parsed = e.json_response(text, 'synthetic diagnostic')
+                  if set(parsed) != {'status', 'body'} or parsed.get('status') != 'ok' or not isinstance(parsed.get('body'), str):
+                      raise e.Stop('Unexpected JSON shape')
+                  count = len(parsed['body'].split())
+                  print('JSON valid; body word count:', count, flush=True)
+                  if not 400 <= count <= 600: raise e.Stop('Word count outside requested range')
+                  outcomes.append(True)
+                  print('RESULT: structurally valid synthetic response', flush=True)
+              except e.Stop as exc:
+                  outcomes.append(False)
+                  print('RESULT: SAFE STOP:', str(exc), flush=True)
+          print('Two synthetic requests only; no WordPress or Telegram credentials or actions.', flush=True)
+          print('Different selected models and nondeterminism mean this is not a controlled same-model comparison or a quality evaluation.', flush=True)
+          if not all(outcomes): raise SystemExit(1)
           PY
 ````
 
