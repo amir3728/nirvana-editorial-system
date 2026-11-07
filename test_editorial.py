@@ -180,6 +180,10 @@ class Tests(unittest.TestCase):
         with patch.object(e,'gemini',return_value=('{"candidates":[]}',{})) as model,patch('builtins.print'):
             with self.assertRaises(e.Stop):e.verify_primary_identity([0],sources)
             self.assertEqual(model.call_count,2)
+    def test_risky_absolute_and_unverified_wording_is_blocked(self):
+        for text in ['A perfectly flat substrate is required.', 'This guarantees success.', 'Ask about our production capabilities.', 'use the same production lot or caliber']:
+            with self.assertRaises(e.Stop):e.risky_wording_check('<p>'+text+'</p>')
+        e.risky_wording_check('<p>Check the manufacturer’s requirements for flatness and caliber.</p>')
     def test_originality_gate_blocks_long_exact_source_spans(self):
         passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
         with self.assertRaises(e.Stop):e.originality_check('<p>'+passage+'</p>',[{'text':'prefix '+passage+' suffix'}])
