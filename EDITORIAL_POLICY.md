@@ -31,6 +31,10 @@
 - One attempt per provider per stage, with a hard limit of 10 model requests per
   run. A provider that fails is skipped for the rest of that run.
 - No automatic paid models or paid plugins. No long retry/sleep loops.
+- Model context must remain complete valid JSON: if a size limit is exceeded,
+  stop safely rather than silently slicing source evidence or allowed links.
+- Backup diagnostics log bounded token counts and visible character counts only;
+  missing or unsupported reasoning usage is not proof of its cause.
 - A backup response must pass the same JSON, article, source and approval gates.
 - No backup may manufacture missing sources or substitute ungrounded content for
   a required grounded-search response.
