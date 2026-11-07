@@ -209,6 +209,18 @@ class Tests(unittest.TestCase):
         passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
         with self.assertRaises(e.Stop):e.originality_check('<p>'+passage+'</p>',[{'text':'prefix '+passage+' suffix'}])
         e.originality_check('<p>one two three four five six seven eight nine ten eleven twelve thirteen but different</p>',[{'text':passage}])
+    def test_originality_feedback_identifies_overlapping_article_words(self):
+        passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
+        matches=e.originality_matches('<p>'+passage+'</p>',[{'text':'unrelated'},{'text':passage}])
+        self.assertEqual(matches,[{'source_index':1,'matched_words':'one two three four five six seven eight nine ten eleven twelve thirteen fourteen'}])
+        self.assertEqual(e.originality_matches('<p>different text</p>',[{'text':passage}]),[])
+    def test_originality_feedback_does_not_weaken_recheck(self):
+        json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
+        article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*410)+'</p>'}
+        with patch.object(e,'gemini',return_value=(json.dumps(article),{})) as model,patch('builtins.print'):
+            with self.assertRaises(e.Stop): e.revise_if_verbatim(article,[{'text':passage}],'context',[])
+            self.assertIn('one two three four five six seven eight nine ten eleven twelve thirteen fourteen',model.call_args.args[0])
+            self.assertEqual(model.call_count,1)
     def test_verbatim_rewrite_is_bounded_and_rechecked(self):
         json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
         article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*410)+'</p>'}
