@@ -341,8 +341,8 @@ def audit_article_evidence(article_html, sources):
             "an unsupported claim as advice. No outside knowledge or invented evidence. DATA:\n"+
             json.dumps({'blocks':blocks,'sources':sources},ensure_ascii=False))
     result=json_response(gemini(prompt,json_mode=True)[0],'evidence audit')
+    print('Evidence audit details:',json.dumps({'expected_blocks':len(blocks),'result':result},ensure_ascii=False),flush=True)
     verify_evidence_audit(blocks,sources,result)
-    print('Evidence audit details:',json.dumps(result,ensure_ascii=False),flush=True)
     print('Evidence audit passed for',len(blocks),'blocks; human verification remains necessary.',flush=True)
 
 def create_quality_hold(polished,content,uid):
