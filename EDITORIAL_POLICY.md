@@ -76,7 +76,7 @@
   technical sources; each still requires relevance and identity screening.
   A screen that identifies unsupported claims can trigger one article revision,
   followed by a fresh complete audit; it never changes the original audit verdict.
-  Model screens and quotation matches cannot replace human source and claim review.
+  A conservative wording screen flags absolute claims and selected unsupported capability language; it may over-flag and cannot detect every problem. Model screens and quotation matches cannot replace human source and claim review.
 - The approval fingerprint covers title, body, slug, excerpt, featured image,
   categories and tags, but Rank Math fields are not exposed in the authenticated
   WordPress post response and are not fingerprinted. Verify those separately;
