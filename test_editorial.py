@@ -160,6 +160,14 @@ class Tests(unittest.TestCase):
         data={'candidates':[{'source_index':1,'role':'manufacturer','identity_quote':'A wholly fabricated publisher identity','relevance_quote':'A wholly fabricated product explanation'}, {'source_index':0,'role':'manufacturer','identity_quote':'A manufacturer produces tiles','relevance_quote':'tiles with reliably measured dimensions.'}]}
         with patch.object(e,'gemini',return_value=(json.dumps(data),{})),patch('builtins.print'):
             self.assertEqual(e.verify_primary_identity([0,1],sources),[0])
+    def test_primary_identity_format_retry_is_bounded_and_exact(self):
+        json=__import__('json');sources=[{'text':'A manufacturer produces tiles with reliably measured dimensions.'}]
+        good={'candidates':[{'source_index':0,'role':'manufacturer','identity_quote':'A manufacturer produces tiles','relevance_quote':'tiles with reliably measured dimensions.'}]}
+        with patch.object(e,'gemini',side_effect=[('{"wrong":[]}',{}),(json.dumps(good),{})]) as model,patch('builtins.print'):
+            self.assertEqual(e.verify_primary_identity([0],sources),[0]);self.assertEqual(model.call_count,2)
+        with patch.object(e,'gemini',return_value=('{"candidates":[]}',{})) as model,patch('builtins.print'):
+            with self.assertRaises(e.Stop):e.verify_primary_identity([0],sources)
+            self.assertEqual(model.call_count,2)
     def test_originality_gate_blocks_long_exact_source_spans(self):
         passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
         with self.assertRaises(e.Stop):e.originality_check('<p>'+passage+'</p>',[{'text':'prefix '+passage+' suffix'}])
