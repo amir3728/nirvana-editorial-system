@@ -178,6 +178,7 @@ class Tests(unittest.TestCase):
     def test_article_rejects_script_and_unapproved_links(self):
         base={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','rationale':'r','article_html':'<p>'+('word '*410)+'</p>'}
         e.validate_article(base,[])
+        optional_rationale=dict(base);optional_rationale.pop('rationale');e.validate_article(optional_rationale,[])
         for suffix in ('<script>alert(1)</script>','<a href="https://evil.test/">x</a>','<img src="https://external.test/image.webp">'):
             with self.assertRaises(e.Stop): e.validate_article({**base,'article_html':base['article_html']+suffix},[])
 
