@@ -203,6 +203,15 @@ class Tests(unittest.TestCase):
         with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=list_posts),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(__import__('json').dumps(a),{}) for a in answers]),patch.object(e,'audit_article_evidence'),patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
             e.generate(dry_run=True)
             create.assert_not_called(); send.assert_not_called(); wp.assert_called_once_with('/users/me?context=edit')
+    def test_unsupported_article_revision_requires_full_reaudit(self):
+        json=__import__('json'); article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','article_html':'<p>'+('oldword '*410)+'</p>'}
+        revised={**article,'article_html':'<p>'+('newword '*410)+'</p>'}
+        issue=e.UnverifiedClaims({'blocks':[{'id':0,'verdict':'unsupported'}]},[{'id':0,'text':'old claim'}])
+        with patch.object(e,'audit_article_evidence',side_effect=[issue,None]) as audit,patch.object(e,'gemini',return_value=(json.dumps(revised),{})),patch('builtins.print'):
+            self.assertEqual(e.revise_unsupported_and_audit(article,[],[],'context',[]),revised);self.assertEqual(audit.call_count,2)
+        with patch.object(e,'audit_article_evidence',side_effect=[issue,issue]) as audit,patch.object(e,'gemini',return_value=(json.dumps(revised),{})),patch('builtins.print'):
+            with self.assertRaises(e.Stop):e.revise_unsupported_and_audit(article,[],[],'context',[])
+            self.assertEqual(audit.call_count,2)
     def test_new_draft_is_held_and_no_approval_keyboard_is_sent(self):
         p=copy.deepcopy(POST); p['title']['raw']=e.HOLD+'Tile guidance'
         polished={'title':'Tile guidance','meta_description':'desc','slug':'tile-guidance'}
