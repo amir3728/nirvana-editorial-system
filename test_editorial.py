@@ -102,6 +102,19 @@ class Tests(unittest.TestCase):
         bad=copy.deepcopy(ok); bad['blocks'][0]['evidence'][0]['source_index']=1; variants.append(bad)
         for item in variants:
             with self.assertRaises(e.Stop): e.verify_evidence_audit(blocks,sources,item)
+    def test_dry_run_bypasses_held_draft_without_writing_or_sending(self):
+        held=copy.deepcopy(POST); held['title']['raw']=e.HOLD+'Held'
+        article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','rationale':'reason','article_html':'<p>'+('word '*410)+'</p>'}
+        answers=[{'topic':'Test','queries':['relevant manufacturer test','relevant standards test']}, {'selected_indices':[0,1],'primary_indices':[0]}, article, article, article]
+        def fetch(url,limit=240000):
+            if 'duckduckgo.com' in url:
+                return url, '<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>', {}
+            if 'wp-json/nirvana/v1/tiles' in url: return url,'[]',{}
+            return url, '<p>'+('substantive source text '*30)+'</p>', {}
+        def list_posts(kind,status='publish',author=None): return [held] if status=='draft' else []
+        with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=list_posts),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(__import__('json').dumps(a),{}) for a in answers]),patch.object(e,'audit_article_evidence'),patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
+            e.generate(dry_run=True)
+            create.assert_not_called(); send.assert_not_called(); wp.assert_called_once_with('/users/me?context=edit')
     def test_new_draft_is_held_and_no_approval_keyboard_is_sent(self):
         p=copy.deepcopy(POST); p['title']['raw']=e.HOLD+'Tile guidance'
         polished={'title':'Tile guidance','meta_description':'desc','slug':'tile-guidance'}
