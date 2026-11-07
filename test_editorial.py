@@ -111,6 +111,12 @@ class Tests(unittest.TestCase):
         bad=copy.deepcopy(ok); bad['blocks'][0]['evidence'][0]['source_index']=1; variants.append(bad)
         for item in variants:
             with self.assertRaises(e.Stop): e.verify_evidence_audit(blocks,sources,item)
+    def test_bing_result_parser_decodes_urls_and_ignores_nonresults(self):
+        import base64
+        url='https://example.com/technical-guide'; token=base64.urlsafe_b64encode(url.encode()).decode().rstrip('=')
+        parser=e.BingResultLinks();parser.feed('<h2><a href="https://ads.example/">ad</a></h2><li class="b_algo"><h2><a href="https://www.bing.com/ck/a?u=a1'+token+'">Useful <b>guide</b></a></h2></li>')
+        self.assertEqual(parser.links,[(url,'Useful  guide')])
+        self.assertEqual(e.decode_bing_url('https://www.bing.com/ck/a?u=bad'),'')
     def test_research_results_interleave_and_deduplicate(self):
         groups=[[('https://a.example/1','a'),('https://b.example/2','b')],[('https://a.example/1','dup'),('https://c.example/3','c')],[('https://d.example/4','d'),('https://nirvanaport.com/a','self')]]
         self.assertEqual([u for u,_ in e.interleave_candidates(groups)],['https://a.example/1','https://d.example/4','https://b.example/2','https://c.example/3'])
@@ -122,6 +128,15 @@ class Tests(unittest.TestCase):
         with patch.object(e,'gemini',side_effect=[(json.dumps(repeated),{}),(json.dumps(repeated),{})]) as model,patch('builtins.print'):
             with self.assertRaises(e.Stop):e.choose_topic('brief',rows)
             self.assertEqual(model.call_count,2)
+    def test_identity_link_stays_on_first_party_host(self):
+        body='<a href="https://evil.example/about">about</a><a href="/about-us/">About us</a>'
+        self.assertEqual(e.first_party_company_page('https://example.com/technical',body),'https://example.com/about-us/')
+        self.assertEqual(e.first_party_company_page('https://example.com/technical','<a href="https://evil.example/about">About</a>'),'')
+    def test_identity_quote_can_come_from_first_party_profile_only(self):
+        json=__import__('json');sources=[{'text':'The technical product sizing evidence appears right here.','identity_text':'Our company manufactures ceramic tile in its own factory.'}]
+        c={'candidates':[{'source_index':0,'role':'manufacturer','identity_quote':'Our company manufactures ceramic tile','relevance_quote':'The technical product sizing evidence appears right here.'}]}
+        with patch.object(e,'gemini',return_value=(json.dumps(c),{})),patch('builtins.print'):
+            self.assertEqual(e.verify_primary_identity([0],sources),[0])
     def test_primary_identity_needs_exact_identity_and_relevance(self):
         json=__import__('json');sources=[{'text':'This manufacturer makes porcelain tiles and publishes product dimensional data.'}]
         candidate={'candidates':[{'source_index':0,'role':'manufacturer','identity_quote':'This manufacturer makes porcelain tiles','relevance_quote':'publishes product dimensional data.'}]}
