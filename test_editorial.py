@@ -102,6 +102,20 @@ class Tests(unittest.TestCase):
         bad=copy.deepcopy(ok); bad['blocks'][0]['evidence'][0]['source_index']=1; variants.append(bad)
         for item in variants:
             with self.assertRaises(e.Stop): e.verify_evidence_audit(blocks,sources,item)
+    def test_new_draft_is_held_and_no_approval_keyboard_is_sent(self):
+        p=copy.deepcopy(POST); p['title']['raw']=e.HOLD+'Tile guidance'
+        polished={'title':'Tile guidance','meta_description':'desc','slug':'tile-guidance'}
+        with patch.object(e,'wp',return_value={'id':13}) as create, patch.object(e,'current_post',return_value=p), patch.object(e,'send') as notify, patch.object(e,'wait_for_review') as approval:
+            e.create_quality_hold(polished,'<p>Article</p><!-- '+e.MARKER+' -->',7)
+            self.assertTrue(create.call_args.args[1]['title'].startswith(e.HOLD))
+            self.assertEqual(create.call_args.args[1]['status'],'draft')
+            self.assertEqual(len(notify.call_args.args),1)
+            approval.assert_not_called()
+    def test_new_draft_must_retain_hold(self):
+        polished={'title':'Tile guidance','meta_description':'desc','slug':'tile-guidance'}
+        with patch.object(e,'wp',return_value={'id':13}),patch.object(e,'current_post',return_value=POST),patch.object(e,'send') as notify:
+            with self.assertRaises(e.Stop): e.create_quality_hold(polished,'text',7)
+            notify.assert_not_called()
     def test_evidence_failure_prevents_passing(self):
         article='<p>There is a technical claim.</p>'
         with patch.object(e,'gemini',return_value=('{"blocks":[{"id":0,"verdict":"unsupported","evidence":[]}]}',{})):
