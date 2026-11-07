@@ -524,6 +524,12 @@ def add_identity_context(primary,sources):
                 sources[i]['identity_url']=final;sources[i]['identity_text']=plain(body)[:7000]
         except Stop:pass
 
+def primary_candidates(primary,selected,sources):
+    # Models can fail to nominate a real manufacturer. Let the independent
+    # verification inspect selected sources with first-party identity context too;
+    # this does not itself label any source primary.
+    return list(dict.fromkeys([i for i in selected if sources[i].get('identity_text')]+primary))
+
 def verify_primary_identity(primary,sources):
     """Screen origin claims and exact evidence; an editor must still verify publisher identity."""
     prompt=('Identify whether each candidate source is actually published by a tile manufacturer, an established '
@@ -640,9 +646,11 @@ def generate(dry_run=False):
     if not isinstance(indices,list) or any(type(i)!=int or i<0 or i>=len(sources) for i in indices): raise Stop('Invalid source assessment')
     indices=list(dict.fromkeys(indices))
     primary=check.get('primary_indices')
-    if not isinstance(primary,list) or any(type(i)!=int or i not in indices for i in primary) or not primary:
-        raise Stop('No candidate primary or professional source identified; draft not created')
+    if not isinstance(primary,list) or any(type(i)!=int or i not in indices for i in primary):
+        raise Stop('Invalid candidate primary source assessment')
     add_identity_context(primary,sources)
+    primary=primary_candidates(primary,indices,sources)
+    if not primary: raise Stop('No candidate primary or professional source identified; draft not created')
     verify_primary_identity(primary,sources)
     sources=[sources[i] for i in indices]
     if len(sources)<2: raise Stop('Research sources did not meet topic-relevance check; draft not created')
