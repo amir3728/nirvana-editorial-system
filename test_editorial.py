@@ -111,6 +111,11 @@ class Tests(unittest.TestCase):
         bad=copy.deepcopy(ok); bad['blocks'][0]['evidence'][0]['source_index']=1; variants.append(bad)
         for item in variants:
             with self.assertRaises(e.Stop): e.verify_evidence_audit(blocks,sources,item)
+    def test_near_duplicate_topic_is_blocked(self):
+        rows=[{'title':'Porcelain Tile Specifications: A Practical Buyer’s Guide'}]
+        with self.assertRaises(e.Stop): e.reject_near_duplicate('Interpreting Porcelain Tile Technical Specifications',rows)
+        e.reject_near_duplicate('Choosing Tile Size and Finish for Your Project',rows)
+        with self.assertRaises(e.Stop): e.reject_near_duplicate('',rows)
     def test_dry_run_bypasses_held_draft_without_writing_or_sending(self):
         held=copy.deepcopy(POST); held['title']['raw']=e.HOLD+'Held'
         article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','rationale':'reason','article_html':'<p>'+('word '*410)+'</p>'}
