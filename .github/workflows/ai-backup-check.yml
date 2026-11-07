@@ -10,6 +10,7 @@ on:
         options:
           - connectivity
           - reasoning-comparison
+          - format-comparison
 permissions:
   contents: read
 jobs:
@@ -42,13 +43,14 @@ jobs:
               print('SAFE STOP:', str(exc))
               raise SystemExit(1)
           PY
-      - name: Compare default and low reasoning with synthetic input
-        if: inputs.mode == 'reasoning-comparison'
+      - name: Compare free-router settings with synthetic input
+        if: inputs.mode == 'reasoning-comparison' || inputs.mode == 'format-comparison'
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DIAGNOSTIC_MODE: ${{ inputs.mode }}
         run: |
           python3 - <<'PY'
-          import copy, json, re
+          import copy, json, os, re
           import editorial as e
           # Synthetic, non-sensitive inputs only. Both requests use the same
           # prompt and token limit. Dynamic routing can choose different models.
@@ -67,9 +69,13 @@ jobs:
               'temperature': 0.35, 'max_tokens': 10000, 'stream': False,
               'response_format': {'type': 'json_object'}}
           outcomes = []
-          for name in ('default', 'low'):
+          mode = os.environ.get('DIAGNOSTIC_MODE')
+          if mode not in ('reasoning-comparison', 'format-comparison'): raise SystemExit(1)
+          alternative = 'low' if mode == 'reasoning-comparison' else 'require-parameters'
+          for name in ('default', alternative):
               request = copy.deepcopy(payload)
               if name == 'low': request['reasoning'] = {'effort': 'low'}
+              if name == 'require-parameters': request['provider'] = {'require_parameters': True}
               print('Diagnostic mode:', name, flush=True)
               try:
                   result, _ = e.api('https://openrouter.ai/api/v1/chat/completions', request,
