@@ -155,6 +155,12 @@ class Tests(unittest.TestCase):
             with self.assertRaises(e.Stop):e.verify_primary_identity([0],sources)
         with patch.object(e,'gemini',return_value=('{"candidates":[]}',{})):
             with self.assertRaises(e.Stop):e.verify_primary_identity([0],sources)
+    def test_identity_verification_receives_actual_topic(self):
+        json=__import__('json');source={'text':'A manufacturer produces tiles with reliably measured dimensions.'}
+        row={'source_index':0,'role':'manufacturer','identity_quote':'A manufacturer produces tiles','relevance_quote':'tiles with reliably measured dimensions.'}
+        with patch.object(e,'gemini',return_value=(json.dumps({'candidates':[row]}),{})) as model,patch('builtins.print'):
+            e.verify_primary_identity([0],[source],'Sizing for tile orders')
+            self.assertIn('Sizing for tile orders',model.call_args.args[0])
     def test_invalid_primary_candidate_does_not_erase_independently_verified_one(self):
         json=__import__('json');sources=[{'text':'A manufacturer produces tiles with reliably measured dimensions.'},{'text':'Retailer page only.'}]
         data={'candidates':[{'source_index':1,'role':'manufacturer','identity_quote':'A wholly fabricated publisher identity','relevance_quote':'A wholly fabricated product explanation'}, {'source_index':0,'role':'manufacturer','identity_quote':'A manufacturer produces tiles','relevance_quote':'tiles with reliably measured dimensions.'}]}
