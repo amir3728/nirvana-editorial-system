@@ -175,8 +175,11 @@ def backup_model(prompt, search=False, json_mode=False):
     result,_=api('https://openrouter.ai/api/v1/chat/completions',payload,
                  {'Authorization':'Bearer '+required('OPENROUTER_API_KEY')})
     choices=result.get('choices',[])
-    if not choices or choices[0].get('finish_reason')!='stop':
-        raise Stop('Backup response incomplete or blocked')
+    if not choices: raise Stop('Backup response had no choices')
+    reason=choices[0].get('finish_reason')
+    if reason!='stop':
+        safe_reason=reason if reason in ('length','content_filter','error','tool_calls') else 'other or missing'
+        raise Stop('Backup response incomplete or blocked (finish reason: '+safe_reason+')')
     text=choices[0].get('message',{}).get('content','')
     if not isinstance(text,str) or not text.strip(): raise Stop('Backup response was empty')
     return text, {}
@@ -201,7 +204,7 @@ def gemini(prompt, search=False, json_mode=False):
         except Stop as exc:
             _unavailable_providers.add(name)
             errors.append(str(exc))
-            print('AI route unavailable:',name,flush=True)
+            print('AI route unavailable:',name,'reason:',str(exc),flush=True)
     raise Stop('No usable configured AI route; '+('; '.join(errors) or 'providers already failed this run'))
 
 def json_response(text, stage='unknown'):
