@@ -55,6 +55,17 @@ class Tests(unittest.TestCase):
             self.assertNotIn('models',payload)
             self.assertNotIn('plugins',payload)
             self.assertEqual(payload['response_format'],{'type':'json_object'})
+            self.assertEqual(payload['provider'],{'require_parameters':True})
+    def test_backup_plain_text_does_not_require_json_capability(self):
+        response={'choices':[{'finish_reason':'stop','message':{'content':'plain text'}}]}
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})) as request:
+            self.assertEqual(e.backup_model('test')[0],'plain text')
+            self.assertNotIn('response_format',request.call_args.args[1])
+            self.assertNotIn('provider',request.call_args.args[1])
+    def test_backup_parameter_requirement_never_bypasses_json_validation(self):
+        response={'choices':[{'finish_reason':'stop','message':{'content':'malformed-json'}}]}
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'primary_model',side_effect=e.Stop('offline')),patch.object(e,'api',return_value=(response,{})),patch('builtins.print'):
+            with self.assertRaisesRegex(e.Stop,'Invalid AI JSON'): e.gemini('test',json_mode=True)
     def test_backup_finish_reason_is_reported_without_output(self):
         response={'choices':[{'finish_reason':'length','message':{'content':'untrusted response'}}]}
         with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})):
