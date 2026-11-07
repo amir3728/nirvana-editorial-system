@@ -62,6 +62,9 @@
 - A source-assessment model may misclassify secondary material as primary, and
   a verbatim quotation does not prove that it supports a claim. Both source
   identity and entailment need independent editorial checking.
+- The pilot screens candidate primary-source identity using exact source text and
+  checks for long verbatim overlaps. These are automated filters, not proof of
+  publisher authority, factual entailment, or originality; a human still checks.
 - Before any approval buttons are sent, newly generated drafts are saved with
   `[Needs verification]` and held for human editorial review. Removing the hold
   and requesting a fresh review are deliberate steps; old buttons cannot approve
