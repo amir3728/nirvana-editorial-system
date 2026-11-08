@@ -426,7 +426,7 @@ def audit_claim_units(blocks):
     for block in blocks:
         parts=re.split(r'(?<=[.!?])\s+(?=[A-Z0-9])',block['text']) if block['tag'] not in ('h2','h3') else [block['text']]
         for part in parts:
-            if part.strip(): units.append({'id':len(units),'tag':block['tag'],'text':part.strip()})
+            if part.strip(): units.append({'id':len(units),'context_id':block['id'],'tag':block['tag'],'text':part.strip()})
     return units
 
 def normalized_evidence(text):
@@ -468,7 +468,7 @@ def audit_article_evidence(article_html, sources):
             "Return JSON {\"blocks\":[{\"id\":0,\"verdict\":\"supported|nonfactual|unsupported\","
             "\"evidence\":[{\"source_index\":0,\"quote\":\"exact contiguous quotation\"}]}]}. "
             "Return exactly one entry for every unit id, including headings and table cells. "
-            "A unit is supported only if ALL its factual claims and technical comparisons are directly "
+            "Use context_id to read the original parent block when resolving pronouns or missing context, but audit only that unit. A unit is supported only if ALL its factual claims and technical comparisons are directly "
             "substantiated by the cited exact source excerpts; supply enough verbatim quotations to support "
             "every claim. Quotes must each be at least 20 characters and copied verbatim from excerpts. "
             "Use unsupported if ANY factual claim, implication, numerical threshold, standard, company capability "
@@ -476,7 +476,7 @@ def audit_article_evidence(article_html, sources):
             "from unrelated properties. Mark nonfactual ONLY for text containing no factual assertion, such as "
             "a neutral heading, question or invitation, and provide an empty evidence list. Do not treat "
             "an unsupported claim as advice. No outside knowledge or invented evidence. DATA:\n"+
-            json.dumps({'blocks':blocks,'sources':[{'source_index':i,**item} for i,item in enumerate(sources)]},ensure_ascii=False))
+            json.dumps({'blocks':blocks,'parent_context':parser.blocks,'sources':[{'source_index':i,**item} for i,item in enumerate(sources)]},ensure_ascii=False))
     result=json_response(gemini(prompt,json_mode=True)[0],'evidence audit')
     print('Evidence audit details:',json.dumps({'expected_blocks':len(blocks),'result':result},ensure_ascii=False),flush=True)
     try:
