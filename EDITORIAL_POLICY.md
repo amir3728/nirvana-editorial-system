@@ -84,6 +84,10 @@
   A screen that identifies unsupported claims can trigger one article revision,
   followed by a fresh complete audit; it never changes the original audit verdict.
   A conservative wording screen flags absolute claims and selected unsupported capability language; it may over-flag and cannot detect every problem. Model screens and quotation matches cannot replace human source and claim review.
+  Article titles are rechecked after each writing pass and the final revision for
+  near-duplicates and lexical alignment with the chosen research topic. This is a
+  conservative screen: synonyms can cause false stops, while overlap does not prove
+  semantic alignment or novelty. Human editorial review remains essential.
   An originality or risky-wording rewrite changes the article body only and preserves
   the already validated title, SEO fields and slug; the resulting body is fully
   rechecked for markup, originality, risky wording and evidence. A missing body
