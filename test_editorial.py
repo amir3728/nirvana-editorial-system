@@ -295,7 +295,7 @@ class Tests(unittest.TestCase):
             with patch.object(e,'gemini',return_value=(json.dumps(answer),{})) as model,patch('builtins.print'):
                 revised=e.revise_if_verbatim(article,[{'text':passage}],'context',[])
                 self.assertEqual(revised,{**article,'article_html':body});self.assertEqual(model.call_count,1)
-                self.assertIn('only article_html',model.call_args.args[0])
+                self.assertIn('only article_html',model.call_args.args[0]);self.assertIn('balanced HTML tags p,h2,h3',model.call_args.args[0])
     def test_originality_rewrite_requires_body_and_does_not_reuse_old_text(self):
         json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
         article={'title':'Original','seo_title':'Original SEO','meta_description':'Description','slug':'original-slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*510)+'</p>'}
