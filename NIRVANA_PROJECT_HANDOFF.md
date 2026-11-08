@@ -1,7 +1,7 @@
 # پروندهٔ کامل تحویل و ادامهٔ پروژه Nirvana Editorial System
 
-**نسخهٔ مستند:** 2026-11-08، حدود 06:25 UTC. **وضعیت:** فعال، پایلوت ناقص؛ تولید هفتگی خاموش.  
-**مبنای کد ضمیمه:** commit `d6973feb272a7908769d52b51c06f8012cae796c` در شاخهٔ `main`؛ این شناسه مربوط به کد قبل از افزودن همین پرونده است. وضعیت، سهمیه‌ها، دسترسی‌ها و لاگ‌ها ممکن است بعداً تغییر کنند؛ پیش از اقدام وضعیت زنده را دوباره بخوان.
+**نسخهٔ مستند:** 2026-11-08، حدود 06:32 UTC. **وضعیت:** فعال، پایلوت ناقص؛ تولید هفتگی خاموش.  
+**مبنای کد ضمیمه:** commit `35b478a3f3a008b07b80a93e1755e315f079145c` در شاخهٔ `main`؛ این شناسه مربوط به کد قبل از افزودن همین پرونده است. وضعیت، سهمیه‌ها، دسترسی‌ها و لاگ‌ها ممکن است بعداً تغییر کنند؛ پیش از اقدام وضعیت زنده را دوباره بخوان.
 
 > **برای چت یا عامل بعدی:** این پرونده را کامل بخوان؛ مأموریت نیمه‌تمام زیر را از همین‌جا ادامه بده و دربارهٔ مواردی که پاسخشان اینجاست دوباره سؤال نکن. اول وضعیت زنده، هش فایل‌ها، دسترسی‌ها و جدیدترین لاگ‌ها را بررسی کن؛ snapshot انتهای فایل پشتیبان است نه مجوز بازنویسی نسخهٔ جدیدتر. کار را تا رسیدن به یک نتیجهٔ قابل‌استفاده یا نیاز واقعی به تصمیم/دسترسی کاربر ادامه بده، نه صرفاً تا گزارش یک خطا. در پایان هر تغییر مهم، وضعیت، تاریخ، تصمیم‌ها، محدودیت‌ها و در صورت تغییر، snapshot کد همین پرونده را در مخزن در GitHub به‌روز کن و به کاربر اطلاع بده تا خودش نسخهٔ تازه را دانلود کند. از وعدهٔ کار پس‌زمینه که واقعاً انجام نمی‌شود بپرهیز.
 
@@ -41,15 +41,16 @@
 
 ## ۵. آخرین آزمون‌ها و علت ادامه‌نیافتن اتوماتیک
 
-- نسخهٔ فعلی مستقرشده با **۶۴ آزمون محلی موفق** دوباره در زمان تهیهٔ سند اجرا شد. این‌ها آزمون واحدند، نه تضمین کیفیت واقعی سرویس.
+- نسخهٔ فعلی مستقرشده با **۶۵ آزمون محلی موفق** دوباره در زمان تهیهٔ سند اجرا شد. این‌ها آزمون واحدند، نه تضمین کیفیت واقعی سرویس.
 - [آزمون #113](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42452004306): بازنویسی اصالت `slug` را برنگرداند و ایمن متوقف شد. کد اصلاح شد تا بازنویسی فقط بدنه بدهد و عنوان، SEO و slug معتبر اولیه حفظ شوند؛ سپس کنترل‌های اصلی مجدداً اجرا شوند.
 - [آزمون #114](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42452279262): موضوع خاص کالیبراسیون به مقالهٔ کلی تکراری منحرف شد؛ پس از 429 جمنای، مسیر رایگان ابتدا بازنویسی بدنه را انجام داد ولی بعد `finish_reason=length` داد و ایمن متوقف شد. کنترل تکرار و هم‌راستایی واژگانی عنوان با موضوع بعد از مراحل نوشتن/بازنویسی افزوده شد؛ هم‌پوشانی اثبات معنا یا تازگی نیست و ممکن است باعث توقف کاذب شود.
 - [آزمون #115](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42452606365) از نظر فنی موفق بود، اما متن ۴۶۲ کلمه داشت و بازبینی مستقل هم‌ارزی نادرست caliber و batch و وعدهٔ سئویی تأییدنشده نشان داد؛ آمادهٔ انتشار نیست. حداقل واقعی به ۵۰۰ کلمه رسید (هدف ۶۵۰–۱۰۰۰) و برخی عبارات پرخطر در متن و سئو مسدود شدند. شمارش کلمه تقریبی است و کیفیت/دقت را تضمین نمی‌کند.
-- [آزمون #116](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42453446401) ۵۶۲ کلمه و موفقیت فنی داشت اما آمادهٔ انتشار نبود: ممیزی AI نقل‌قول‌هایی ارائه داد که از همهٔ ادعاهای پاراگراف پشتیبانی نمی‌کردند؛ متن وعدهٔ نصب موفق، ابعاد یکسان همهٔ کاشی‌ها، الزام سطح level، و خلط lot و shade/caliber داشت و برخی اعداد بندکشی را بیش‌ازحد تعمیم می‌داد. سیستم برای این نمونه‌ها محافظ‌های محتاطانه و تقسیم ممیزی نثر به واحدهای جمله‌ای اضافه کرد. جدا کردن جمله‌ها و تطبیق عین نقل‌قول اثبات پشتیبانی منطقی نیست؛ جملات چند ادعا دارند، تقسیم ممکن است ناقص باشد و بررسی انسانی لازم است. #113 تا #116 حالت dry-run بودند؛ هیچ پست یا پیام جدیدی نساختند.
+- [آزمون #116](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42453446401) ۵۶۲ کلمه و موفقیت فنی داشت اما آمادهٔ انتشار نبود: ممیزی AI نقل‌قول‌هایی ارائه داد که از همهٔ ادعاهای پاراگراف پشتیبانی نمی‌کردند؛ متن وعدهٔ نصب موفق، ابعاد یکسان همهٔ کاشی‌ها، الزام سطح level، و خلط lot و shade/caliber داشت و برخی اعداد بندکشی را بیش‌ازحد تعمیم می‌داد. سیستم برای این نمونه‌ها محافظ‌های محتاطانه و تقسیم ممیزی نثر به واحدهای جمله‌ای اضافه کرد. جدا کردن جمله‌ها و تطبیق عین نقل‌قول اثبات پشتیبانی منطقی نیست؛ جملات چند ادعا دارند، تقسیم ممکن است ناقص باشد و بررسی انسانی لازم است. متن کامل بلوک مادر اکنون برای رفع ابهام ضمیر در ممیزی ارائه می‌شود، اما هر واحد جداگانه verdict دارد. #113 تا #116 حالت dry-run بودند؛ هیچ پست یا پیام جدیدی نساختند.
 - [آزمون #117](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42453722922) در بازنویسی اصالت/عبارت پرخطر با HTML نامعتبر یا تگ مجازنشده ایمن متوقف شد، بدون پست یا پیام؛ به ممیزی جمله‌ای نرسید. دستور بازنویسی پس از آن صریحاً فهرست تگ‌ها، توازن و لینک‌های مجاز را مشخص می‌کند؛ اعتبارسنجی همچنان سخت‌گیرانه است و هیچ تضمین موفقیت ندارد.
 - [آزمون #118](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42453899708) به ممیزی جمله‌ای رسید: ۳۵ واحد ممیزی شد و چهار واحد بدون پشتوانه علامت خورد؛ پس از یک بازنویسی و ممیزی مجدد هنوز چهار واحد رد شدند، پس ایمن و بدون پست/پیام متوقف شد. اصلاح بعدی واحدهای ردشده را جداگانه در دستور بازنویسی برجسته می‌کند و همچنان ممیزی کامل مجدد اجباری است؛ نتیجهٔ آزمون پس از آن را جداگانه بخوان. سبز شدن احتمالی نیز جای بازبینی مستقل را نمی‌گیرد.
 - [آزمون #119](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42454256932) دربارهٔ پرداخت سطح کاشی بود و در بازنویسی اصالت/عبارت پرخطر به‌دلیل باقی‌ماندن عبارت پرخطر ایمن متوقف شد؛ به ممیزی نرسید و پست/پیام نساخت. بررسی خروجی اولیه دستهٔ `guarantee` را نشان داد، ولی علت دقیق توقفِ متن بازنویسی‌شده در لاگ قبلی مشخص نیست. کد تازه دسته‌های ثابت و غیروحساسِ عبارت‌های تشخیص‌داده‌شده را هم‌زمان با بازخورد تشابه به بازنویس می‌دهد و در صورت توقف نام دسته را ثبت می‌کند؛ یک بازنویسی محدود، کنترل دوباره و ممیزی لازم باقی است.
 - [آزمون #120](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42454517968): دو دستهٔ `guarantee` و `installation_promise` به بازنویس اعلام شدند و متن از کنترل بازنویسی عبور کرد؛ ممیزی ۳۵ واحدی ادعای ردشده اعلام نکرد اما یکی از نقل‌قول‌های ادعایی عین متن منبع نبود. یک اصلاح نقل‌قول نیز آن مورد را رفع نکرد، لذا اجرا ایمن و بدون پست/پیام متوقف شد. نقل‌قول را بازنویسی یا تطبیق تقریبی نکن؛ تطبیق دقیق لازم است و حتی آن هم اثبات پشتیبانی نیست. ارزیابی تأثیر بهبود بازخورد به‌دلیل گوناگونی مدل‌ها و موضوع‌ها قطعی نیست.
+- [آزمون #121](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42454974738) پس از بازنویسی به ممیزی با زمینه رسید؛ ممیزی اول از ۳۴ واحد، سه واحد را رد کرد. پس از یک اصلاح، مدل در ممیزی دوم به‌جای فهرست کامل فقط یک شیء نتیجه برگرداند؛ کنترل پوشش آن را ناقص دانست و بدون پست/پیام متوقف شد. ۱۰ درخواست مدل در همان اجرا دیده شد و سقف از پیش تعیین‌شده را بالا نبرده‌ایم. به این نتیجه دست‌کم به چشم آزمون زندهٔ مسیر توقف ایمن نگاه کن، نه اثبات درستی همهٔ تشخیص‌ها یا آماده‌بودن مقاله.
 - [تشخیص WordPress #4](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42452800703) با application password یک پیش‌نویس موقت `272` ساخت، دو فیلد تستی Rank Math را با `rankmath/v1/updateMeta` نوشت و سپس همان مقادیر پس از بارگذاری در ویرایشگر وردپرس مستقلاً دیده شدند. فقط پیش‌نویس موقت `272` به زباله‌دان منتقل شد؛ انتشار نداشت. وجود API و مشاهده در ویرایشگر به معنی read-back برنامه‌ای یا محافظت fingerprint نیست. کد اصلی هنوز این فیلدها را نمی‌نویسد. گردش‌کار دستی `.github/workflows/wordpress-check.yml` حالت `seo-draft-test` دارد؛ پیش‌نویس موقت ایجاد می‌کند و پس از بررسی باید همان مورد پاکسازی شود، بدون تکرار غیرضروری.
 - بودجهٔ پرداختی GitHub Actions در آخرین بررسی ۸ نوامبر حدود ۰۶:۲۳ UTC: سقف ۰ دلار، هزینهٔ ثبت‌شده ۰ دلار، Usage blocked؛ این صرفاً بودجهٔ پرداختی است و سهمیهٔ رایگان را نامحدود نمی‌کند. تولید هفتگی همچنان خاموش بود؛ poll فعال بود.
 - [اجرای آزمایشی #85](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42358987913) از مرحلهٔ فنی گذشت و در لاگ خروجی حدود ۶۵۶ کلمه‌ای ساخت؛ چیزی در وردپرس نساخت. ولی بازبینی مستقل نشان داد متن ادعاهای افراطی مانند لزوم سطح «کاملاً صاف»، لبهٔ «کاملاً» مستقیم، هم‌ارزی اشتباه lot و caliber و دعوت متضمن قابلیت تولید تأییدنشده دارد؛ بنابراین نمونه قابل انتشار نیست. کنترل تازهٔ عبارت‌های پرخطر روی همان نمونه به‌طور محلی آن را مسدود کرد؛ این فقط یک نشانه است، نه تضمین رفع همهٔ ادعاها.
@@ -86,9 +87,9 @@ Snapshot زیر تمام فایل‌های ریشه و پنج workflow موجو�
 
 ### فهرست فایل‌ها و SHA-256
 - `README.md` — `6f7998c30c3f1ce4c5c0da509d06f37b8e1715d3a2bce9e6ff8fa420c0fd986c` — خط جدید پایانی: ندارد
-- `EDITORIAL_POLICY.md` — `963fa3c03cde50d2ea4b095b6666e44831bc4bd1fc48030ce7a989753a583e54` — خط جدید پایانی: دارد
-- `editorial.py` — `8298faddf76ef14d205debd8132d392150e134899956951a5a33978c9b2e662e` — خط جدید پایانی: دارد
-- `test_editorial.py` — `20e747790cd796609fc43336f34a9800043cc00a08349c8936a88b22f8b25e02` — خط جدید پایانی: دارد
+- `EDITORIAL_POLICY.md` — `4fb6ca29a56d8e96488f991647c5596526357f165c3a1ca011a67cb8f2c55ede` — خط جدید پایانی: دارد
+- `editorial.py` — `80271d23149a013049b1a7c622e76848b186b041f8a3c44ea41919281d750183` — خط جدید پایانی: دارد
+- `test_editorial.py` — `492b26cb926bb5f11c38238cc65de74f5791f237d73f4ad88255b16fd4dd291d` — خط جدید پایانی: دارد
 - `.github/workflows/editorial-pilot.yml` — `262255419b748bfb7344d921f804ba3b79e8e6a88feda8e24b0d16c233d38dfb` — خط جدید پایانی: دارد
 - `.github/workflows/ai-backup-check.yml` — `49f4e8ec455eedbe9a30c58f97d0c8f1576e0f33b14bcebcb6ce4b03db833aa6` — خط جدید پایانی: دارد
 - `.github/workflows/connection-check.yml` — `4d8e536247fff103d64bca96b35cd8eb7e6d531c501ab17ab1309ced81e53c0d` — خط جدید پایانی: دارد
@@ -201,7 +202,9 @@ Snapshot زیر تمام فایل‌های ریشه و پنج workflow موجو�
   language, and certain lot/caliber conflations in the body; SEO title and description
   are screened too. Evidence audit splits prose at sentence boundaries so separate
   claims receive separate verdicts; sentence splitting may be imperfect and a single
-  sentence can still contain multiple claims. It may over-flag and cannot detect every problem. Model screens
+  sentence can still contain multiple claims. The parent block is supplied as context
+  for pronouns, while each unit still needs its own verdict. It may over-flag and
+  cannot detect every problem. Model screens
   and quotation matches cannot replace human source and claim review.
   Article titles are rechecked after each writing pass and the final revision for
   near-duplicates and lexical alignment with the chosen research topic. This is a
@@ -656,7 +659,7 @@ def audit_claim_units(blocks):
     for block in blocks:
         parts=re.split(r'(?<=[.!?])\s+(?=[A-Z0-9])',block['text']) if block['tag'] not in ('h2','h3') else [block['text']]
         for part in parts:
-            if part.strip(): units.append({'id':len(units),'tag':block['tag'],'text':part.strip()})
+            if part.strip(): units.append({'id':len(units),'context_id':block['id'],'tag':block['tag'],'text':part.strip()})
     return units
 
 def normalized_evidence(text):
@@ -698,7 +701,7 @@ def audit_article_evidence(article_html, sources):
             "Return JSON {\"blocks\":[{\"id\":0,\"verdict\":\"supported|nonfactual|unsupported\","
             "\"evidence\":[{\"source_index\":0,\"quote\":\"exact contiguous quotation\"}]}]}. "
             "Return exactly one entry for every unit id, including headings and table cells. "
-            "A unit is supported only if ALL its factual claims and technical comparisons are directly "
+            "Use context_id to read the original parent block when resolving pronouns or missing context, but audit only that unit. A unit is supported only if ALL its factual claims and technical comparisons are directly "
             "substantiated by the cited exact source excerpts; supply enough verbatim quotations to support "
             "every claim. Quotes must each be at least 20 characters and copied verbatim from excerpts. "
             "Use unsupported if ANY factual claim, implication, numerical threshold, standard, company capability "
@@ -706,7 +709,7 @@ def audit_article_evidence(article_html, sources):
             "from unrelated properties. Mark nonfactual ONLY for text containing no factual assertion, such as "
             "a neutral heading, question or invitation, and provide an empty evidence list. Do not treat "
             "an unsupported claim as advice. No outside knowledge or invented evidence. DATA:\n"+
-            json.dumps({'blocks':blocks,'sources':[{'source_index':i,**item} for i,item in enumerate(sources)]},ensure_ascii=False))
+            json.dumps({'blocks':blocks,'parent_context':parser.blocks,'sources':[{'source_index':i,**item} for i,item in enumerate(sources)]},ensure_ascii=False))
     result=json_response(gemini(prompt,json_mode=True)[0],'evidence audit')
     print('Evidence audit details:',json.dumps({'expected_blocks':len(blocks),'result':result},ensure_ascii=False),flush=True)
     try:
@@ -1420,6 +1423,15 @@ class Tests(unittest.TestCase):
         units=e.audit_claim_units(parser.blocks)
         self.assertEqual([x['text'] for x in units],['Guide','First claim.','Second claim is 1.5 mm.','Third claim!'])
         self.assertEqual([x['id'] for x in units],list(range(4)))
+        self.assertEqual([x['context_id'] for x in units],[0,1,1,1])
+    def test_evidence_audit_includes_parent_context_for_pronouns(self):
+        source={'text':'A sufficiently long source quotation about a claim.'}
+        result={'blocks':[{'id':0,'verdict':'nonfactual','evidence':[]},{'id':1,'verdict':'nonfactual','evidence':[]}]}
+        with patch.object(e,'gemini',return_value=(__import__('json').dumps(result),{})) as model,patch('builtins.print'):
+            e.audit_article_evidence('<p>First sentence. This follows.</p>',[source])
+            prompt=model.call_args.args[0]
+            self.assertIn('parent_context',prompt);self.assertIn('First sentence. This follows.',prompt)
+            self.assertIn('context_id',prompt)
     def test_evidence_audit_rejects_a_missing_sentence(self):
         source={'text':'A sufficiently long source quotation for the first claim.'}
         audit={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':source['text']}]}]}
