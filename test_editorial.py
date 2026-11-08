@@ -262,6 +262,15 @@ class Tests(unittest.TestCase):
         units=e.audit_claim_units(parser.blocks)
         self.assertEqual([x['text'] for x in units],['Guide','First claim.','Second claim is 1.5 mm.','Third claim!'])
         self.assertEqual([x['id'] for x in units],list(range(4)))
+        self.assertEqual([x['context_id'] for x in units],[0,1,1,1])
+    def test_evidence_audit_includes_parent_context_for_pronouns(self):
+        source={'text':'A sufficiently long source quotation about a claim.'}
+        result={'blocks':[{'id':0,'verdict':'nonfactual','evidence':[]},{'id':1,'verdict':'nonfactual','evidence':[]}]}
+        with patch.object(e,'gemini',return_value=(__import__('json').dumps(result),{})) as model,patch('builtins.print'):
+            e.audit_article_evidence('<p>First sentence. This follows.</p>',[source])
+            prompt=model.call_args.args[0]
+            self.assertIn('parent_context',prompt);self.assertIn('First sentence. This follows.',prompt)
+            self.assertIn('context_id',prompt)
     def test_evidence_audit_rejects_a_missing_sentence(self):
         source={'text':'A sufficiently long source quotation for the first claim.'}
         audit={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':source['text']}]}]}
