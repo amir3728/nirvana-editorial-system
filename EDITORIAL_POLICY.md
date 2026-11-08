@@ -84,6 +84,10 @@
   A screen that identifies unsupported claims can trigger one article revision,
   followed by a fresh complete audit; it never changes the original audit verdict.
   A conservative wording screen flags absolute claims and selected unsupported capability language; it may over-flag and cannot detect every problem. Model screens and quotation matches cannot replace human source and claim review.
+  An originality or risky-wording rewrite changes the article body only and preserves
+  the already validated title, SEO fields and slug; the resulting body is fully
+  rechecked for markup, originality, risky wording and evidence. A missing body
+  stops safely. Human review must still check that metadata fits the final article.
 - The approval fingerprint covers title, body, slug, excerpt, featured image,
   categories and tags, but Rank Math fields are not exposed in the authenticated
   WordPress post response and are not fingerprinted. Verify those separately;
