@@ -238,7 +238,11 @@ class Tests(unittest.TestCase):
         for text in ['Calibration ensures tiles within a specific production batch are consistent.',
                      'Use the same caliber group, as mixing different production lots can lead to alignment issues.',
                      'Learn how to ensure a successful installation.',
-                     'Learn the differences to ensure dimensional consistency and successful installation.']:
+                     'Learn the differences to ensure dimensional consistency and successful installation.',
+                     'Learn the differences to ensure precise grout lines and successful installations.',
+                     'Professional installation requires a level surface.',
+                     'Every piece in a production batch shares the same dimensions.',
+                     'Use the same production lot to maintain consistency in shade and caliber.']:
             with self.assertRaises(e.Stop): e.risky_wording_check(text)
         e.risky_wording_check('Confirm the caliber and production lot separately with the supplier.')
     def test_article_minimum_is_500_words_and_metadata_is_screened(self):
@@ -247,6 +251,17 @@ class Tests(unittest.TestCase):
             e.validate_article({**base,'article_html':'<p>'+('word '*499)+'</p>'},[])
         article={**base,'article_html':'<p>'+('word '*500)+'</p>'};e.validate_article(article,[])
         with self.assertRaises(e.Stop):e.validate_article({**article,'meta_description':'Learn how to ensure successful installation.'},[])
+    def test_evidence_audit_splits_prose_into_separate_claim_units(self):
+        parser=e.EvidenceBlocks(); parser.feed('<h2>Guide</h2><p>First claim. Second claim is 1.5 mm. Third claim!</p>')
+        units=e.audit_claim_units(parser.blocks)
+        self.assertEqual([x['text'] for x in units],['Guide','First claim.','Second claim is 1.5 mm.','Third claim!'])
+        self.assertEqual([x['id'] for x in units],list(range(4)))
+    def test_evidence_audit_rejects_a_missing_sentence(self):
+        source={'text':'A sufficiently long source quotation for the first claim.'}
+        audit={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':source['text']}]}]}
+        with patch.object(e,'gemini',return_value=(__import__('json').dumps(audit),{})),patch('builtins.print'):
+            with self.assertRaisesRegex(e.Stop,'incomplete'):
+                e.audit_article_evidence('<p>First claim. Second claim.</p>',[source])
     def test_originality_gate_blocks_long_exact_source_spans(self):
         passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
         with self.assertRaises(e.Stop):e.originality_check('<p>'+passage+'</p>',[{'text':'prefix '+passage+' suffix'}])
