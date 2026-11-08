@@ -245,6 +245,12 @@ class Tests(unittest.TestCase):
                      'Use the same production lot to maintain consistency in shade and caliber.']:
             with self.assertRaises(e.Stop): e.risky_wording_check(text)
         e.risky_wording_check('Confirm the caliber and production lot separately with the supplier.')
+    def test_wording_feedback_uses_fixed_safe_categories(self):
+        text='Every tile has the same dimensions. Installation requires a level surface.'
+        self.assertEqual(e.risky_wording_categories(text),['level_surface_requirement','identical_tile_dimensions'])
+        with self.assertRaisesRegex(e.Stop,'level_surface_requirement,identical_tile_dimensions'):
+            e.risky_wording_check(text)
+        self.assertNotIn(text,','.join(e.risky_wording_categories(text)))
     def test_article_minimum_is_500_words_and_metadata_is_screened(self):
         base={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k'}
         with self.assertRaisesRegex(e.Stop,'minimum 500'):
@@ -278,6 +284,13 @@ class Tests(unittest.TestCase):
             with self.assertRaises(e.Stop): e.revise_if_verbatim(article,[{'text':passage}],'context',[])
             self.assertIn('one two three four five six seven eight nine ten eleven twelve thirteen fourteen',model.call_args.args[0])
             self.assertEqual(model.call_count,1)
+    def test_rewrite_feedback_includes_wording_when_source_overlap_also_exists(self):
+        json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen'
+        article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+' This guarantees success. '+('word '*510)+'</p>'}
+        body='<p>'+('originalword '*510)+'</p>'
+        with patch.object(e,'gemini',return_value=(json.dumps({'article_html':body}),{})) as model,patch('builtins.print'):
+            e.revise_if_verbatim(article,[{'text':passage}],'context',[])
+            self.assertIn('guarantee',model.call_args.args[0]);self.assertIn('one two three four',model.call_args.args[0])
     def test_verbatim_rewrite_is_bounded_and_rechecked(self):
         json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
         article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*510)+'</p>'}
