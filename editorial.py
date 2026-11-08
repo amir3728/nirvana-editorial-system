@@ -270,6 +270,23 @@ def json_response(text, stage='unknown'):
         return out
     except Exception as e: raise Stop('Invalid AI JSON at '+stage+' ('+type(e).__name__+', length '+str(len(text))+'); no draft created') from None
 
+def evidence_audit_response(text, stage):
+    """Accept a complete top-level row array without dropping all but its first row.
+
+    This only normalizes shape; verify_evidence_audit still checks every ID,
+    verdict and exact quote. Other model response parsers retain their behavior.
+    """
+    try:
+        cleaned=text.strip()
+        if cleaned.startswith('```') and cleaned.endswith('```'):
+            cleaned=re.sub(r'^```(?:json)?\s*|\s*```$', '', cleaned)
+        value=json.loads(cleaned)
+    except Exception:
+        return json_response(text,stage)
+    if isinstance(value,list) and all(isinstance(row,dict) and 'id' in row for row in value):
+        return {'blocks':value}
+    return json_response(text,stage)
+
 def title(p): return p.get('title',{}).get('raw',p.get('title',{}).get('rendered',''))
 def raw(p): return p.get('content',{}).get('raw',p.get('content',{}).get('rendered',''))
 def current_post(pid): return wp('/posts/'+str(pid)+'?context=edit')
@@ -477,7 +494,7 @@ def audit_article_evidence(article_html, sources):
             "a neutral heading, question or invitation, and provide an empty evidence list. Do not treat "
             "an unsupported claim as advice. No outside knowledge or invented evidence. DATA:\n"+
             json.dumps({'blocks':blocks,'parent_context':parser.blocks,'sources':[{'source_index':i,**item} for i,item in enumerate(sources)]},ensure_ascii=False))
-    result=json_response(gemini(prompt,json_mode=True)[0],'evidence audit')
+    result=evidence_audit_response(gemini(prompt,json_mode=True)[0],'evidence audit')
     print('Evidence audit details:',json.dumps({'expected_blocks':len(blocks),'result':result},ensure_ascii=False),flush=True)
     try:
         verify_evidence_audit(blocks,sources,result)
@@ -498,7 +515,7 @@ def audit_article_evidence(article_html, sources):
                 'Return the complete JSON, retaining exactly the same block IDs and verdicts. '
                 'If no exact supporting quotation exists, leave the item unchanged. Do not rewrite or invent a quote. '
                 'PREVIOUS AUDIT:\n'+json.dumps(result,ensure_ascii=False))
-        revised=json_response(gemini(repair,json_mode=True)[0],'evidence quote repair')
+        revised=evidence_audit_response(gemini(repair,json_mode=True)[0],'evidence quote repair')
         new_rows=revised.get('blocks')
         if not isinstance(new_rows,list) or any(not isinstance(r,dict) or type(r.get('id'))!=int or not isinstance(r.get('verdict'),str) for r in new_rows):
             raise Stop('Invalid repaired evidence audit; draft not created')

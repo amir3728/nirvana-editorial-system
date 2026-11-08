@@ -1,7 +1,8 @@
 # پروندهٔ کامل تحویل و ادامهٔ پروژه Nirvana Editorial System
 
-**نسخهٔ مستند:** 2026-11-08، حدود 07:13 UTC. **وضعیت:** فعال، پایلوت ناقص؛ تولید هفتگی خاموش.  
-**مبنای کد ضمیمه:** commit `8836a6ea3b37b9b51d0f774ada31a4308196748a` در شاخهٔ `main`؛ این شناسه مربوط به کد قبل از افزودن همین پرونده است. وضعیت، سهمیه‌ها، دسترسی‌ها و لاگ‌ها ممکن است بعداً تغییر کنند؛ پیش از اقدام وضعیت زنده را دوباره بخوان.
+**نسخهٔ مستند:** 2026-11-08، حدود 10:30 UTC. **وضعیت:** پایلوت ناقص؛ Actions مقصد خاموش، انتقال عملیاتی ناتمام.
+
+**مبنای کد ضمیمه:** commit `d0c5db0ca60f087e500d656e7a336f23cd7e112b` در مقصد، به‌علاوهٔ تغییرهای `editorial.py` و `test_editorial.py` ثبت‌شده همراه این سند. هش‌های زیر نسخهٔ دقیق ضمیمه را مشخص می‌کنند. وضعیت ممکن است تغییر کند؛ پیش از اقدام وضعیت زنده را دوباره بخوان.
 
 > **برای چت یا عامل بعدی:** این پرونده را کامل بخوان؛ مأموریت نیمه‌تمام زیر را از همین‌جا ادامه بده و دربارهٔ مواردی که پاسخشان اینجاست دوباره سؤال نکن. اول وضعیت زنده، هش فایل‌ها، دسترسی‌ها و جدیدترین لاگ‌ها را بررسی کن؛ snapshot انتهای فایل پشتیبان است نه مجوز بازنویسی نسخهٔ جدیدتر. کار را تا رسیدن به یک نتیجهٔ قابل‌استفاده یا نیاز واقعی به تصمیم/دسترسی کاربر ادامه بده، نه صرفاً تا گزارش یک خطا. در پایان هر تغییر مهم، وضعیت، تاریخ، تصمیم‌ها، محدودیت‌ها و در صورت تغییر، snapshot کد همین پرونده را در مخزن GitHub به‌روز کن و به کاربر اطلاع بده تا خودش نسخهٔ تازه را دانلود کند. از وعدهٔ کار پس‌زمینه که واقعاً انجام نمی‌شود بپرهیز.
 
@@ -91,6 +92,13 @@ GitHub MCP موجود به حساب مبدأ متصل است؛ فراخوانی 
 
 برای ادامهٔ انتقال: مخزن مقصد اکنون حاوی کپی تاریخچه است؛ mirror یا force-push روی مقصد موجود نکن، چون می‌تواند تغییرات را از بین ببرد. Actions مقصد را تا قطع انتقال ایمن و بررسی‌ها خاموش نگه دار؛ secrets و variables و مجوزها و سقف هزینه و وابستگی‌های بیرونی خودکار کپی نمی‌شوند و باید امن و جداگانه تنظیم و بررسی شوند. وضعیت واقعی نام و مقدار متغیرها را قبل از تغییر بخوان، نه اینکه از این سند قدیمی حدس بزنی. هرگز دو poller فعال را به یک ربات تلگرام وصل نکن؛ قابلیت انتشار و تولید هفتگی بدون مجوز و بررسی کیفیت فعال نشود. پیش از cutover، زمان توقف poller مبدأ، تأیید توقف اجرای جاری، فعال‌سازی مقصد، پایش و برنامهٔ بازگشت به مبدأ را به‌صورت ترتیبی و بدون هم‌پوشانی اجرا و بررسی کن. تأیید همهٔ اتصال‌ها و سهمیه‌ها و محدودیت هزینه در مقصد لازم است. حذف مبدأ مجاز یا ضروری فرض نمی‌شود. پس از موفقیت، لینک‌ها، نام مالک، وضعیت واقعی و snapshot همین هندآف را در محل اصلی جدید به‌روز کن و نتیجه را به کاربر اطلاع بده.
 
+## به‌روزرسانی ۲۰۲۶-۱۱-۰۸، حدود ۱۰:۳۰ UTC
+
+- با GitHub CLI و تأیید کاربر، دسترسی حساب `amir3728` به مقصد خصوصی به‌صورت زنده تأیید شد؛ دسترسی این حساب ADMIN است. نشست CLI مختص محیط فعلی است و برای جلسهٔ آینده نباید فرض شود. از ثبت یا نمایش توکن خودداری شود.
+- Actions مقصد از API واقعاً `enabled=false` بود؛ فهرست secrets و variables مخزن خالی بود و هیچ اجرای مقصد دیده نشد. لذا آزمون زنده و cutover ممکن نیست. کلید deploy موقت با مجوز نوشتن همچنان وجود دارد؛ تا پایان انتقال و روشن‌شدن نیاز، حذف نشده است. با حساب مقصد، مخزن مبدأ در API خطای 404 داد؛ وضعیت زندهٔ poll، secrets، پیش‌نویس‌های وردپرس و بودجهٔ مبدأ در این جلسه تأیید نشده‌اند. به‌روزنشدن داده‌ها به معنی خاموش‌بودن یا خالی‌بودن مبدأ نیست.
+- همهٔ ۱۲ فایل snapshot قبلی با SHA-256 فایل‌های مقصد پیش از ویرایش برابر بودند؛ `git fsck` موفق و ۶۵ آزمون قبلی موفق شد. تغییری محدود در parser ممیزی اعمال شد تا آرایهٔ کاملِ ردیف‌های ممیزی در سطح اول JSON به‌اشتباه به ردیف اول تقلیل نیابد. برای آرایه و حالت عادی، اعتبارسنجی کامل IDها، verdictها و نقل‌قول عینی همچنان اجباری است؛ خروجی ناقص، تکراری، unsupported یا نقل‌قول ساختگی همچنان متوقف می‌شود. ۶۷ آزمون محلی موفق شدند. این تغییر ثابت نمی‌کند علت اجرای #121 چه بوده یا آن را در حالت زنده حل کرده است؛ در #121 خروجی ناقص گزارش شد و خروجی ناقص همچنان رد می‌شود. هیچ درخواست AI زنده، انتشار، ارسال تلگرام، تغییر سایت یا فعال‌سازی زمان‌بندی انجام نشده است.
+- برای ادامهٔ مهاجرت، دسترسی امن به حساب مبدأ واقعاً لازم است تا وضعیت poll و برنامهٔ توقف و بازگشت بررسی شود. خود مقدار secrets از API GitHub قابل خواندن نیست و باید از منبع امن اصلی دوباره تنظیم یا با روش ایمن و مورد تأیید منتقل شود. پیش از هر فعال‌سازی مقصد، جلوگیری از هم‌پوشانی pollerها، سهمیه، بودجه و اعتبارها را بررسی کن. بدون تأیید صریح کاربر چیزی منتشر نشود. محدودیت Rank Math و race به قوت خود باقی‌اند.
+
 ## ۸. پاسخ‌های آماده برای چت تازه و شروع سریع
 
 - **آیا باید هدف پروژه را دوباره از کاربر پرسید؟** نه. هدف، سبک، اولویت‌ها، هزینه، مجوز ادامه، عکس و محدودیت انتشار در بخش‌های ۱ تا ۶ آمده‌اند. اگر درخواست تازه‌ای داده، همان درخواست تازه را با این زمینه انجام بده؛ اگر فقط خواسته ادامه دهی، کار نیمه‌تمام را ادامه بده.
@@ -118,8 +126,8 @@ Snapshot زیر تمام فایل‌های ریشه و پنج workflow موجو�
 ### فهرست فایل‌ها و SHA-256
 - `README.md` — `6f7998c30c3f1ce4c5c0da509d06f37b8e1715d3a2bce9e6ff8fa420c0fd986c` — خط جدید پایانی: ندارد
 - `EDITORIAL_POLICY.md` — `4fb6ca29a56d8e96488f991647c5596526357f165c3a1ca011a67cb8f2c55ede` — خط جدید پایانی: دارد
-- `editorial.py` — `80271d23149a013049b1a7c622e76848b186b041f8a3c44ea41919281d750183` — خط جدید پایانی: دارد
-- `test_editorial.py` — `492b26cb926bb5f11c38238cc65de74f5791f237d73f4ad88255b16fd4dd291d` — خط جدید پایانی: دارد
+- `editorial.py` — `2fd21f73118d3d6cff4f997d5be28350e1b4e1fd3652256b4cacd3350df8c27b` — خط جدید پایانی: دارد
+- `test_editorial.py` — `49af9f04771ce1911ab100c5b7ee4bcccaaf9f69f2faa317386de176944c6033` — خط جدید پایانی: دارد
 - `nirvana-seo-readback.php` — `11584ae83a398f374f2cdf3f7696c57deb2331249423433bf7f587ed2bd5cd1f` — خط جدید پایانی: دارد
 - `seo_bridge_prototype.py` — `5b6fecdde98103519ea494d02c7f25a9fe203a968d64024299f2e541e6c66786` — خط جدید پایانی: دارد
 - `SEO_BRIDGE_LAB.md` — `7d6602255a62400e292783b3058351e9c94a037ec65ce1bf6bf3796e70f193a4` — خط جدید پایانی: دارد
@@ -536,6 +544,23 @@ def json_response(text, stage='unknown'):
         return out
     except Exception as e: raise Stop('Invalid AI JSON at '+stage+' ('+type(e).__name__+', length '+str(len(text))+'); no draft created') from None
 
+def evidence_audit_response(text, stage):
+    """Accept a complete top-level row array without dropping all but its first row.
+
+    This only normalizes shape; verify_evidence_audit still checks every ID,
+    verdict and exact quote. Other model response parsers retain their behavior.
+    """
+    try:
+        cleaned=text.strip()
+        if cleaned.startswith('```') and cleaned.endswith('```'):
+            cleaned=re.sub(r'^```(?:json)?\s*|\s*```$', '', cleaned)
+        value=json.loads(cleaned)
+    except Exception:
+        return json_response(text,stage)
+    if isinstance(value,list) and all(isinstance(row,dict) and 'id' in row for row in value):
+        return {'blocks':value}
+    return json_response(text,stage)
+
 def title(p): return p.get('title',{}).get('raw',p.get('title',{}).get('rendered',''))
 def raw(p): return p.get('content',{}).get('raw',p.get('content',{}).get('rendered',''))
 def current_post(pid): return wp('/posts/'+str(pid)+'?context=edit')
@@ -743,7 +768,7 @@ def audit_article_evidence(article_html, sources):
             "a neutral heading, question or invitation, and provide an empty evidence list. Do not treat "
             "an unsupported claim as advice. No outside knowledge or invented evidence. DATA:\n"+
             json.dumps({'blocks':blocks,'parent_context':parser.blocks,'sources':[{'source_index':i,**item} for i,item in enumerate(sources)]},ensure_ascii=False))
-    result=json_response(gemini(prompt,json_mode=True)[0],'evidence audit')
+    result=evidence_audit_response(gemini(prompt,json_mode=True)[0],'evidence audit')
     print('Evidence audit details:',json.dumps({'expected_blocks':len(blocks),'result':result},ensure_ascii=False),flush=True)
     try:
         verify_evidence_audit(blocks,sources,result)
@@ -764,7 +789,7 @@ def audit_article_evidence(article_html, sources):
                 'Return the complete JSON, retaining exactly the same block IDs and verdicts. '
                 'If no exact supporting quotation exists, leave the item unchanged. Do not rewrite or invent a quote. '
                 'PREVIOUS AUDIT:\n'+json.dumps(result,ensure_ascii=False))
-        revised=json_response(gemini(repair,json_mode=True)[0],'evidence quote repair')
+        revised=evidence_audit_response(gemini(repair,json_mode=True)[0],'evidence quote repair')
         new_rows=revised.get('blocks')
         if not isinstance(new_rows,list) or any(not isinstance(r,dict) or type(r.get('id'))!=int or not isinstance(r.get('verdict'),str) for r in new_rows):
             raise Stop('Invalid repaired evidence audit; draft not created')
@@ -1600,6 +1625,26 @@ class Tests(unittest.TestCase):
         with patch.object(e,'gemini',return_value=(json.dumps(bad),{})) as model,patch('builtins.print'):
             with self.assertRaises(e.Stop): e.audit_article_evidence('<p>Claim A.</p><p>Claim B.</p>',[{'text':'The source contains a sufficiently long exact quotation.'}])
             self.assertEqual(model.call_count,1)
+    def test_audit_array_shape_preserves_all_rows_and_requires_complete_coverage(self):
+        import json
+        source={'text':'The source contains a complete and verifiable passage about the topic.'}
+        rows=[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':source['text']}]},
+              {'id':1,'verdict':'nonfactual','evidence':[]}]
+        with patch.object(e,'gemini',return_value=(json.dumps(rows),{})),patch('builtins.print'):
+            e.audit_article_evidence('<p>First claim. Second claim.</p>',[source])
+        variants=[rows[:1],[rows[0],rows[0]],
+                  [rows[0],{'id':1,'verdict':'unsupported','evidence':[]}],
+                  [rows[0],{'id':1,'verdict':'supported','evidence':[{'source_index':0,'quote':'This is a quotation invented by the model.'}]}]]
+        for result in variants:
+            with self.subTest(result=result),patch.object(e,'gemini',return_value=(json.dumps(result),{})),patch('builtins.print'):
+                with self.assertRaises(e.Stop):
+                    e.audit_article_evidence('<p>First claim. Second claim.</p>',[source])
+    def test_audit_array_in_code_fence_and_object_wrapper(self):
+        import json
+        rows=[{'id':0,'verdict':'nonfactual','evidence':[]}]
+        self.assertEqual(e.evidence_audit_response('```json\n'+json.dumps(rows)+'\n```','audit'),{'blocks':rows})
+        self.assertEqual(e.evidence_audit_response(json.dumps([{'blocks':rows}]),'audit'),{'blocks':rows})
+        self.assertEqual(e.evidence_audit_response(json.dumps({'blocks':rows}),'audit'),{'blocks':rows})
     def test_evidence_failure_prevents_passing(self):
         article='<p>There is a technical claim.</p>'
         with patch.object(e,'gemini',return_value=('{"blocks":[{"id":0,"verdict":"unsupported","evidence":[]}]}',{})):

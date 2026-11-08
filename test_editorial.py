@@ -406,6 +406,26 @@ class Tests(unittest.TestCase):
         with patch.object(e,'gemini',return_value=(json.dumps(bad),{})) as model,patch('builtins.print'):
             with self.assertRaises(e.Stop): e.audit_article_evidence('<p>Claim A.</p><p>Claim B.</p>',[{'text':'The source contains a sufficiently long exact quotation.'}])
             self.assertEqual(model.call_count,1)
+    def test_audit_array_shape_preserves_all_rows_and_requires_complete_coverage(self):
+        import json
+        source={'text':'The source contains a complete and verifiable passage about the topic.'}
+        rows=[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':source['text']}]},
+              {'id':1,'verdict':'nonfactual','evidence':[]}]
+        with patch.object(e,'gemini',return_value=(json.dumps(rows),{})),patch('builtins.print'):
+            e.audit_article_evidence('<p>First claim. Second claim.</p>',[source])
+        variants=[rows[:1],[rows[0],rows[0]],
+                  [rows[0],{'id':1,'verdict':'unsupported','evidence':[]}],
+                  [rows[0],{'id':1,'verdict':'supported','evidence':[{'source_index':0,'quote':'This is a quotation invented by the model.'}]}]]
+        for result in variants:
+            with self.subTest(result=result),patch.object(e,'gemini',return_value=(json.dumps(result),{})),patch('builtins.print'):
+                with self.assertRaises(e.Stop):
+                    e.audit_article_evidence('<p>First claim. Second claim.</p>',[source])
+    def test_audit_array_in_code_fence_and_object_wrapper(self):
+        import json
+        rows=[{'id':0,'verdict':'nonfactual','evidence':[]}]
+        self.assertEqual(e.evidence_audit_response('```json\n'+json.dumps(rows)+'\n```','audit'),{'blocks':rows})
+        self.assertEqual(e.evidence_audit_response(json.dumps([{'blocks':rows}]),'audit'),{'blocks':rows})
+        self.assertEqual(e.evidence_audit_response(json.dumps({'blocks':rows}),'audit'),{'blocks':rows})
     def test_evidence_failure_prevents_passing(self):
         article='<p>There is a technical claim.</p>'
         with patch.object(e,'gemini',return_value=('{"blocks":[{"id":0,"verdict":"unsupported","evidence":[]}]}',{})):
