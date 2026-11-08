@@ -234,6 +234,19 @@ class Tests(unittest.TestCase):
         for text in ['A perfectly flat substrate is required.', 'This guarantees success.', 'Ask about our production capabilities.', 'use the same production lot or caliber']:
             with self.assertRaises(e.Stop):e.risky_wording_check('<p>'+text+'</p>')
         e.risky_wording_check('<p>Check the manufacturer’s requirements for flatness and caliber.</p>')
+    def test_production_batch_conflation_and_seo_promise_are_blocked(self):
+        for text in ['Calibration ensures tiles within a specific production batch are consistent.',
+                     'Use the same caliber group, as mixing different production lots can lead to alignment issues.',
+                     'Learn how to ensure a successful installation.',
+                     'Learn the differences to ensure dimensional consistency and successful installation.']:
+            with self.assertRaises(e.Stop): e.risky_wording_check(text)
+        e.risky_wording_check('Confirm the caliber and production lot separately with the supplier.')
+    def test_article_minimum_is_500_words_and_metadata_is_screened(self):
+        base={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k'}
+        with self.assertRaisesRegex(e.Stop,'minimum 500'):
+            e.validate_article({**base,'article_html':'<p>'+('word '*499)+'</p>'},[])
+        article={**base,'article_html':'<p>'+('word '*500)+'</p>'};e.validate_article(article,[])
+        with self.assertRaises(e.Stop):e.validate_article({**article,'meta_description':'Learn how to ensure successful installation.'},[])
     def test_originality_gate_blocks_long_exact_source_spans(self):
         passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
         with self.assertRaises(e.Stop):e.originality_check('<p>'+passage+'</p>',[{'text':'prefix '+passage+' suffix'}])
@@ -245,15 +258,15 @@ class Tests(unittest.TestCase):
         self.assertEqual(e.originality_matches('<p>different text</p>',[{'text':passage}]),[])
     def test_originality_feedback_does_not_weaken_recheck(self):
         json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
-        article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*410)+'</p>'}
+        article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*510)+'</p>'}
         with patch.object(e,'gemini',return_value=(json.dumps(article),{})) as model,patch('builtins.print'):
             with self.assertRaises(e.Stop): e.revise_if_verbatim(article,[{'text':passage}],'context',[])
             self.assertIn('one two three four five six seven eight nine ten eleven twelve thirteen fourteen',model.call_args.args[0])
             self.assertEqual(model.call_count,1)
     def test_verbatim_rewrite_is_bounded_and_rechecked(self):
         json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
-        article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*410)+'</p>'}
-        revised={**article,'article_html':'<p>'+('originalword '*410)+'</p>'}
+        article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*510)+'</p>'}
+        revised={**article,'article_html':'<p>'+('originalword '*510)+'</p>'}
         with patch.object(e,'gemini',return_value=(json.dumps(revised),{})) as model,patch('builtins.print'):
             self.assertEqual(e.revise_if_verbatim(article,[{'text':passage}],'context',[]),revised);self.assertEqual(model.call_count,1)
         with patch.object(e,'gemini',return_value=(json.dumps(article),{})) as model,patch('builtins.print'):
@@ -261,8 +274,8 @@ class Tests(unittest.TestCase):
             self.assertEqual(model.call_count,1)
     def test_originality_rewrite_keeps_existing_metadata(self):
         json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
-        article={'title':'Original','seo_title':'Original SEO','meta_description':'Original description','slug':'original-slug','primary_keyword':'original keyword','article_html':'<p>'+passage+(' word'*410)+'</p>'}
-        body='<p>'+('originalword '*410)+'</p>'
+        article={'title':'Original','seo_title':'Original SEO','meta_description':'Original description','slug':'original-slug','primary_keyword':'original keyword','article_html':'<p>'+passage+(' word'*510)+'</p>'}
+        body='<p>'+('originalword '*510)+'</p>'
         for answer in ({'article_html':body},{'article_html':body,'slug':'unwanted-changed-slug','seo_title':'Changed'}):
             with patch.object(e,'gemini',return_value=(json.dumps(answer),{})) as model,patch('builtins.print'):
                 revised=e.revise_if_verbatim(article,[{'text':passage}],'context',[])
@@ -270,7 +283,7 @@ class Tests(unittest.TestCase):
                 self.assertIn('only article_html',model.call_args.args[0])
     def test_originality_rewrite_requires_body_and_does_not_reuse_old_text(self):
         json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
-        article={'title':'Original','seo_title':'Original SEO','meta_description':'Description','slug':'original-slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*410)+'</p>'}
+        article={'title':'Original','seo_title':'Original SEO','meta_description':'Description','slug':'original-slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*510)+'</p>'}
         for answer in ({'slug':'x'},{'article_html':''},{'article_html':None}):
             with patch.object(e,'gemini',return_value=(json.dumps(answer),{})),patch('builtins.print'):
                 with self.assertRaisesRegex(e.Stop,'omitted article_html'):e.revise_if_verbatim(article,[{'text':passage}],'context',[])
@@ -304,7 +317,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(model.call_count,4);create.assert_not_called();send.assert_not_called()
     def test_dry_run_bypasses_held_draft_without_writing_or_sending(self):
         held=copy.deepcopy(POST); held['title']['raw']=e.HOLD+'Held'
-        article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','rationale':'reason','article_html':'<p>'+('word '*410)+'</p>'}
+        article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','rationale':'reason','article_html':'<p>'+('word '*510)+'</p>'}
         answers=[{'topic':'Test','queries':['relevant manufacturer test','relevant standards test']}, {'selected_indices':[0,1],'primary_indices':[0]}, {'candidates':[{'source_index':0,'role':'manufacturer','identity_quote':'substantive source text substantive source text','relevance_quote':'substantive source text substantive source text'}]}, article, article, article]
         def fetch(url,limit=240000):
             if 'duckduckgo.com' in url:
@@ -316,8 +329,8 @@ class Tests(unittest.TestCase):
             e.generate(dry_run=True)
             create.assert_not_called(); send.assert_not_called(); wp.assert_called_once_with('/users/me?context=edit')
     def test_unsupported_article_revision_requires_full_reaudit(self):
-        json=__import__('json'); article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','article_html':'<p>'+('oldword '*410)+'</p>'}
-        revised={**article,'article_html':'<p>'+('newword '*410)+'</p>'}
+        json=__import__('json'); article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','article_html':'<p>'+('oldword '*510)+'</p>'}
+        revised={**article,'article_html':'<p>'+('newword '*510)+'</p>'}
         issue=e.UnverifiedClaims({'blocks':[{'id':0,'verdict':'unsupported'}]},[{'id':0,'text':'old claim'}])
         with patch.object(e,'audit_article_evidence',side_effect=[issue,None]) as audit,patch.object(e,'gemini',return_value=(json.dumps(revised),{})),patch('builtins.print'):
             self.assertEqual(e.revise_unsupported_and_audit(article,[],[],'context',[]),revised);self.assertEqual(audit.call_count,2)
@@ -360,7 +373,7 @@ class Tests(unittest.TestCase):
         with patch.object(e,'gemini',return_value=('{"blocks":[{"id":0,"verdict":"unsupported","evidence":[]}]}',{})):
             with self.assertRaises(e.Stop): e.audit_article_evidence(article,[{'text':'A source.'}])
     def test_article_rejects_script_and_unapproved_links(self):
-        base={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','rationale':'r','article_html':'<p>'+('word '*410)+'</p>'}
+        base={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','rationale':'r','article_html':'<p>'+('word '*510)+'</p>'}
         e.validate_article(base,[])
         optional_rationale=dict(base);optional_rationale.pop('rationale');e.validate_article(optional_rationale,[])
         for suffix in ('<script>alert(1)</script>','<a href="https://evil.test/">x</a>','<img src="https://external.test/image.webp">'):
