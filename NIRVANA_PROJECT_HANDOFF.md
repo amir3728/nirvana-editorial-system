@@ -1,7 +1,7 @@
 # پروندهٔ کامل تحویل و ادامهٔ پروژه Nirvana Editorial System
 
-**نسخهٔ مستند:** 2026-11-08، حدود 06:32 UTC. **وضعیت:** فعال، پایلوت ناقص؛ تولید هفتگی خاموش.  
-**مبنای کد ضمیمه:** commit `35b478a3f3a008b07b80a93e1755e315f079145c` در شاخهٔ `main`؛ این شناسه مربوط به کد قبل از افزودن همین پرونده است. وضعیت، سهمیه‌ها، دسترسی‌ها و لاگ‌ها ممکن است بعداً تغییر کنند؛ پیش از اقدام وضعیت زنده را دوباره بخوان.
+**نسخهٔ مستند:** 2026-11-08، حدود 07:00 UTC. **وضعیت:** فعال، پایلوت ناقص؛ تولید هفتگی خاموش.  
+**مبنای کد ضمیمه:** commit `8836a6ea3b37b9b51d0f774ada31a4308196748a` در شاخهٔ `main`؛ این شناسه مربوط به کد قبل از افزودن همین پرونده است. وضعیت، سهمیه‌ها، دسترسی‌ها و لاگ‌ها ممکن است بعداً تغییر کنند؛ پیش از اقدام وضعیت زنده را دوباره بخوان.
 
 > **برای چت یا عامل بعدی:** این پرونده را کامل بخوان؛ مأموریت نیمه‌تمام زیر را از همین‌جا ادامه بده و دربارهٔ مواردی که پاسخشان اینجاست دوباره سؤال نکن. اول وضعیت زنده، هش فایل‌ها، دسترسی‌ها و جدیدترین لاگ‌ها را بررسی کن؛ snapshot انتهای فایل پشتیبان است نه مجوز بازنویسی نسخهٔ جدیدتر. کار را تا رسیدن به یک نتیجهٔ قابل‌استفاده یا نیاز واقعی به تصمیم/دسترسی کاربر ادامه بده، نه صرفاً تا گزارش یک خطا. در پایان هر تغییر مهم، وضعیت، تاریخ، تصمیم‌ها، محدودیت‌ها و در صورت تغییر، snapshot کد همین پرونده را در مخزن در GitHub به‌روز کن و به کاربر اطلاع بده تا خودش نسخهٔ تازه را دانلود کند. از وعدهٔ کار پس‌زمینه که واقعاً انجام نمی‌شود بپرهیز.
 
@@ -18,6 +18,7 @@
 
 - هزینهٔ خودکار پرداختی، مدل پولی و افزونهٔ پولی بدون مجوز صریح ممنوع. از سهمیهٔ رایگان به‌صورت مسئولانه استفاده کن؛ رایگان به معنی نامحدود یا تضمین‌شده نیست. هنگام آخرین بررسی بودجهٔ پرداختی Actions روی صفر بود و کاربر خواسته همان‌طور باقی بماند. قبل از هر فعال‌سازی زمان‌بندی و پس از استفادهٔ زیاد، سهمیه/صورتحساب و محدودیت جاری را دوباره بررسی کن؛ بدون اجازه سقف هزینه را تغییر نده. اجرای نیم‌ساعتهٔ poll خود هزینهٔ زمان و سهمیه دارد و تضمین زمان دقیق GitHub نیست.
 - مقادیر `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `WORDPRESS_USERNAME`, `WORDPRESS_APP_PASSWORD`, `TELEGRAM_BOT_TOKEN` در GitHub Actions Secrets؛ `TELEGRAM_CHAT_ID` در Actions Variables است. فقط **نام‌ها** اینجا آمده‌اند؛ هیچ مقدار محرمانه، رمز، کوکی، توکن یا شناسهٔ خصوصی در این فایل قرار نده. اگر اعتبار منقضی شد، روش امنِ ورود/ثبت secret را به کاربر بده، نه درخواست ارسال رمز در چت.
+- کاربر در ۸ نوامبر ۲۰۲۶ گفت از سایت بکاپ دارد اما محیط آزمایشی ندارد. تاریخ، دامنهٔ بکاپ (فایل و دیتابیس)، امکان دسترسی و بازیابی واقعی هنوز تأیید نشده‌اند؛ قبل از تغییر کد سایت اصلی این‌ها و برنامهٔ بازگشت باید مشخص شوند.
 - این فایل **کلید ورود یا مجوز دسترسی نیست** و فایل کامل وردپرس/دیتابیس/رسانه‌های سایت را در بر ندارد. در چت جدید ممکن است اتصال حساب‌ها، مجوز مخزن خصوصی یا فایل‌های سایت واقعاً لازم شود. چنین مواردی را صادقانه و دقیق بگو؛ دسترسی را حدس نزن، از کلیدها خروجی نگیر و به تنظیمات امنیتی لطمه نزن. استفاده از مرورگر برای GitHub بعد از شکست مسیر MCP و با موافقت کاربر در جلسهٔ قبلی انجام شد؛ در محیط جدید مجوز و روش دسترسی معتبر همان محیط را رعایت کن.
 
 ## ۳. نشانی‌های اصلی و وضعیت تأییدشده
@@ -51,6 +52,7 @@
 - [آزمون #119](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42454256932) دربارهٔ پرداخت سطح کاشی بود و در بازنویسی اصالت/عبارت پرخطر به‌دلیل باقی‌ماندن عبارت پرخطر ایمن متوقف شد؛ به ممیزی نرسید و پست/پیام نساخت. بررسی خروجی اولیه دستهٔ `guarantee` را نشان داد، ولی علت دقیق توقفِ متن بازنویسی‌شده در لاگ قبلی مشخص نیست. کد تازه دسته‌های ثابت و غیروحساسِ عبارت‌های تشخیص‌داده‌شده را هم‌زمان با بازخورد تشابه به بازنویس می‌دهد و در صورت توقف نام دسته را ثبت می‌کند؛ یک بازنویسی محدود، کنترل دوباره و ممیزی لازم باقی است.
 - [آزمون #120](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42454517968): دو دستهٔ `guarantee` و `installation_promise` به بازنویس اعلام شدند و متن از کنترل بازنویسی عبور کرد؛ ممیزی ۳۵ واحدی ادعای ردشده اعلام نکرد اما یکی از نقل‌قول‌های ادعایی عین متن منبع نبود. یک اصلاح نقل‌قول نیز آن مورد را رفع نکرد، لذا اجرا ایمن و بدون پست/پیام متوقف شد. نقل‌قول را بازنویسی یا تطبیق تقریبی نکن؛ تطبیق دقیق لازم است و حتی آن هم اثبات پشتیبانی نیست. ارزیابی تأثیر بهبود بازخورد به‌دلیل گوناگونی مدل‌ها و موضوع‌ها قطعی نیست.
 - [آزمون #121](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42454974738) پس از بازنویسی به ممیزی با زمینه رسید؛ ممیزی اول از ۳۴ واحد، سه واحد را رد کرد. پس از یک اصلاح، مدل در ممیزی دوم به‌جای فهرست کامل فقط یک شیء نتیجه برگرداند؛ کنترل پوشش آن را ناقص دانست و بدون پست/پیام متوقف شد. ۱۰ درخواست مدل در همان اجرا دیده شد و سقف از پیش تعیین‌شده را بالا نبرده‌ایم. به این نتیجه دست‌کم به چشم آزمون زندهٔ مسیر توقف ایمن نگاه کن، نه اثبات درستی همهٔ تشخیص‌ها یا آماده‌بودن مقاله.
+- **نمونهٔ محلی و غیرفعال سئو:** یک آزمایشگاه کاملاً جدا با WordPress 7.1.4 و Rank Math 1.0.281 و PHP 8.3.33 و MariaDB 10.11 ساخته شد؛ سایت واقعی PHP 8.3.36 و MySQL 8.0 داشت، پس محیط‌ها عین هم نیستند. فایل `nirvana-seo-readback.php` یک endpoint فقط‌خواندنیِ پیشنهادی برای سئوی پیش‌نویس خودِ نویسندهٔ مجاز است و `seo_bridge_prototype.py` نمونهٔ اتصال متا به fingerprint است؛ هیچ‌کدام روی سایت اصلی نصب یا به گردش‌کار اصلی وصل نشده‌اند. در محیط محلی، احراز هویت با application password، خواندن دقیق مقادیر Rank Math و رد کاربر ناشناس/غیرمجاز، نویسندهٔ دیگر، نوشتهٔ منتشرشده، صفحه، دادهٔ خالی و دستور نوشتن، و قطع/فعال‌سازی افزونه آزمون شدند. تغییر سئو یا بدنه توکن نمونه را عوض کرد، بدون انتشار یا پیام. جزئیات و محدودیت‌ها در `SEO_BRIDGE_LAB.md` است. **این آزمایش مجوز یا اثبات امنیت/سازگاری نصب زنده نیست.** بررسی و انتشار با درخواست‌های جداگانه اتمی نیستند و بین آخرین خواندن و انتشار امکان تغییر وجود دارد؛ نمونه این race را رفع نمی‌کند.
 - [تشخیص WordPress #4](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42452800703) با application password یک پیش‌نویس موقت `272` ساخت، دو فیلد تستی Rank Math را با `rankmath/v1/updateMeta` نوشت و سپس همان مقادیر پس از بارگذاری در ویرایشگر وردپرس مستقلاً دیده شدند. فقط پیش‌نویس موقت `272` به زباله‌دان منتقل شد؛ انتشار نداشت. وجود API و مشاهده در ویرایشگر به معنی read-back برنامه‌ای یا محافظت fingerprint نیست. کد اصلی هنوز این فیلدها را نمی‌نویسد. گردش‌کار دستی `.github/workflows/wordpress-check.yml` حالت `seo-draft-test` دارد؛ پیش‌نویس موقت ایجاد می‌کند و پس از بررسی باید همان مورد پاکسازی شود، بدون تکرار غیرضروری.
 - بودجهٔ پرداختی GitHub Actions در آخرین بررسی ۸ نوامبر حدود ۰۶:۲۳ UTC: سقف ۰ دلار، هزینهٔ ثبت‌شده ۰ دلار، Usage blocked؛ این صرفاً بودجهٔ پرداختی است و سهمیهٔ رایگان را نامحدود نمی‌کند. تولید هفتگی همچنان خاموش بود؛ poll فعال بود.
 - [اجرای آزمایشی #85](https://github.com/nirvanaportsup-max/nirvana-editorial-system/actions/runs/42358987913) از مرحلهٔ فنی گذشت و در لاگ خروجی حدود ۶۵۶ کلمه‌ای ساخت؛ چیزی در وردپرس نساخت. ولی بازبینی مستقل نشان داد متن ادعاهای افراطی مانند لزوم سطح «کاملاً صاف»، لبهٔ «کاملاً» مستقیم، هم‌ارزی اشتباه lot و caliber و دعوت متضمن قابلیت تولید تأییدنشده دارد؛ بنابراین نمونه قابل انتشار نیست. کنترل تازهٔ عبارت‌های پرخطر روی همان نمونه به‌طور محلی آن را مسدود کرد؛ این فقط یک نشانه است، نه تضمین رفع همهٔ ادعاها.
@@ -70,14 +72,14 @@
 1. وضعیت زندهٔ `main`, فایل‌ها، Actions، متغیرها، پیش‌نویس‌های WordPress، بودجه و خطاهای سرویس را بررسی کن. کد ضمیمه آخرین حقیقت همیشگی نیست. با رعایت سهمیه یک آزمون امن و محدود `dry-run` انجام بده؛ به‌ویژه 503 مدل اصلی، دستهٔ خطای 400 پشتیبان، اندازهٔ ورودی و کیفیت/زمینهٔ مدل انتخابی را بررسی کن. تشخیص error_type ممکن است خالی باشد؛ نبود آن را علت‌تراشی نکن. امنیت، عدم‌پرداخت و سخت‌گیری را برای سبز شدن آزمون تضعیف نکن.
 2. علت‌های واقعی توقف را با تست‌های واحد و آزمون زندهٔ محدود رفع کن. خروجی مقاله را **در کنار منابع واقعی جمله‌به‌جمله و از نظر سبک، دقت، اصالت، CTA و سئو** به‌طور مستقل بازبینی کن؛ سبز بودن workflow یا ممیزی AI کافی نیست. اگر ادعایی پشتیبانی نمی‌شود، آن را در خود سیستم اصلاح و دوباره کامل ممیزی کن. یک موفقیت تصادفی اثبات پایداری تکرارپذیر نیست.
 3. برای پیش‌نویس قدیمی `264` تصمیم ایمنِ مبتنی بر وضعیت واقعی بگیر: تا رفع مشکلات نگه‌دار، از انتشار یا حذف بدون مجوز خودداری کن. در صورت تولید نمونهٔ مناسب با سیستم، راه کنترل‌شده‌ای برای نگهداری نسخهٔ مورد بررسی و ثبت منابع و سئوی آن به کار ببر. **به کاربر دکمهٔ تأیید نفرست تا مقاله و منابع آمادهٔ بررسی او باشند.**
-4. Rank Math را با حداقل دسترسی و read-back مستقل به گردش‌کار متصل کن؛ `excerpt` وردپرس معادل فیلدهای Rank Math نیست. آزمایش #4 زیر نوشتن عنوان و توضیح با application password روی پیش‌نویس موقت و خواندن در ویرایشگر را ثابت کرد، نه read-back برنامه‌ای یا پوشش fingerprint. نسخه نصب‌شده 1.0.281 بود. هر آزمایش تغییر فقط روی پیش‌نویس موقت، بدون انتشار و با پاکسازی باشد. تا زمان راه‌حل امن و آزمون‌شده محدودیت fingerprint را صریح نگه‌دار. سئوی فنی، ایندکس و نتایج جست‌وجو را جداگانه و بر اساس شواهد ارزیابی کن.
+4. نخست محدودیت race و امکان enforce سمت سرور را تحلیل کن و با توجه به نبود staging، بکاپ فعلی و طرح بازیابی را پیش از هر نصب روی سایت زنده مشخص کن. نمونهٔ محلی غیرفعال و آزمون‌هایش را در `SEO_BRIDGE_LAB.md` بخوان. Rank Math را با حداقل دسترسی و read-back مستقل به گردش‌کار متصل کن؛ `excerpt` وردپرس معادل فیلدهای Rank Math نیست. آزمایش #4 زیر نوشتن عنوان و توضیح با application password روی پیش‌نویس موقت و خواندن در ویرایشگر را ثابت کرد، نه read-back برنامه‌ای یا پوشش fingerprint. نسخه نصب‌شده 1.0.281 بود. هر آزمایش تغییر فقط روی پیش‌نویس موقت، بدون انتشار و با پاکسازی باشد. تا زمان راه‌حل امن و آزمون‌شده محدودیت fingerprint را صریح نگه‌دار. سئوی فنی، ایندکس و نتایج جست‌وجو را جداگانه و بر اساس شواهد ارزیابی کن.
 5. فرایند کامل تولید پیش‌نویس، بررسی انسانی، SEO، ارسال دکمهٔ تازه، تصمیم صریح کاربر، انتشار فقط همان نسخه و بررسی عمومی را بدون دورزدن hold و بدون ارسال تأیید ساختگی آزمون کن. فقط پس از موفقیت معنادار، موافقت موجود کاربر برای ادامه و کنترل بودجه، سراغ روشن‌کردن هفتگی برو. اگر آزمون نهایی انتشار نیاز به تصمیم کاربر دارد، یک درخواست واضح بده؛ خودت به‌جای او تأیید نکن.
 6. تصویر در اولویت بعدی و اختیاری است: ترجیحاً عکس متعلق به شرکت با حق استفاده؛ یا تصویر تولیدی مناسب و غیرگمراه‌کننده، نه وانمود به کارخانه/محصول واقعی. هیچ hotlink خارجی؛ فایل در رسانهٔ خود WordPress ذخیره شود. هدف پیشنهادی WebP، حداکثر طول 1280px، حدود 80–150KiB و سقف 150KiB با اندازه‌گیری واقعی. یک تلاش تولید و حداکثر دو فشرده‌سازی، بدون هزینه یا چرخهٔ بی‌پایان؛ اگر کیفیت، ارتباط، حق استفاده یا حجم تأیید نشد بدون عکس بهتر است. حین poll تصویر تولید نشود؛ برای هر نسخه بیش از یک‌بار تولید نشود. تصویر فعلاً پیاده‌سازی نشده و validator فعلی img را رد می‌کند.
 7. پس از هر گام گزارش دقیق تغییرات، آزمایش‌ها، هزینه/ریسک و آنچه از کاربر واقعاً لازم است را بده؛ همین فایل را در مخزن به‌روزرسانی کن و صریحاً خبر بده تا کاربر خودش دانلود کند.
 
 ## ۷. چه چیزی الان از کاربر لازم است؟
 
-در زمان آخرین به‌روزرسانی این پرونده **هیچ اقدام فنی فوری از کاربر لازم نیست**. سرویس اصلی گهگاه 503 یا خطای شبکه داده و پشتیبان گاهی پاسخ ناقص یا JSON نامعتبر یا خطای 400 داشته؛ این‌ها فعلاً اول نیاز به عیب‌یابی و آزمون دارند، نه تعویض اجباری کلید. وقتی مقالهٔ جدید واقعاً آماده شد، کاربر باید آن را در پیش‌نمایش بخواند و در تلگرام صریحاً تأیید یا رد کند. اگر در چت آینده ورود به GitHub/WordPress یا تأیید دومرحله‌ای لازم شود، از کاربر فقط همان مرحلهٔ ضروری را از مسیر امن بخواه؛ ممکن است فایل‌های سایت برای تغییرات سمت WordPress لازم باشند. پیش‌نویس 264 را فعلاً تأیید نکند.
+کاربر تأیید کرده بکاپ دارد اما staging ندارد؛ برای هر تصمیم به نصب کد روی سایت اصلی باید تاریخ و کامل‌بودن بکاپ، روش/دسترسی بازیابی و طرح بازگشت روشن شوند. تا آن زمان نمونه فقط محلی است. غیر از روشن‌کردن امکان بازیابی، **اقدام فنی فوری دیگری از کاربر لازم نیست**. سرویس اصلی گهگاه 503 یا خطای شبکه داده و پشتیبان گاهی پاسخ ناقص یا JSON نامعتبر یا خطای 400 داشته؛ این‌ها فعلاً اول نیاز به عیب‌یابی و آزمون دارند، نه تعویض اجباری کلید. وقتی مقالهٔ جدید واقعاً آماده شد، کاربر باید آن را در پیش‌نمایش بخواند و در تلگرام صریحاً تأیید یا رد کند. اگر در چت آینده ورود به GitHub/WordPress یا تأیید دومرحله‌ای لازم شود، از کاربر فقط همان مرحلهٔ ضروری را از مسیر امن بخواه؛ ممکن است فایل‌های سایت برای تغییرات سمت WordPress لازم باشند. پیش‌نویس 264 را فعلاً تأیید نکند.
 
 ## ۸. بازیابی، اعتبار نسخه و به‌روزرسانی سند
 
@@ -90,6 +92,9 @@ Snapshot زیر تمام فایل‌های ریشه و پنج workflow موجو�
 - `EDITORIAL_POLICY.md` — `4fb6ca29a56d8e96488f991647c5596526357f165c3a1ca011a67cb8f2c55ede` — خط جدید پایانی: دارد
 - `editorial.py` — `80271d23149a013049b1a7c622e76848b186b041f8a3c44ea41919281d750183` — خط جدید پایانی: دارد
 - `test_editorial.py` — `492b26cb926bb5f11c38238cc65de74f5791f237d73f4ad88255b16fd4dd291d` — خط جدید پایانی: دارد
+- `nirvana-seo-readback.php` — `11584ae83a398f374f2cdf3f7696c57deb2331249423433bf7f587ed2bd5cd1f` — خط جدید پایانی: دارد
+- `seo_bridge_prototype.py` — `5b6fecdde98103519ea494d02c7f25a9fe203a968d64024299f2e541e6c66786` — خط جدید پایانی: دارد
+- `SEO_BRIDGE_LAB.md` — `7d6602255a62400e292783b3058351e9c94a037ec65ce1bf6bf3796e70f193a4` — خط جدید پایانی: دارد
 - `.github/workflows/editorial-pilot.yml` — `262255419b748bfb7344d921f804ba3b79e8e6a88feda8e24b0d16c233d38dfb` — خط جدید پایانی: دارد
 - `.github/workflows/ai-backup-check.yml` — `49f4e8ec455eedbe9a30c58f97d0c8f1576e0f33b14bcebcb6ce4b03db833aa6` — خط جدید پایانی: دارد
 - `.github/workflows/connection-check.yml` — `4d8e536247fff103d64bca96b35cd8eb7e6d531c501ab17ab1309ced81e53c0d` — خط جدید پایانی: دارد
@@ -1579,6 +1584,135 @@ class Tests(unittest.TestCase):
             with self.assertRaises(e.Stop): e.validate_article({**base,'article_html':base['article_html']+suffix},[])
 
 if __name__=='__main__': unittest.main()
+````
+
+## فایل: `nirvana-seo-readback.php`
+
+````php
+<?php
+/**
+ * Plugin Name: Nirvana Editorial SEO Readback
+ * Description: Read Rank Math title and description for the authenticated author's own draft posts.
+ * Version: 0.1.0
+ * Requires at least: 6.4
+ * Requires PHP: 8.1
+ */
+if ( ! defined( 'ABSPATH' ) ) { exit; }
+
+function nirvana_editorial_seo_allowed_post( $request ) {
+    $id = (int) $request['id'];
+    $post = get_post( $id );
+    if ( ! is_user_logged_in() || ! $post || 'post' !== $post->post_type ||
+         'draft' !== $post->post_status || (int) $post->post_author !== get_current_user_id() ||
+         ! current_user_can( 'edit_post', $id ) ) {
+        return new WP_Error( 'nirvana_not_available', 'Not available.', array( 'status' => 404 ) );
+    }
+    return true;
+}
+
+function nirvana_editorial_seo_readback( $request ) {
+    $allowed = nirvana_editorial_seo_allowed_post( $request );
+    if ( is_wp_error( $allowed ) ) { return $allowed; }
+    if ( ! defined( 'RANK_MATH_VERSION' ) ) {
+        return new WP_Error( 'nirvana_rankmath_inactive', 'SEO metadata unavailable.', array( 'status' => 409 ) );
+    }
+    $id = (int) $request['id'];
+    $keys = array( 'title' => 'rank_math_title', 'description' => 'rank_math_description' );
+    $values = array();
+    foreach ( $keys as $name => $key ) {
+        if ( ! metadata_exists( 'post', $id, $key ) ) {
+            return new WP_Error( 'nirvana_seo_missing', 'SEO metadata unavailable.', array( 'status' => 409 ) );
+        }
+        $value = get_post_meta( $id, $key, true );
+        if ( ! is_string( $value ) || '' === trim( $value ) ) {
+            return new WP_Error( 'nirvana_seo_invalid', 'SEO metadata unavailable.', array( 'status' => 409 ) );
+        }
+        $values[ $name ] = $value;
+    }
+    $response = new WP_REST_Response( array( 'post_id' => $id, 'title' => $values['title'], 'description' => $values['description'] ), 200 );
+    $response->header( 'Cache-Control', 'no-store, private' );
+    $response->header( 'Vary', 'Authorization, Cookie' );
+    return $response;
+}
+
+add_action( 'rest_api_init', function () {
+    register_rest_route( 'nirvana-editorial/v1', '/seo/(?P<id>[1-9][0-9]*)', array(
+        'methods' => WP_REST_Server::READABLE,
+        'permission_callback' => 'nirvana_editorial_seo_allowed_post',
+        'callback' => 'nirvana_editorial_seo_readback',
+        'args' => array( 'id' => array( 'validate_callback' => function ( $value ) { return ctype_digit( (string) $value ) && (int) $value > 0; } ) ),
+    ) );
+} );
+````
+
+## فایل: `seo_bridge_prototype.py`
+
+````python
+"""Local-only prototype. Not deployed and does not publish posts."""
+import hashlib,json
+import editorial as e
+
+def checked_seo(post, read):
+    if post.get('status') != 'draft' or type(post.get('id')) is not int:
+        raise e.Stop('SEO readback requires a draft')
+    seo=read(post['id'])
+    if not isinstance(seo,dict) or seo.get('post_id')!=post['id'] or type(seo.get('post_id')) is not int:
+        raise e.Stop('Invalid SEO readback')
+    for key in ('title','description'):
+        if not isinstance(seo.get(key),str) or not seo[key].strip():
+            raise e.Stop('Missing SEO readback')
+    return {'title':seo['title'],'description':seo['description']}
+
+def checked_fingerprint(post, read):
+    seo=checked_seo(post,read)
+    data={'core_fingerprint':e.fingerprint(post),'rank_math_title':seo['title'],'rank_math_description':seo['description']}
+    return hashlib.sha256(json.dumps(data,sort_keys=True,ensure_ascii=False).encode()).hexdigest()[:16]
+
+def save_held_seo(pid,uid,article,current_post,write,read):
+    """Allow writes only to our own held draft, then independently read back.
+
+    Separate API requests are not atomic; this prototype is not a publication lock.
+    """
+    p=current_post(pid)
+    if not e.is_ours(p,uid) or p.get('status')!='draft' or not e.title(p).startswith(e.HOLD):
+        raise e.Stop('Not an owned held draft')
+    seo_title=article.get('seo_title'); description=article.get('meta_description')
+    if any(not isinstance(x,str) or not x.strip() for x in (seo_title,description)):
+        raise e.Stop('Missing SEO fields')
+    write(pid,seo_title,description)
+    p=current_post(pid)
+    if not e.is_ours(p,uid) or p.get('status')!='draft' or not e.title(p).startswith(e.HOLD):
+        raise e.Stop('Held draft changed during SEO update')
+    if checked_seo(p,read)!={'title':seo_title,'description':description}:
+        raise e.Stop('SEO readback mismatch')
+    return p
+````
+
+## فایل: `SEO_BRIDGE_LAB.md`
+
+````markdown
+# Experimental Rank Math readback bridge
+
+**Local prototype only. Not installed on the live site and not connected to the production workflow. Do not enable automatic publication based on these tests.**
+
+## Why
+The existing application password can update Rank Math title and description, but the standard authenticated post REST response does not expose those fields. The current production approval fingerprint therefore does not cover them. `nirvana-seo-readback.php` is a candidate, read-only WordPress plugin; `seo_bridge_prototype.py` demonstrates validating the readback and including both exact stored fields in a separate fingerprint.
+
+The candidate route accepts GET/HEAD only and requires an authenticated user who can edit the post, owns it, and whose post is a draft. It rejects other authors, pages, published posts, missing/empty/non-string metadata and inactive Rank Math. It sends private no-store cache headers. It does not create or update SEO metadata. The prototype requires an owned `[Needs verification]` draft before writing through Rank Math and verifies the returned values afterward. It is not wired to Telegram or live publication.
+
+## Local experiment, 2026-11-08
+An isolated localhost-only WordPress 7.1.4 installation with Rank Math 1.0.281, PHP 8.3.33 and MariaDB 10.11 passed tests with fictitious accounts and posts. The real site reported WordPress 7.1.4, Rank Math 1.0.281, PHP 8.3.36 and MySQL 8.0, so this lab is **not an identical copy** and is not proof of production compatibility.
+
+- Actual Rank Math `updateMeta` and application-password authentication saved test metadata; the candidate read back exact stored values.
+- Anonymous, wrong-user, another author's draft, published posts, pages, unauthorized write methods, missing/blank/non-string metadata and an inactive Rank Math were rejected. An author could read their own draft. Disabling the bridge removed its route; reactivation restored it.
+- Prototype tests showed that changing SEO or article body changes its token; no actual publish or Telegram message occurred. Disabling the bridge failed closed.
+
+## Important limits and next steps
+- User reports a backup exists, but backup date, scope, restoration access and recovery have **not been verified**. There is no staging environment. Obtain a current recoverable backup and a rollback/recovery plan before considering live installation. A plugin change on a production site still has risk.
+- These are separate HTTP requests. A comparison before publication is **not atomic**: a change can occur between the last read and publish. The prototype does not solve this race; do not claim that it locks every field or gives an atomic compare-and-publish. Analyze and test a server-side enforcement design before promising exact-version publication.
+- Metadata values may contain Rank Math variables and rendered snippets can differ. The raw fields are not all SEO settings. The tests do not establish search ranking, canonical/indexing behavior or the rendered public snippet.
+- Test WordPress capabilities, site-specific plugins, authentication, caches, failures, cleanup and rollback on a safe copy. Preserve the existing human-review hold. Do not send approval buttons for unreviewed content; do not simulate user consent.
+- Until there is a tested deployment and migration plan, keep this candidate and prototype dormant, keep weekly generation disabled, and continue to disclose that production buttons do not cover Rank Math fields. Never place production credentials in this repository.
 ````
 
 ## فایل: `.github/workflows/editorial-pilot.yml`
