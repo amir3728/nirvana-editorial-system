@@ -375,12 +375,16 @@ def revise_if_verbatim(article,sources,data_context,urls):
         overlaps=originality_matches(article['article_html'],sources)
         prompt=(STYLE_RULES+' Rewrite the article to eliminate copied phrasing while preserving all supported factual distinctions. '
                 'The following are detected article word sequences that overlap with sources; locate and rewrite them, do not reproduce them. The list may not be exhaustive: '+json.dumps(overlaps,ensure_ascii=False)+'\n'
-                'Return the complete JSON with the same fields and allowed HTML and links. Never add unsupported claims. '
+                'Return one JSON object containing only article_html as a string. Keep the same topic, scope and factual meaning; do not change the title, metadata or slug. Use only allowed HTML and links. Never add unsupported claims. '
                 'Use your own original sentence structure and wording; do not retain long verbatim source sequences. Avoid absolute wording such as perfectly, guarantee and impossible. Do not claim that rectification gives perfect edges or a perfectly flat substrate is required. Do not equate a production lot with caliber. Never imply Nirvana has production or manufacturing capabilities without direct site evidence; invite project inquiries without capability claims. '
                 'Avoid presenting voluntary standards as universal guarantees, saying rectification guarantees compatibility, '
                 'or making claims about all tile products without direct evidence. Explain practical value plainly in the first paragraph. '
                 'Maintain at least 500 substantive words. DATA:\n'+data_context+'\nARTICLE TO REWRITE:\n'+json.dumps(article,ensure_ascii=False))
-        revised=json_response(gemini(prompt,json_mode=True)[0],'originality rewrite')
+        answer=json_response(gemini(prompt,json_mode=True)[0],'originality rewrite')
+        if not isinstance(answer.get('article_html'),str) or not answer['article_html'].strip():
+            raise Stop('Originality rewrite omitted article_html; draft not created')
+        # The rewrite changes body only; validated original metadata remains intact.
+        revised={**article,'article_html':answer['article_html']}
         validate_article(revised,urls)
         originality_check(revised['article_html'],sources)
         risky_wording_check(revised['article_html'])
