@@ -279,6 +279,29 @@ class Tests(unittest.TestCase):
         with self.assertRaises(e.Stop): e.reject_near_duplicate('Interpreting Porcelain Tile Technical Specifications',rows)
         e.reject_near_duplicate('Choosing Tile Size and Finish for Your Project',rows)
         with self.assertRaises(e.Stop): e.reject_near_duplicate('',rows)
+    def test_article_topic_gate_blocks_observed_duplicate_and_drift(self):
+        inventory=[{'title':'Porcelain Tile Technical Specifications: A Practical Buyer Guide'}]
+        topic='Tile Calibration and Dimensional Tolerances in B2B Procurement'
+        with self.assertRaisesRegex(e.Stop,'too similar'):
+            e.check_article_topic({'title':'Understanding Porcelain Tile Specifications: A Practical Buyer’s Guide'},topic,inventory)
+        with self.assertRaisesRegex(e.Stop,'drifted'):
+            e.check_article_topic({'title':'Choosing Tile Colors for Interiors'},topic,inventory)
+        e.check_article_topic({'title':'Rectified vs Calibrated Porcelain: A Practical Guide'},topic,inventory)
+        e.check_article_topic({'title':'Tile Dimensional Tolerance for Buyers'},topic,inventory)
+    def test_article_topic_gate_missing_or_uncheckable_title_stops(self):
+        for article,topic in (({},'Tile calibration'),({'title':'Color and Style'},'Tile porcelain ceramic')):
+            with self.assertRaises(e.Stop): e.check_article_topic(article,topic,[])
+    def test_generate_blocks_draft_title_drift_before_editor_or_create(self):
+        json=__import__('json')
+        proposal={'topic':'Tile Calibration and Dimensional Tolerances','queries':['relevant manufacturer test','relevant standards test']}
+        answers=[proposal, {'selected_indices':[0,1],'primary_indices':[0]}, {'candidates':[{'source_index':0,'role':'manufacturer','identity_quote':'substantive source text substantive source text','relevance_quote':'substantive source text substantive source text'}]}, {'title':'Color and Style for Interiors'}]
+        def fetch(url,limit=240000):
+            if 'duckduckgo.com' in url: return url, '<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>', {}
+            if 'wp-json/nirvana/v1/tiles' in url:return url,'[]',{}
+            return url,'<p>'+('substantive source text '*30)+'</p>',{}
+        with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',return_value=[]),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(json.dumps(a),{}) for a in answers]) as model,patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
+            with self.assertRaisesRegex(e.Stop,'drifted'): e.generate(dry_run=True)
+            self.assertEqual(model.call_count,4);create.assert_not_called();send.assert_not_called()
     def test_dry_run_bypasses_held_draft_without_writing_or_sending(self):
         held=copy.deepcopy(POST); held['title']['raw']=e.HOLD+'Held'
         article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','rationale':'reason','article_html':'<p>'+('word '*410)+'</p>'}
