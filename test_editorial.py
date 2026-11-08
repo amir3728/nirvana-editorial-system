@@ -347,8 +347,9 @@ class Tests(unittest.TestCase):
         json=__import__('json'); article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','article_html':'<p>'+('oldword '*510)+'</p>'}
         revised={**article,'article_html':'<p>'+('newword '*510)+'</p>'}
         issue=e.UnverifiedClaims({'blocks':[{'id':0,'verdict':'unsupported'}]},[{'id':0,'text':'old claim'}])
-        with patch.object(e,'audit_article_evidence',side_effect=[issue,None]) as audit,patch.object(e,'gemini',return_value=(json.dumps(revised),{})),patch('builtins.print'):
+        with patch.object(e,'audit_article_evidence',side_effect=[issue,None]) as audit,patch.object(e,'gemini',return_value=(json.dumps(revised),{})) as model,patch('builtins.print'):
             self.assertEqual(e.revise_unsupported_and_audit(article,[],[],'context',[]),revised);self.assertEqual(audit.call_count,2)
+            self.assertIn('UNSUPPORTED UNITS',model.call_args.args[0]);self.assertIn('old claim',model.call_args.args[0])
         with patch.object(e,'audit_article_evidence',side_effect=[issue,issue]) as audit,patch.object(e,'gemini',return_value=(json.dumps(revised),{})),patch('builtins.print'):
             with self.assertRaises(e.Stop):e.revise_unsupported_and_audit(article,[],[],'context',[])
             self.assertEqual(audit.call_count,2)
