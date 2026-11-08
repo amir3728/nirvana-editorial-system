@@ -1,6 +1,15 @@
 name: Nirvana WordPress connection check
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Connectivity or temporary draft SEO API test
+        required: true
+        type: choice
+        default: connectivity
+        options:
+          - connectivity
+          - seo-draft-test
 permissions:
   contents: read
 jobs:
@@ -9,6 +18,7 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Test WordPress and Telegram without publishing
+        if: inputs.mode == 'connectivity'
         env:
           WORDPRESS_USERNAME: ${{ secrets.WORDPRESS_USERNAME }}
           WORDPRESS_APP_PASSWORD: ${{ secrets.WORDPRESS_APP_PASSWORD }}
@@ -50,4 +60,49 @@ jobs:
               print('TELEGRAM: test message sent')
           except Exception:
               print('TELEGRAM: could not send test message'); sys.exit(1)
+          PY
+      - name: Test Rank Math only on a temporary draft
+        if: inputs.mode == 'seo-draft-test'
+        env:
+          WORDPRESS_USERNAME: ${{ secrets.WORDPRESS_USERNAME }}
+          WORDPRESS_APP_PASSWORD: ${{ secrets.WORDPRESS_APP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, urllib.request, urllib.error
+          base='https://nirvanaport.com/wp-json/'
+          user=os.environ.get('WORDPRESS_USERNAME','')
+          password=os.environ.get('WORDPRESS_APP_PASSWORD','')
+          if not user or not password: raise SystemExit('Missing WordPress configuration')
+          auth=base64.b64encode((user+':'+password).encode()).decode()
+          def request(path,payload=None):
+              data=json.dumps(payload).encode() if payload is not None else None
+              headers={'Authorization':'Basic '+auth,'User-Agent':'NirvanaEditorial/1.0'}
+              if data is not None: headers['Content-Type']='application/json'
+              with urllib.request.urlopen(urllib.request.Request(base+path,data=data,headers=headers),timeout=25) as r:
+                  return json.load(r)
+          try:
+              me=request('wp/v2/users/me?context=edit')
+              if type(me.get('id')) is not int: raise RuntimeError('Cannot establish author')
+              post=request('wp/v2/posts',{'status':'draft','title':'[TEMP SEO TEST - DO NOT PUBLISH]',
+                  'content':'Temporary diagnostic draft. No publication is permitted.'})
+              pid=post.get('id')
+              if type(pid) is not int or pid<=0: raise RuntimeError('Draft ID unavailable')
+              print('TEMPORARY_DRAFT_ID:',pid,flush=True)
+              if post.get('status')!='draft' or post.get('author')!=me['id']:
+                  raise RuntimeError('Draft status or author mismatch; inspect manually')
+              request('rankmath/v1/updateMeta',{'objectType':'post','objectID':pid,'meta':{
+                  'rank_math_title':'Nirvana SEO Diagnostic Title 314159',
+                  'rank_math_description':'Temporary SEO diagnostic description 271828. Do not publish.'}})
+              checked=request('wp/v2/posts/'+str(pid)+'?context=edit')
+              if checked.get('status')!='draft' or checked.get('author')!=me['id']:
+                  raise RuntimeError('Draft changed; inspect manually')
+              print('Rank Math API accepted the update; draft remains unpublished.',flush=True)
+              print('Independent admin read-back is required before concluding fields were saved.',flush=True)
+              print('After read-back, trash this temporary test draft only.',flush=True)
+          except urllib.error.HTTPError as err:
+              print('SAFE STOP: WordPress HTTP',err.code,flush=True)
+              raise SystemExit(1)
+          except Exception as err:
+              print('SAFE STOP: Diagnostic could not finish; inspect any reported temporary draft ID.',flush=True)
+              raise SystemExit(1)
           PY
