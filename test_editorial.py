@@ -259,6 +259,21 @@ class Tests(unittest.TestCase):
         with patch.object(e,'gemini',return_value=(json.dumps(article),{})) as model,patch('builtins.print'):
             with self.assertRaises(e.Stop):e.revise_if_verbatim(article,[{'text':passage}],'context',[])
             self.assertEqual(model.call_count,1)
+    def test_originality_rewrite_keeps_existing_metadata(self):
+        json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
+        article={'title':'Original','seo_title':'Original SEO','meta_description':'Original description','slug':'original-slug','primary_keyword':'original keyword','article_html':'<p>'+passage+(' word'*410)+'</p>'}
+        body='<p>'+('originalword '*410)+'</p>'
+        for answer in ({'article_html':body},{'article_html':body,'slug':'unwanted-changed-slug','seo_title':'Changed'}):
+            with patch.object(e,'gemini',return_value=(json.dumps(answer),{})) as model,patch('builtins.print'):
+                revised=e.revise_if_verbatim(article,[{'text':passage}],'context',[])
+                self.assertEqual(revised,{**article,'article_html':body});self.assertEqual(model.call_count,1)
+                self.assertIn('only article_html',model.call_args.args[0])
+    def test_originality_rewrite_requires_body_and_does_not_reuse_old_text(self):
+        json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
+        article={'title':'Original','seo_title':'Original SEO','meta_description':'Description','slug':'original-slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*410)+'</p>'}
+        for answer in ({'slug':'x'},{'article_html':''},{'article_html':None}):
+            with patch.object(e,'gemini',return_value=(json.dumps(answer),{})),patch('builtins.print'):
+                with self.assertRaisesRegex(e.Stop,'omitted article_html'):e.revise_if_verbatim(article,[{'text':passage}],'context',[])
     def test_near_duplicate_topic_is_blocked(self):
         rows=[{'title':'Porcelain Tile Specifications: A Practical Buyer’s Guide'}]
         with self.assertRaises(e.Stop): e.reject_near_duplicate('Interpreting Porcelain Tile Technical Specifications',rows)
