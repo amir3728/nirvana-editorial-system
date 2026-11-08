@@ -89,7 +89,9 @@
   followed by a fresh complete audit; it never changes the original audit verdict.
   A conservative wording screen flags absolute claims, selected unsupported capability
   language, and certain lot/caliber conflations in the body; SEO title and description
-  are screened too. It may over-flag and cannot detect every problem. Model screens
+  are screened too. Evidence audit splits prose at sentence boundaries so separate
+  claims receive separate verdicts; sentence splitting may be imperfect and a single
+  sentence can still contain multiple claims. It may over-flag and cannot detect every problem. Model screens
   and quotation matches cannot replace human source and claim review.
   Article titles are rechecked after each writing pass and the final revision for
   near-duplicates and lexical alignment with the chosen research topic. This is a
