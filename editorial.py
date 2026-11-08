@@ -359,28 +359,32 @@ def originality_check(article_html,sources,min_words=14):
     if matches:
         raise Stop('Article contains a long verbatim source passage (source '+str(matches[0]['source_index'])+'); draft not created')
 
-def risky_wording_check(article_html):
+def risky_wording_categories(article_html):
+    """Return fixed category names only, not matched source or article text."""
     text=plain(article_html)
-    patterns=(r'\bperfect(?:ly)?\b', r'\bguarantee(?:s|d)?\b', r'\bimpossible\b',
-              r'\bour\s+(?:current\s+)?(?:production|manufacturing)\s+capabilities\b',
-              r'\b(?:production\s+)?lot\s+or\s+calib(?:er|re)\b',
-              r'\bcalibrat\w*\b[^.!?]{0,200}\b(?:specific|single|same)\s+production\s+(?:batch|lot)\b',
-              r'\bcalib(?:er|re)\b[\s\S]{0,200}\bmixing\s+(?:different\s+)?production\s+lots\b',
-              r'\bensur(?:e|es|ing)\b[^.!?]{0,100}\bsuccessful\s+installations?\b',
-              r'\b(?:professional\s+)?installation\s+requires\s+a\s+level\s+surface\b',
-              r'\b(?:every|all)\s+(?:piece|pieces|tile|tiles)\b[^.!?]{0,120}\b(?:exact|same|identical)\s+dimensions\b',
-              r'\bsame\s+production\s+lot\b[^.!?]{0,120}\b(?:shade|calib(?:er|re))\b')
-    if any(re.search(p,text,re.I) for p in patterns):
-        raise Stop('Potentially absolute or unverified wording requires revision')
+    patterns=(('perfect',r'\bperfect(?:ly)?\b'), ('guarantee',r'\bguarantee(?:s|d)?\b'), ('impossible',r'\bimpossible\b'),
+              ('unverified_company_capability',r'\bour\s+(?:current\s+)?(?:production|manufacturing)\s+capabilities\b'),
+              ('lot_caliber_equivalence',r'\b(?:production\s+)?lot\s+or\s+calib(?:er|re)\b'),
+              ('calibration_batch_conflation',r'\bcalibrat\w*\b[^.!?]{0,200}\b(?:specific|single|same)\s+production\s+(?:batch|lot)\b'),
+              ('caliber_lot_mixing',r'\bcalib(?:er|re)\b[\s\S]{0,200}\bmixing\s+(?:different\s+)?production\s+lots\b'),
+              ('installation_promise',r'\bensur(?:e|es|ing)\b[^.!?]{0,100}\bsuccessful\s+installations?\b'),
+              ('level_surface_requirement',r'\b(?:professional\s+)?installation\s+requires\s+a\s+level\s+surface\b'),
+              ('identical_tile_dimensions',r'\b(?:every|all)\s+(?:piece|pieces|tile|tiles)\b[^.!?]{0,120}\b(?:exact|same|identical)\s+dimensions\b'),
+              ('same_lot_shade_caliber',r'\bsame\s+production\s+lot\b[^.!?]{0,120}\b(?:shade|calib(?:er|re))\b'))
+    return [label for label,pattern in patterns if re.search(pattern,text,re.I)]
+
+def risky_wording_check(article_html):
+    categories=risky_wording_categories(article_html)
+    if categories:
+        raise Stop('Potentially absolute or unverified wording requires revision: '+','.join(categories))
 
 def revise_if_verbatim(article,sources,data_context,urls):
-    try:
-        originality_check(article['article_html'],sources)
-        risky_wording_check(article['article_html'])
-    except Stop:
-        print('Source overlap or risky wording detected; one rewrite requested.',flush=True)
-        overlaps=originality_matches(article['article_html'],sources)
+    overlaps=originality_matches(article['article_html'],sources)
+    categories=risky_wording_categories(article['article_html'])
+    if overlaps or categories:
+        print('Source overlap or risky wording detected; one rewrite requested. Categories:',','.join(categories) or 'none',flush=True)
         prompt=(STYLE_RULES+' Rewrite the article to eliminate copied phrasing while preserving all supported factual distinctions. '
+                'Detected conservative wording categories to correct: '+json.dumps(categories)+'. These are heuristic flags, not proof. '+
                 'The following are detected article word sequences that overlap with sources; locate and rewrite them, do not reproduce them. The list may not be exhaustive: '+json.dumps(overlaps,ensure_ascii=False)+'\n'
                 'Return one JSON object containing only article_html as a string. Keep the same topic, scope and factual meaning; do not change the title, metadata or slug. Use only balanced HTML tags p,h2,h3,ul,ol,li,blockquote,strong,em,a,table,thead,tbody,tr,th,td,br. No h1, images, comments, or attributes except href on a; use only exact links from allowed_links. Never add unsupported claims. '
                 'Use your own original sentence structure and wording; do not retain long verbatim source sequences. Avoid absolute wording such as perfectly, guarantee and impossible. Do not claim that rectification gives perfect edges or a perfectly flat substrate is required. Do not equate a production lot or specific production batch with a caliber group; do not imply that mixing production lots necessarily means mixing calibers. Do not conflate a flat substrate with a level one or claim all tiles have identical dimensions. Quote grout recommendations only with their specific source and applicability; do not assert a universal minimum. Do not promise a successful installation. Never imply Nirvana has production or manufacturing capabilities without direct site evidence; invite project inquiries without capability claims. '
