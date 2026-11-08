@@ -161,6 +161,16 @@ class Tests(unittest.TestCase):
         bad=copy.deepcopy(ok); bad['blocks'][0]['evidence'][0]['source_index']=1; variants.append(bad)
         for item in variants:
             with self.assertRaises(e.Stop): e.verify_evidence_audit(blocks,sources,item)
+    def test_public_url_blocks_special_and_mixed_dns_addresses(self):
+        def hosts(*addresses):
+            return [(e.socket.AF_INET,e.socket.SOCK_STREAM,6,'',(address,443)) for address in addresses]
+        for addresses in (('127.0.0.1',),('10.0.0.1',),('224.0.0.1',),('ff02::1',),('93.184.216.34','127.0.0.1'),('93.184.216.34','224.0.0.1')):
+            with self.subTest(addresses=addresses),patch.object(e.socket,'getaddrinfo',return_value=hosts(*addresses)):
+                self.assertFalse(e.public_url('https://example.test/'))
+        with patch.object(e.socket,'getaddrinfo',return_value=hosts('93.184.216.34')):
+            self.assertTrue(e.public_url('https://example.test/'))
+        with patch.object(e.socket,'getaddrinfo',return_value=[]):
+            self.assertFalse(e.public_url('https://example.test/'))
     def test_bing_result_parser_decodes_urls_and_ignores_nonresults(self):
         import base64
         url='https://example.com/technical-guide'; token=base64.urlsafe_b64encode(url.encode()).decode().rstrip('=')

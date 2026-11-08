@@ -141,7 +141,10 @@ def public_url(url):
         p=urlparse(url)
         if p.scheme != 'https' or not p.hostname or p.username or p.password or p.port not in (None,443): return False
         hosts=socket.getaddrinfo(p.hostname,443,type=socket.SOCK_STREAM)
-        return bool(hosts) and all(ipaddress.ip_address(h[4][0]).is_global for h in hosts)
+        # is_global alone also includes multicast on some Python versions.
+        # This check still does not pin DNS to the transport; see FETCH_SECURITY_LAB.md.
+        addresses=[ipaddress.ip_address(h[4][0]) for h in hosts]
+        return bool(addresses) and all(a.is_global and not a.is_multicast and not a.is_reserved for a in addresses)
     except Exception: return False
 
 class SafeRedirect(HTTPRedirectHandler):
