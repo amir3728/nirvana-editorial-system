@@ -20,7 +20,9 @@
   useful headings and contextual internal links. Do not optimize for a plugin score
   at the expense of usefulness, or invent search volumes, difficulty or ranking results.
 - The automated pilot proposes SEO metadata but does not yet save Rank Math fields.
-  Snippet fields set manually on a pilot draft are not evidence of automated integration.
+  A separate isolated diagnostic saved title and description through the Rank Math
+  API on a temporary draft; the WordPress editor independently showed both fields.
+  This does not establish programmatic readback or approval-fingerprint protection.
 - Assess indexing, canonical tags, structured data and performance separately on
   the eventual public page; draft text alone cannot establish search performance.
 
@@ -76,6 +78,8 @@
   `[Needs verification]` and held for human editorial review. Removing the hold
   and requesting a fresh review are deliberate steps; old buttons cannot approve
   a changed or held version.
+- The body must have at least 500 whitespace-separated words; the writing target is
+  650–1000 substantive words. Length is not proof of quality or factual support.
 - Manual `dry-run` performs research and AI drafting without creating a post or
   sending Telegram messages. An incomplete audit or mismatched quotation stops
   safely. Failed dry runs are not publication-ready evidence.
@@ -83,7 +87,10 @@
   technical sources; each still requires relevance and identity screening.
   A screen that identifies unsupported claims can trigger one article revision,
   followed by a fresh complete audit; it never changes the original audit verdict.
-  A conservative wording screen flags absolute claims and selected unsupported capability language; it may over-flag and cannot detect every problem. Model screens and quotation matches cannot replace human source and claim review.
+  A conservative wording screen flags absolute claims, selected unsupported capability
+  language, and certain lot/caliber conflations in the body; SEO title and description
+  are screened too. It may over-flag and cannot detect every problem. Model screens
+  and quotation matches cannot replace human source and claim review.
   Article titles are rechecked after each writing pass and the final revision for
   near-duplicates and lexical alignment with the chosen research topic. This is a
   conservative screen: synonyms can cause false stops, while overlap does not prove
