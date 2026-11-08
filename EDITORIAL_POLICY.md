@@ -91,7 +91,9 @@
   language, and certain lot/caliber conflations in the body; SEO title and description
   are screened too. Evidence audit splits prose at sentence boundaries so separate
   claims receive separate verdicts; sentence splitting may be imperfect and a single
-  sentence can still contain multiple claims. It may over-flag and cannot detect every problem. Model screens
+  sentence can still contain multiple claims. The parent block is supplied as context
+  for pronouns, while each unit still needs its own verdict. It may over-flag and
+  cannot detect every problem. Model screens
   and quotation matches cannot replace human source and claim review.
   Article titles are rechecked after each writing pass and the final revision for
   near-duplicates and lexical alignment with the chosen research topic. This is a
