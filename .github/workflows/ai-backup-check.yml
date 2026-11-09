@@ -25,6 +25,12 @@ jobs:
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
                   raise urllib.error.HTTPError(req.full_url, code, 'Redirect blocked', headers, fp)
+          try:
+              with urllib.request.build_opener(NoRedirect).open(urllib.request.Request('https://api.groq.com/openai/v1/models'),timeout=30) as probe:
+                  print('No-key baseline HTTP '+str(probe.status))
+          except urllib.error.HTTPError as probe_error:
+              probe_body=probe_error.read(1024).decode('utf-8',errors='replace').lower()
+              print('No-key baseline HTTP '+str(probe_error.code)+'; server='+str(probe_error.headers.get('server','unknown'))+'; access_denied='+str('access denied' in probe_body))
           key=os.environ.get('GROQ_API_KEY','')
           if not key:
               print('SAFE STOP: Groq key is empty'); sys.exit(1)
