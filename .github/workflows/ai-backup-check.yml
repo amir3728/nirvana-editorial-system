@@ -39,6 +39,10 @@ jobs:
                   payload['reasoning'] = {'effort': 'low'}
                   payload['max_tokens'] = 20000
               return original_api(url, payload, headers, method)
+          original_choose = e.choose_topic
+          def diagnostic_choose(brief, inventory):
+              return original_choose(brief + '\nFor this isolated test, favor an industry topic independently documented in manufacturer technical guides. Avoid topics framed around a single proprietary calculator or packing calculator. Still avoid duplicate intent in the supplied inventory.', inventory)
+          e.choose_topic = diagnostic_choose
           original_wp = e.wp
           def read_only_wp(path, payload=None, method=None):
               if payload is not None or method not in (None, 'GET'):
