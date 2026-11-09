@@ -55,6 +55,14 @@ jobs:
               if result.get('model') not in allowed: raise e.Stop('Unexpected BlockRun fallback model')
               print('Diagnostic BlockRun model:',result['model'],flush=True)
               return result,{}
+          e.CURATED_SOURCES += (
+              ('https://tcnatile.com/resource-center/faq/porcelain-vs-non-porcelain/', 'TCNA: porcelain water absorption', {'water','absorption'}, 'https://tcnatile.com/about-us/'),
+              ('https://www.marazziusa.com/style-and-design/resources/test-results', 'Marazzi: tile water absorption testing', {'water','absorption'}, 'https://www.marazziusa.com/our-history'),
+          )
+          original_choose=e.choose_topic
+          def diagnostic_choose(brief,inventory):
+              return original_choose(brief+'\nFor this public-data diagnostic prefer an original topic about porcelain tile water absorption and its limits as a performance indicator, only if it is distinct from the inventory. Otherwise choose another distinct topic.',inventory)
+          e.choose_topic=diagnostic_choose
           original_wp=e.wp
           def read_only_wp(path,payload=None,method=None):
               if payload is not None or method not in (None,'GET'): raise e.Stop('WordPress writes forbidden')
