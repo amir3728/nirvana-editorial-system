@@ -38,7 +38,9 @@ jobs:
               for model in wanted: print(model+': '+('available' if model in ids else 'not listed'))
               print('No inference requests, WordPress writes or Telegram messages sent.')
           except urllib.error.HTTPError as e:
-              print('SAFE STOP: Groq returned HTTP '+str(e.code)); sys.exit(1)
+              body=e.read(1024).decode('utf-8',errors='replace').lower()
+              hints=[name for name,term in [('cloudflare_1010','error code: 1010'),('invalid_key','invalid api key'),('country_or_region','country'),('access_denied','access denied'),('permission','permission')] if term in body]
+              print('SAFE STOP: Groq returned HTTP '+str(e.code)+'; server='+str(e.headers.get('server','unknown'))+'; hints='+','.join(hints)); sys.exit(1)
           except Exception as e:
               print('SAFE STOP: Groq connectivity or response failure ('+type(e).__name__+')'); sys.exit(1)
           PY
