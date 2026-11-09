@@ -35,7 +35,7 @@ jobs:
           def fixed_free_model_api(url, payload=None, headers=None, method=None):
               if url == 'https://openrouter.ai/api/v1/chat/completions':
                   payload = dict(payload)
-                  payload['model'] = 'xingchen-agi/xing4.0-29b-a4b:free'
+                  payload['model'] = 'recursive/flint-v1.0:free'
                   payload['reasoning'] = {'effort': 'low'}
               return original_api(url, payload, headers, method)
           original_wp = e.wp
