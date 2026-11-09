@@ -135,15 +135,15 @@ class Tests(unittest.TestCase):
         p=copy.deepcopy(POST); p['author']=9
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=p),patch.object(e,'wp') as write,patch.object(e,'send'):
             e.callback(callback('a',post=p),7); write.assert_not_called()
-    def test_rejection_stays_draft(self):
+    def test_old_rejection_button_is_disabled(self):
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=POST),patch.object(e,'wp') as write,patch.object(e,'send'),patch.object(e,'telegram'):
             e.callback(callback('r'),7)
-            self.assertEqual(write.call_args.args[1]['status'],'draft')
-            self.assertTrue(write.call_args.args[1]['title'].startswith(e.REJECTED))
-    def test_approved_publish(self):
-        published=copy.deepcopy(POST); published['status']='publish'; published['link']='https://nirvanaport.com/blog/example/'
-        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=POST),patch.object(e,'wp',return_value=published) as write,patch.object(e,'api',return_value=(published,{})),patch.object(e,'fetch_public',return_value=(published['link'],'ok',{})),patch.object(e,'send'),patch.object(e,'telegram'):
-            e.callback(callback('a'),7); self.assertEqual(write.call_args.args[1],{'status':'publish'})
+            write.assert_not_called()
+    def test_old_approval_button_never_publishes(self):
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post') as post,patch.object(e,'wp') as write,patch.object(e,'send') as send,patch.object(e,'telegram'):
+            e.callback(callback('a'),7)
+            post.assert_not_called(); write.assert_not_called()
+            self.assertIn('غیرفعال',send.call_args.args[0])
     def test_evidence_blocks_cover_headings_paragraphs_and_cells(self):
         parser=e.EvidenceBlocks(); parser.feed('<h2>Topic</h2><p>A <strong>fact</strong>.</p><ul><li>Detail</li></ul><table><tr><td>Cell</td></tr></table>')
         self.assertEqual([b['text'] for b in parser.blocks],['Topic','A fact .','Detail','Cell'])
