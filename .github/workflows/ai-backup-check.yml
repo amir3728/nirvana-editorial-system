@@ -36,8 +36,10 @@ jobs:
           def public_blockrun_api(url, payload=None, headers=None, method=None):
               if url!='https://openrouter.ai/api/v1/chat/completions':
                   return original_api(url,payload,headers,method)
+              messages=copy.deepcopy(payload['messages'])
+              messages[0]['content'] += ' For any article JSON, keep title under 140 characters and meta_description under 155 characters, including spaces. Preserve these limits during every revision.'
               request_body={'model':'nvidia/nemotron-3-super-120b',
-                            'messages':payload['messages'], 'temperature':0.35, 'max_tokens':10000}
+                            'messages':messages, 'temperature':0.35, 'max_tokens':14000}
               wire=json.dumps(request_body,ensure_ascii=False).encode()
               if len(wire)>128000: raise e.Stop('BlockRun public-only request exceeds 128 KB; stopped without truncating')
               req=urllib.request.Request('https://blockrun.ai/api/v1/chat/completions',data=wire,
