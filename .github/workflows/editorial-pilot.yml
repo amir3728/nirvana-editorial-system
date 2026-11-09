@@ -35,7 +35,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run safety tests
-        run: python3 -m unittest -q test_editorial.py test_bot_menu.py
+        run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py test_bot_menu.py
       - name: Generate draft or process decisions
         env:
           EVENT_NAME: ${{ github.event_name }}
