@@ -13,7 +13,8 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from urllib.parse import urlparse, urlencode, parse_qs, urljoin
-from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
+from urllib.request import Request, urlopen
+from safe_fetch import fetch as fetch_pinned, FetchError
 from urllib.error import HTTPError
 
 SITE = 'https://nirvanaport.com'
@@ -142,25 +143,20 @@ def public_url(url):
         if p.scheme != 'https' or not p.hostname or p.username or p.password or p.port not in (None,443): return False
         hosts=socket.getaddrinfo(p.hostname,443,type=socket.SOCK_STREAM)
         # is_global alone also includes multicast on some Python versions.
-        # This check still does not pin DNS to the transport; see FETCH_SECURITY_LAB.md.
+        # This helper checks only; fetch_public uses a separately pinned transport.
         addresses=[ipaddress.ip_address(h[4][0]) for h in hosts]
         return bool(addresses) and all(a.is_global and not a.is_multicast and not a.is_reserved for a in addresses)
     except Exception: return False
 
-class SafeRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not public_url(newurl): raise Stop('Unsafe redirect blocked')
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
 def fetch_public(url, limit=240000):
-    if not public_url(url): raise Stop('Invalid public source')
+    """Fetch with each HTTPS connection pinned to an independently vetted IP."""
     try:
-        opener=build_opener(SafeRedirect())
-        with opener.open(Request(url, headers={'User-Agent':USER_AGENT, 'Accept':'text/html,application/json'}),timeout=25) as r:
-            if not public_url(r.geturl()): raise Stop('Invalid destination')
-            return r.geturl(),r.read(limit).decode('utf-8', 'replace'),r.headers
-    except Stop: raise
-    except Exception: raise Stop('Public source could not be loaded') from None
+        return fetch_pinned(url, limit=limit)
+    except FetchError as exc:
+        raise Stop(str(exc)) from None
+    except Exception:
+        raise Stop('Public source could not be loaded') from None
+
 
 def wp_list(kind, status='publish', author=None):
     results=[]
