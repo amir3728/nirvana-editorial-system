@@ -309,6 +309,93 @@ def wait_for_review(post, extra=''):
     keyboard=[[{'text':'✅ تأیید و انتشار','callback_data':f'a:{pid}:{token}'},{'text':'❌ رد','callback_data':f'r:{pid}:{token}'}]]
     send(msg,keyboard)
 
+def menu_keyboard():
+    """Read-only navigation; never attach an approval action to a menu."""
+    return [
+        [{'text':'📊 وضعیت پیش‌نویس‌ها','callback_data':'menu:status'},
+         {'text':'📂 پیش‌نویس‌ها','callback_data':'menu:drafts'}],
+        [{'text':'🔎 چک‌لیست تخصصی','callback_data':'menu:checklist'},
+         {'text':'❔ راهنما','callback_data':'menu:help'}],
+    ]
+
+def own_drafts(uid):
+    """Only drafts owned by this author and marked as belonging to this system."""
+    rows=wp_list('posts','draft',uid)
+    return [p for p in rows if p.get('status')=='draft' and is_ours(p,uid)]
+
+def menu_reply(action, uid):
+    """Offer useful review information without changing WordPress or publishing."""
+    if action=='help':
+        send('🤖 منوی تحریریه نیروانا\n\n'
+             '/status — شمارش پیش‌نویس‌های این سیستم\n'
+             '/drafts — فهرست و لینک ویرایش پیش‌نویس‌ها\n'
+             '/checklist — چک‌لیست بررسی محتوا و سئو\n\n'
+             'این ابزارها فقط اطلاعات نشان می‌دهند؛ انتشار یا تغییر وضعیت نمی‌دهند. '
+             'پاسخ‌ها فقط هنگام اجرای پردازش پیام‌های ربات ارسال می‌شوند.',
+             menu_keyboard())
+        return
+    if action=='checklist':
+        send('🔎 چک‌لیست تخصصی پیش از انتشار\n\n'
+             '۱. موضوع و نیاز خریدار: تکراری نباشد و مقدمه کاربرد را روشن کند.\n'
+             '۲. منابع: هر ادعای فنی، عدد و استاندارد را با متن اصلی و تاریخ/دامنه کاربرد آن تطبیق بده.\n'
+             '۳. کاشی و سرامیک: جذب آب را به‌تنهایی معادل مقاومت یخ‌زدگی، لغزش یا سایش نگیر.\n'
+             '۴. متن و اصالت: اصطلاحات را توضیح بده؛ نقل‌قول طولانی، وعده قطعی و ادعای تأییدنشده شرکت را حذف کن.\n'
+             '۵. سئو: عنوان، توضیح متا، نشانی و لینک‌های داخلی را بازبینی کن؛ '
+             'فیلدهای Rank Math را جداگانه در وردپرس بررسی کن.\n'
+             '۶. انسان باید متن و منابع را مستقل بازبینی کند؛ این فهرست تأیید خودکار نیست.',
+             menu_keyboard())
+        return
+    if action not in ('status','drafts'):
+        return
+    drafts=own_drafts(uid)
+    held=[p for p in drafts if title(p).startswith(HOLD)]
+    rejected=[p for p in drafts if title(p).startswith(REJECTED)]
+    other=[p for p in drafts if not title(p).startswith((HOLD,REJECTED))]
+    if action=='status':
+        send('📊 وضعیت پیش‌نویس‌های متعلق به این سیستم\n\n'
+             f'🟡 نیازمند بررسی منابع: {len(held)}\n'
+             f'📄 سایر پیش‌نویس‌ها: {len(other)}\n'
+             f'❌ ردشده و نگهداری‌شده: {len(rejected)}\n\n'
+             'این شمارش به معنی تأیید محتوا یا آمادگی انتشار نیست. '
+             'وضعیت زمان‌بندی و سرویس هوش مصنوعی در این گزارش بررسی نمی‌شود.',
+             menu_keyboard())
+        return
+    if not drafts:
+        send('📂 پیش‌نویسی متعلق به این سیستم پیدا نشد.',menu_keyboard())
+        return
+    lines=['📂 پیش‌نویس‌های این سیستم (حداکثر ۵ مورد):']
+    shown=0
+    for p in drafts:
+        pid=p.get('id')
+        if type(pid)!=int or pid<=0:
+            continue
+        label='🟡 نیازمند بررسی' if title(p).startswith(HOLD) else ('❌ ردشده' if title(p).startswith(REJECTED) else '📄 پیش‌نویس')
+        safe_title=re.sub(r'[\x00-\x1f\x7f-\x9f]+',' ',plain(title(p))).strip()[:110] or 'بدون عنوان'
+        lines.append(f'\n{label} — {safe_title}\n{SITE}/wp-admin/post.php?post={pid}&action=edit')
+        shown+=1
+        if shown==5: break
+    if not shown:
+        lines.append('\nشناسه معتبر پیش‌نویسی در دسترس نیست.')
+    lines.append('\nلینک‌ها ممکن است به ورود به وردپرس نیاز داشته باشند.')
+    send('\n'.join(lines),menu_keyboard())
+
+def handle_bot_message(msg, uid):
+    chat=msg.get('chat',{}); sender=msg.get('from',{})
+    if chat.get('type')!='private' or chat.get('id')!=chat_id() or sender.get('id')!=chat_id():
+        return
+    text=msg.get('text','')
+    if not isinstance(text,str): return
+    command=text.strip()
+    actions={'/start':'help','/help':'help','/status':'status','/drafts':'drafts','/checklist':'checklist'}
+    if command in actions:
+        menu_reply(actions[command],uid)
+    elif command=='/review':
+        drafts=own_drafts(uid)
+        pending=[p for p in drafts if not title(p).startswith(REJECTED)]
+        if pending and title(pending[0]).startswith(HOLD): send('🟡 این پیش‌نویس هنوز در انتظار بررسی منابع است و دکمه انتشار ندارد.')
+        elif pending: wait_for_review(pending[0],'نسخه فعلی برای بازبینی دوباره ارسال شد.')
+        else: send('در حال حاضر پیش‌نویس این سیستم در انتظار بررسی نیست.')
+
 def research_sources(meta):
     found=[]; seen=set()
     for chunk in meta.get('groundingChunks',[]):
@@ -870,7 +957,14 @@ def generate(dry_run=False):
 def callback(cb, uid):
     sender=cb.get('from',{}).get('id'); msg=cb.get('message',{}); chat=msg.get('chat',{})
     if sender!=chat_id() or chat.get('id')!=chat_id() or chat.get('type')!='private': return
-    m=re.fullmatch(r'([ar]):([1-9][0-9]*):([0-9a-f]{16})',cb.get('data',''))
+    data=cb.get('data','')
+    if not isinstance(data,str): return
+    if data in ('menu:help','menu:status','menu:drafts','menu:checklist'):
+        menu_reply(data.split(':',1)[1],uid)
+        try: telegram('answerCallbackQuery',{'callback_query_id':cb['id']})
+        except Stop: pass
+        return
+    m=re.fullmatch(r'([ar]):([1-9][0-9]*):([0-9a-f]{16})',data)
     if not m: return
     action,pid,signature=m.groups(); p=current_post(int(pid))
     if not is_ours(p,uid): send('این نوشته متعلق به سیستم نیست و تغییری انجام نشد.'); return
@@ -906,14 +1000,7 @@ def poll():
         if not updates: return
         update=updates[0]
         if 'callback_query' in update: callback(update['callback_query'],uid)
-        else:
-            msg=update.get('message',{}); chat=msg.get('chat',{}); sender=msg.get('from',{})
-            if chat.get('type')=='private' and chat.get('id')==chat_id() and sender.get('id')==chat_id() and msg.get('text','').strip()=='/review':
-                drafts=wp_list('posts','draft',uid)
-                pending=[p for p in drafts if is_ours(p,uid) and not title(p).startswith(REJECTED)]
-                if pending and title(pending[0]).startswith(HOLD): send('🟡 این پیش‌نویس هنوز در انتظار بررسی منابع است و دکمه انتشار ندارد.')
-                elif pending: wait_for_review(pending[0],'نسخه فعلی برای بازبینی دوباره ارسال شد.')
-                else: send('در حال حاضر پیش‌نویس این سیستم در انتظار بررسی نیست.')
+        else: handle_bot_message(update.get('message',{}),uid)
         offset=update['update_id']+1
         # Confirm only after successful processing; the next getUpdates call confirms this offset.
     if offset is not None: telegram('getUpdates',{'timeout':0,'limit':1,'offset':offset,'allowed_updates':['message','callback_query']})
