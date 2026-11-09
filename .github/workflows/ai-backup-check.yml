@@ -37,6 +37,7 @@ jobs:
                   payload = dict(payload)
                   payload['model'] = 'nvidia/nemotron-3.5-super-vl:free'
                   payload['reasoning'] = {'effort': 'low'}
+                  payload['max_tokens'] = 20000
               return original_api(url, payload, headers, method)
           original_wp = e.wp
           def read_only_wp(path, payload=None, method=None):
