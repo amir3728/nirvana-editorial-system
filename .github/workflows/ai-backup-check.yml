@@ -3,109 +3,21 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Choose connectivity or an isolated settings comparison
+        description: Offline-only editorial menu tests
         required: true
         type: choice
         default: connectivity
         options:
           - connectivity
-          - reasoning-comparison
-          - format-comparison
 permissions:
   contents: read
 jobs:
-  backup-check:
+  offline-menu-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Run safety tests
-        run: python3 test_editorial.py
-      - name: Test real free backup with simulated primary outage
-        if: inputs.mode == 'connectivity'
-        env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: |
-          python3 - <<'PY'
-          import editorial as e
-          def offline(*args, **kwargs):
-              raise e.Stop('Intentional primary outage for isolated backup test')
-          e.primary_model = offline
-          try:
-              text, _ = e.gemini('Return only a JSON object with exactly one field: "status" equal to "ok". This is a connectivity test, not an article.', json_mode=True)
-              assert e.json_response(text, 'backup connectivity') == {'status': 'ok'}
-              assert e._model_requests == 2
-              assert 'Gemini' in e._unavailable_providers
-              print('PASS: actual OpenRouter free response and automatic fallback validated. No WordPress or Telegram credentials provided; no article created or published.')
-          except e.Stop as exc:
-              print('SAFE STOP:', str(exc))
-              raise SystemExit(1)
-          PY
-      - name: Compare free-router settings with synthetic input
-        if: inputs.mode == 'reasoning-comparison' || inputs.mode == 'format-comparison'
-        env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          DIAGNOSTIC_MODE: ${{ inputs.mode }}
-        run: |
-          python3 - <<'PY'
-          import copy, json, os, re
-          import editorial as e
-          # Synthetic, non-sensitive inputs only. Both requests use the same
-          # prompt and token limit. Dynamic routing can choose different models.
-          row = ('A fictional project records a numbered item, an inspection note, '
-                 'a follow-up question and a documentation status. '
-                 'This is a synthetic example, not a product specification. ')
-          data = [{'record': i, 'note': row * 2} for i in range(180)]
-          prompt = ('Use these invented records only as background. Return one JSON object '
-                    'with exactly two string keys: status, set to ok, and body. '
-                    'Write 400 to 600 words of clear original English about organizing '
-                    'records and checking information, without real-world product claims. '
-                    'Return JSON only. DATA: ' + json.dumps(data))
-          payload = {'model': 'openrouter/free', 'messages': [
-              {'role': 'system', 'content': e.SYSTEM_RULES},
-              {'role': 'user', 'content': prompt}],
-              'temperature': 0.35, 'max_tokens': 10000, 'stream': False,
-              'response_format': {'type': 'json_object'}}
-          outcomes = []
-          mode = os.environ.get('DIAGNOSTIC_MODE')
-          if mode not in ('reasoning-comparison', 'format-comparison'): raise SystemExit(1)
-          alternative = 'low' if mode == 'reasoning-comparison' else 'require-parameters'
-          for name in ('default', alternative):
-              request = copy.deepcopy(payload)
-              if name == 'low': request['reasoning'] = {'effort': 'low'}
-              if name == 'require-parameters': request['provider'] = {'require_parameters': True}
-              print('Diagnostic mode:', name, flush=True)
-              try:
-                  result, _ = e.api('https://openrouter.ai/api/v1/chat/completions', request,
-                                    {'Authorization': 'Bearer ' + e.required('OPENROUTER_API_KEY')})
-                  e.log_backup_usage(result)
-                  model = result.get('model')
-                  if isinstance(model, str) and re.fullmatch(r'[A-Za-z0-9._:/-]{1,150}', model):
-                      print('Selected model:', model, flush=True)
-                  choices = result.get('choices', [])
-                  if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict): raise e.Stop('No choices')
-                  reason = choices[0].get('finish_reason')
-                  if reason != 'stop':
-                      safe = reason if reason in ('length', 'content_filter', 'error', 'tool_calls') else 'other or missing'
-                      raise e.Stop('Non-stop finish: ' + safe)
-                  message = choices[0].get('message', {})
-                  if not isinstance(message, dict): raise e.Stop('No message')
-                  text = message.get('content', '')
-                  if not isinstance(text, str): raise e.Stop('Non-text response')
-                  parsed = e.json_response(text, 'synthetic diagnostic')
-                  if set(parsed) != {'status', 'body'} or parsed.get('status') != 'ok' or not isinstance(parsed.get('body'), str):
-                      raise e.Stop('Unexpected JSON shape')
-                  count = len(parsed['body'].split())
-                  print('JSON valid; body word count:', count, flush=True)
-                  if not 400 <= count <= 600: raise e.Stop('Word count outside requested range')
-                  outcomes.append(True)
-                  print('RESULT: structurally valid synthetic response', flush=True)
-              except e.Stop as exc:
-                  outcomes.append(False)
-                  print('RESULT: SAFE STOP:', str(exc), flush=True)
-          print('Two synthetic requests only; no WordPress or Telegram credentials or actions.', flush=True)
-          print('Different selected models and nondeterminism mean this is not a controlled same-model comparison or a quality evaluation.', flush=True)
-          if not all(outcomes): raise SystemExit(1)
-          PY
+      - name: Run offline unit and safety regression tests
+        run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py test_bot_menu.py
