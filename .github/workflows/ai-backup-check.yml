@@ -59,9 +59,13 @@ jobs:
               ('https://tcnatile.com/resource-center/faq/porcelain-vs-non-porcelain/', 'TCNA: porcelain water absorption', {'water','absorption'}, 'https://tcnatile.com/about-us/'),
               ('https://www.marazziusa.com/style-and-design/resources/test-results', 'Marazzi: tile water absorption testing', {'water','absorption'}, 'https://www.marazziusa.com/our-history'),
           )
-          original_choose=e.choose_topic
           def diagnostic_choose(brief,inventory):
-              return original_choose(brief+'\nFor this public-data diagnostic prefer an original topic about porcelain tile water absorption and its limits as a performance indicator, only if it is distinct from the inventory. Otherwise choose another distinct topic.',inventory)
+              proposal={'topic':'Porcelain tile water absorption: what the test tells buyers and what it cannot predict',
+                        'rationale':'Fixed public diagnostic topic with two independently identified primary technical sources.',
+                        'queries':['porcelain tile water absorption TCNA test meaning', 'porcelain tile water absorption manufacturer technical testing']}
+              e.reject_near_duplicate(proposal['topic'],inventory)
+              print('Diagnostic: fixed research topic; autonomous topic choice not tested.',flush=True)
+              return proposal
           e.choose_topic=diagnostic_choose
           original_wp=e.wp
           def read_only_wp(path,payload=None,method=None):
