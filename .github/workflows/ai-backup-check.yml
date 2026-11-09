@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Isolated free-only full editorial dry run
+        description: Public-data-only BlockRun diagnostic
         required: true
         type: choice
         default: connectivity
@@ -12,7 +12,7 @@ on:
 permissions:
   contents: read
 jobs:
-  free-only-dry-run:
+  public-only-dry-run:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -21,43 +21,60 @@ jobs:
           persist-credentials: false
       - name: Run local security and editorial tests
         run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py
-      - name: Run free-only editorial dry run, read-only WordPress
+      - name: Public-only dry run with free BlockRun model
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_API_KEY: NOT_A_SECRET_DIAGNOSTIC_SENTINEL
           WORDPRESS_USERNAME: ${{ secrets.WORDPRESS_USERNAME }}
           WORDPRESS_APP_PASSWORD: ${{ secrets.WORDPRESS_APP_PASSWORD }}
         run: |
           python3 - <<'PY'
+          import json, urllib.request, urllib.error
           import editorial as e
           def offline(*args, **kwargs):
-              raise e.Stop('Primary intentionally disabled for free-only test')
-          original_api = e.api
-          def fixed_free_model_api(url, payload=None, headers=None, method=None):
-              if url == 'https://openrouter.ai/api/v1/chat/completions':
-                  payload = dict(payload)
-                  payload['model'] = 'nvidia/nemotron-3.5-super-vl:free'
-                  payload['reasoning'] = {'effort': 'low'}
-                  payload['max_tokens'] = 20000
-              return original_api(url, payload, headers, method)
-          original_choose = e.choose_topic
-          def diagnostic_choose(brief, inventory):
-              return original_choose(brief + '\nFor this isolated test, favor an industry topic independently documented in manufacturer technical guides. Avoid topics framed around a single proprietary calculator or packing calculator. Still avoid duplicate intent in the supplied inventory.', inventory)
-          e.choose_topic = diagnostic_choose
-          original_wp = e.wp
-          def read_only_wp(path, payload=None, method=None):
-              if payload is not None or method not in (None, 'GET'):
-                  raise e.Stop('WordPress writes forbidden in this diagnostic')
-              return original_wp(path, payload, method)
-          def forbidden(*args, **kwargs):
-              raise e.Stop('Telegram is forbidden in this diagnostic')
-          e.primary_model = offline
-          e.api = fixed_free_model_api
-          e.wp = read_only_wp
-          e.send = forbidden
-          e.telegram = forbidden
-          try:
-              e.generate(dry_run=True)
+              raise e.Stop('Gemini intentionally disabled for public-only diagnostic')
+          original_api=e.api
+          def public_blockrun_api(url, payload=None, headers=None, method=None):
+              if url!='https://openrouter.ai/api/v1/chat/completions':
+                  return original_api(url,payload,headers,method)
+              request_body={'model':'nvidia/nemotron-3-ultra-550b',
+                            'messages':payload['messages'], 'temperature':0.35, 'max_tokens':10000}
+              wire=json.dumps(request_body,ensure_ascii=False).encode()
+              if len(wire)>128000: raise e.Stop('BlockRun public-only request exceeds 128 KB; stopped without truncating')
+              req=urllib.request.Request('https://blockrun.ai/api/v1/chat/completions',data=wire,
+                                         headers={'Content-Type':'application/json'},method='POST')
+              try:
+                  with urllib.request.urlopen(req,timeout=180) as response:
+                      raw=response.read(2000001)
+                      if len(raw)>2000000: raise e.Stop('BlockRun response exceeds safe bound')
+                      result=json.loads(raw)
+              except urllib.error.HTTPError as err:
+                  raise e.Stop('BlockRun returned HTTP '+str(err.code)) from None
+              except e.Stop: raise
+              except Exception: raise e.Stop('BlockRun network or response error') from None
+              allowed={'nvidia/nemotron-3-ultra-550b','nvidia/nemotron-3.5-lightning','nvidia/nemotron-3-super-120b'}
+              if result.get('model') not in allowed: raise e.Stop('Unexpected BlockRun fallback model')
+              print('Diagnostic BlockRun model:',result['model'],flush=True)
+              return result,{}
+          original_wp=e.wp
+          def read_only_wp(path,payload=None,method=None):
+              if payload is not None or method not in (None,'GET'): raise e.Stop('WordPress writes forbidden')
+              return original_wp(path,payload,method)
+          original_wp_list=e.wp_list
+          def public_only_wp_list(kind,status='publish',author=None):
+              if status!='publish' or author is not None:
+                  print('Diagnostic: private draft inventory excluded',flush=True)
+                  return []
+              return original_wp_list(kind,status,author)
+          def forbidden(*args,**kwargs): raise e.Stop('Telegram forbidden in diagnostic')
+          e.primary_model=offline
+          e.api=public_blockrun_api
+          e.wp=read_only_wp
+          e.wp_list=public_only_wp_list
+          e.send=forbidden
+          e.telegram=forbidden
+          print('Public-only diagnostic: no private drafts, no Telegram, no WordPress writes.',flush=True)
+          try: e.generate(dry_run=True)
           except e.Stop as exc:
-              print('SAFE STOP:', str(exc), flush=True)
+              print('SAFE STOP:',str(exc),flush=True)
               raise SystemExit(1)
           PY
