@@ -31,6 +31,12 @@ jobs:
           import editorial as e
           def offline(*args, **kwargs):
               raise e.Stop('Primary intentionally disabled for free-only test')
+          original_api = e.api
+          def fixed_free_model_api(url, payload=None, headers=None, method=None):
+              if url == 'https://openrouter.ai/api/v1/chat/completions':
+                  payload = dict(payload)
+                  payload['model'] = 'recursive/flint-v1.0:free'
+              return original_api(url, payload, headers, method)
           original_wp = e.wp
           def read_only_wp(path, payload=None, method=None):
               if payload is not None or method not in (None, 'GET'):
@@ -39,6 +45,7 @@ jobs:
           def forbidden(*args, **kwargs):
               raise e.Stop('Telegram is forbidden in this diagnostic')
           e.primary_model = offline
+          e.api = fixed_free_model_api
           e.wp = read_only_wp
           e.send = forbidden
           e.telegram = forbidden
