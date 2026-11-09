@@ -28,7 +28,7 @@ jobs:
           WORDPRESS_APP_PASSWORD: ${{ secrets.WORDPRESS_APP_PASSWORD }}
         run: |
           python3 - <<'PY'
-          import json, urllib.request, urllib.error
+          import json, copy, urllib.request, urllib.error
           import editorial as e
           def offline(*args, **kwargs):
               raise e.Stop('Gemini intentionally disabled for public-only diagnostic')
@@ -67,6 +67,17 @@ jobs:
               print('Diagnostic: fixed research topic; autonomous topic choice not tested.',flush=True)
               return proposal
           e.choose_topic=diagnostic_choose
+          original_bounded=e.bounded_context
+          def diagnostic_bounded(data,limit,stage):
+              if stage=='Article':
+                  data=copy.deepcopy(data)
+                  site=data.get('site',{})
+                  site['tiles']=[]
+                  site['blog_text']=''
+                  data['diagnostic_context_note']='Tile inventory and blog page text omitted in this public diagnostic; do not infer product availability, specifications, prices, or capabilities. Source excerpts and published inventory are retained.'
+                  print('Diagnostic: unrelated tile inventory and blog text omitted from article context; source excerpts retained.',flush=True)
+              return original_bounded(data,limit,stage)
+          e.bounded_context=diagnostic_bounded
           original_wp=e.wp
           def read_only_wp(path,payload=None,method=None):
               if payload is not None or method not in (None,'GET'): raise e.Stop('WordPress writes forbidden')
