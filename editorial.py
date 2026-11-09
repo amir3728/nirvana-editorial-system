@@ -303,11 +303,14 @@ def digest_inventory(rows):
 def wait_for_review(post, extra=''):
     if title(post).startswith(HOLD): raise Stop('Draft held for source verification; do not approve')
     if post.get('status') != 'draft': raise Stop('Review target is not a draft')
-    token=fingerprint(post); pid=post['id']
+    pid=post.get('id')
+    if type(pid)!=int or pid<=0: raise Stop('Invalid review target')
     preview=SITE+'/?p='+str(pid)+'&preview=true'
-    msg=('📝 پیش‌نویس آماده بررسی است\n\n'+plain(title(post))+'\n\nپیش‌نمایش کامل (نیازمند ورود به وردپرس):\n'+preview+'\n\n'+extra+'\n\nبا تأیید، متن و مشخصات بررسی‌شده منتشر می‌شود. فیلدهای Rank Math جداگانه بررسی شوند و در کنترل تغییرات دکمه نیستند. رد، نوشته را فقط به‌صورت پیش‌نویس ردشده نگه می‌دارد. اگر متن را ویرایش کردی، در ربات /review بفرست تا دکمه جدید بگیری.')
-    keyboard=[[{'text':'✅ تأیید و انتشار','callback_data':f'a:{pid}:{token}'},{'text':'❌ رد','callback_data':f'r:{pid}:{token}'}]]
-    send(msg,keyboard)
+    msg=('📝 پیش‌نویس برای بررسی\n\n'+plain(title(post))+
+         '\n\nپیش‌نمایش کامل (نیازمند ورود به وردپرس):\n'+preview+'\n\n'+extra+
+         '\n\nانتشار و رد از طریق ربات فعلاً غیرفعال است. متن و منابع و فیلدهای Rank Math '
+         'باید جداگانه بررسی شوند؛ این پیام تأیید انتشار نیست.')
+    send(msg,menu_keyboard())
 
 def menu_keyboard():
     """Read-only navigation; never attach an approval action to a menu."""
@@ -966,27 +969,11 @@ def callback(cb, uid):
         return
     m=re.fullmatch(r'([ar]):([1-9][0-9]*):([0-9a-f]{16})',data)
     if not m: return
-    action,pid,signature=m.groups(); p=current_post(int(pid))
-    if not is_ours(p,uid): send('این نوشته متعلق به سیستم نیست و تغییری انجام نشد.'); return
-    if title(p).startswith(HOLD): send('این پیش‌نویس برای بررسی منابع متوقف شده است و منتشر نمی‌شود.'); return
-    if p.get('status')=='publish': send('این نوشته قبلاً منتشر شده است: '+p.get('link','')); return
-    if p.get('status')!='draft' or title(p).startswith(REJECTED): send('این پیش‌نویس دیگر منتظر تأیید نیست.'); return
-    if fingerprint(p)!=signature:
-        send('پیش‌نویس پس از ارسال تغییر کرده است؛ چیزی منتشر نشد. برای بررسی نسخه جدید /review را بفرست.'); return
-    if action=='r':
-        wp('/posts/'+pid,{'title':REJECTED+title(p),'status':'draft'},'POST')
-        send('❌ رد شد. نوشته منتشر نشد و به‌صورت پیش‌نویس ردشده در وردپرس باقی ماند.')
-    else:
-        updated=wp('/posts/'+pid,{'status':'publish'},'POST')
-        if updated.get('status')!='publish': raise Stop('WordPress did not confirm publication')
-        link=updated.get('link','')
-        try:
-            verified=api(WP+'/posts/'+pid)[0]
-            if verified.get('status')!='publish': raise Stop('Public API did not show published status')
-            fetch_public(link)
-            send('✅ منتشر شد و دسترسی عمومی بررسی شد:\n'+link)
-        except Stop:
-            send('⚠️ وردپرس انتشار را تأیید کرد، اما بررسی صفحه عمومی موفق نبود. لینک را دستی بررسی کن:\n'+link)
+    # Old approval/rejection buttons remain visible in Telegram history.
+    # A client-side fingerprint cannot guarantee an atomic publish, and it
+    # omits Rank Math metadata. Disable both mutating actions fail-closed.
+    send('⚠️ دکمه قدیمی غیرفعال است؛ هیچ تغییری در نوشته انجام نشد. '
+         'برای بررسی، از منوی پیش‌نویس‌ها استفاده کن.',menu_keyboard())
     try: telegram('answerCallbackQuery',{'callback_query_id':cb['id']})
     except Stop: pass
 
