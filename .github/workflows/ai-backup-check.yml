@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Groq key and available model diagnostic (no inference)
+        description: Public-data-only BlockRun diagnostic
         required: true
         type: choice
         default: connectivity
@@ -12,41 +12,101 @@ on:
 permissions:
   contents: read
 jobs:
-  groq-model-list:
+  public-only-dry-run:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 22
     steps:
-      - name: Check Groq authentication and model availability
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run local security and editorial tests
+        run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py
+      - name: Public-only dry run with free BlockRun model
         env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: NOT_A_SECRET_DIAGNOSTIC_SENTINEL
+          WORDPRESS_USERNAME: ${{ secrets.WORDPRESS_USERNAME }}
+          WORDPRESS_APP_PASSWORD: ${{ secrets.WORDPRESS_APP_PASSWORD }}
         run: |
           python3 - <<'PY'
-          import json, os, sys, urllib.request, urllib.error
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, req, fp, code, msg, headers, newurl):
-                  raise urllib.error.HTTPError(req.full_url, code, 'Redirect blocked', headers, fp)
-          try:
-              with urllib.request.build_opener(NoRedirect).open(urllib.request.Request('https://api.groq.com/openai/v1/models'),timeout=30) as probe:
-                  print('No-key baseline HTTP '+str(probe.status))
-          except urllib.error.HTTPError as probe_error:
-              probe_body=probe_error.read(1024).decode('utf-8',errors='replace').lower()
-              print('No-key baseline HTTP '+str(probe_error.code)+'; server='+str(probe_error.headers.get('server','unknown'))+'; access_denied='+str('access denied' in probe_body))
-          key=os.environ.get('GROQ_API_KEY','')
-          if not key:
-              print('SAFE STOP: Groq key is empty'); sys.exit(1)
-          req=urllib.request.Request('https://api.groq.com/openai/v1/models', headers={'Authorization':'Bearer '+key,'Accept':'application/json'})
-          try:
-              with urllib.request.build_opener(NoRedirect).open(req,timeout=30) as response:
-                  data=json.loads(response.read(2000000))
-              ids={r.get('id') for r in data.get('data',[]) if isinstance(r,dict)}
-              wanted=['llama-3.3-70b-versatile','llama-3.1-8b-instant','openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3-8b']
-              print('Groq authenticated successfully; read-only model listing.')
-              for model in wanted: print(model+': '+('available' if model in ids else 'not listed'))
-              print('No inference requests, WordPress writes or Telegram messages sent.')
-          except urllib.error.HTTPError as e:
-              body=e.read(1024).decode('utf-8',errors='replace').lower()
-              hints=[name for name,term in [('cloudflare_1010','error code: 1010'),('invalid_key','invalid api key'),('country_or_region','country'),('access_denied','access denied'),('permission','permission')] if term in body]
-              print('SAFE STOP: Groq returned HTTP '+str(e.code)+'; server='+str(e.headers.get('server','unknown'))+'; hints='+','.join(hints)); sys.exit(1)
-          except Exception as e:
-              print('SAFE STOP: Groq connectivity or response failure ('+type(e).__name__+')'); sys.exit(1)
+          import json, copy, time, urllib.request, urllib.error
+          import editorial as e
+          def offline(*args, **kwargs):
+              raise e.Stop('Gemini intentionally disabled for public-only diagnostic')
+          original_api=e.api
+          def public_blockrun_api(url, payload=None, headers=None, method=None):
+              if url!='https://openrouter.ai/api/v1/chat/completions':
+                  return original_api(url,payload,headers,method)
+              messages=copy.deepcopy(payload['messages'])
+              messages[0]['content'] += ' For any article JSON, keep title under 140 characters and meta_description under 155 characters, including spaces. Preserve these limits during every revision.'
+              request_body={'model':'nvidia/nemotron-3-super-120b',
+                            'messages':messages, 'temperature':0.35, 'max_tokens':14000}
+              wire=json.dumps(request_body,ensure_ascii=False).encode()
+              if len(wire)>128000: raise e.Stop('BlockRun public-only request exceeds 128 KB; stopped without truncating')
+              req=urllib.request.Request('https://blockrun.ai/api/v1/chat/completions',data=wire,
+                                         headers={'Content-Type':'application/json'},method='POST')
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(req,timeout=180) as response:
+                          raw=response.read(2000001)
+                          if len(raw)>2000000: raise e.Stop('BlockRun response exceeds safe bound')
+                          result=json.loads(raw)
+                      break
+                  except urllib.error.HTTPError as err:
+                      hint=err.headers.get('Retry-After','60')
+                      if err.code!=429 or attempt==2 or not hint.isdigit() or int(hint)>120:
+                          raise e.Stop('BlockRun returned HTTP '+str(err.code)+' after bounded retries') from None
+                      delay=max(1,int(hint))
+                      print('BlockRun HTTP 429; waiting '+str(delay)+' seconds before bounded retry '+str(attempt+1)+'/2.',flush=True)
+                      time.sleep(delay)
+                  except e.Stop: raise
+                  except Exception: raise e.Stop('BlockRun network or response error') from None
+              allowed={'nvidia/nemotron-3-ultra-550b','nvidia/nemotron-3.5-lightning','nvidia/nemotron-3-super-120b'}
+              if result.get('model') not in allowed: raise e.Stop('Unexpected BlockRun fallback model')
+              print('Diagnostic BlockRun model:',result['model'],flush=True)
+              return result,{}
+          e.CURATED_SOURCES += (
+              ('https://tcnatile.com/resource-center/faq/porcelain-vs-non-porcelain/', 'TCNA: porcelain water absorption', {'water','absorption'}, 'https://tcnatile.com/about-us/'),
+              ('https://www.marazziusa.com/style-and-design/resources/test-results', 'Marazzi: tile water absorption testing', {'water','absorption'}, 'https://www.marazziusa.com/our-history'),
+          )
+          def diagnostic_choose(brief,inventory):
+              proposal={'topic':'Porcelain tile water absorption: what the test tells buyers and what it cannot predict',
+                        'rationale':'Fixed public diagnostic topic with two independently identified primary technical sources.',
+                        'queries':['porcelain tile water absorption TCNA test meaning', 'porcelain tile water absorption manufacturer technical testing']}
+              e.reject_near_duplicate(proposal['topic'],inventory)
+              print('Diagnostic: fixed research topic; autonomous topic choice not tested.',flush=True)
+              return proposal
+          e.choose_topic=diagnostic_choose
+          original_bounded=e.bounded_context
+          def diagnostic_bounded(data,limit,stage):
+              if stage=='Article':
+                  data=copy.deepcopy(data)
+                  site=data.get('site',{})
+                  site['tiles']=[]
+                  site['blog_text']=''
+                  data['diagnostic_context_note']='Tile inventory and blog page text omitted in this public diagnostic; do not infer product availability, specifications, prices, or capabilities. Source excerpts and published inventory are retained.'
+                  print('Diagnostic: unrelated tile inventory and blog text omitted from article context; source excerpts retained.',flush=True)
+              return original_bounded(data,limit,stage)
+          e.bounded_context=diagnostic_bounded
+          original_wp=e.wp
+          def read_only_wp(path,payload=None,method=None):
+              if payload is not None or method not in (None,'GET'): raise e.Stop('WordPress writes forbidden')
+              return original_wp(path,payload,method)
+          original_wp_list=e.wp_list
+          def public_only_wp_list(kind,status='publish',author=None):
+              if status!='publish' or author is not None:
+                  print('Diagnostic: private draft inventory excluded',flush=True)
+                  return []
+              return original_wp_list(kind,status,author)
+          def forbidden(*args,**kwargs): raise e.Stop('Telegram forbidden in diagnostic')
+          e.primary_model=offline
+          e.api=public_blockrun_api
+          e.wp=read_only_wp
+          e.wp_list=public_only_wp_list
+          e.send=forbidden
+          e.telegram=forbidden
+          print('Public-only diagnostic: no private drafts, no Telegram, no WordPress writes.',flush=True)
+          try: e.generate(dry_run=True)
+          except e.Stop as exc:
+              print('SAFE STOP:',str(exc),flush=True)
+              raise SystemExit(1)
           PY
