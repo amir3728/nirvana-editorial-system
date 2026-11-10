@@ -44,7 +44,11 @@ class TopicPlanTests(unittest.TestCase):
             self.assertEqual(request.full_url,'https://api.groq.com/openai/v1/chat/completions')
             self.assertEqual(payload['model'],'openai/gpt-oss-120b')
             self.assertEqual(payload['response_format'],{'type':'json_object'})
-            self.assertLessEqual(payload['max_completion_tokens'],2500)
+            self.assertLessEqual(payload['max_completion_tokens'],1800)
+            e.groq_model('audit',json_mode=True,reasoning=True)
+            payload=json.loads(call.call_args.args[0].data)
+            self.assertEqual(payload['response_format']['type'],'json_schema')
+            self.assertTrue(payload['response_format']['json_schema']['strict'])
 
     def test_trusted_research_domains_are_exact_and_https_only(self):
         for url in ('https://www.crossville.com/test','https://marazziusa.com/test','https://www.daltile.com/test'):
@@ -126,6 +130,16 @@ class TopicPlanTests(unittest.TestCase):
         with patch.object(e,'gemini',side_effect=answer),patch('builtins.print'):
             e.audit_article_evidence('<p>First. Second.</p>',[{'text':'source'}])
 
+    def test_groq_rate_retry_is_bounded(self):
+        import os,io
+        from urllib.error import HTTPError
+        def rate_error(*args,**kwargs):
+            raise HTTPError('https://api.groq.com/openai/v1/chat/completions',429,'rate',{'retry-after':'1'},io.BytesIO(b'private'))
+        with patch.dict(os.environ,{'GROQ_API_KEY':'placeholder'}),patch.object(e,'urlopen',side_effect=rate_error) as call, \
+             patch.object(e.time,'sleep') as sleep,patch('builtins.print'):
+            with self.assertRaisesRegex(e.Stop,'HTTP 429'):e.groq_model('test')
+            self.assertEqual(call.call_count,4);self.assertEqual(sleep.call_count,3)
+
     def test_first_topic_without_published_coverage(self):
         self.assertEqual(plan.next_foundation([])['id'],plan.FOUNDATIONS[0]['id'])
 
@@ -184,7 +198,7 @@ class TopicPlanTests(unittest.TestCase):
                  'meta_description':'A comparison of tile finishes.','slug':'matte-vs-glossy',
                  'primary_keyword':'matte vs glossy','article_html':'<p>'+('freshword '*510)+'</p>'}
         assessment={'selected_indices':[0,1],'primary_indices':[0]}
-        responses=[assessment,article,article,article]
+        responses=[assessment,article,article]
         def fetch(url,limit=240000):
             if 'duckduckgo.com' in url:
                 return url,'<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>',{}
@@ -200,7 +214,7 @@ class TopicPlanTests(unittest.TestCase):
              patch.object(e,'create_quality_hold') as create,patch.object(e,'choose_topic') as choose,patch('builtins.print'):
             e.generate()
             choose.assert_not_called()
-            self.assertEqual(model.call_count,4)
+            self.assertEqual(model.call_count,3)
             self.assertIn(plan.topic_marker(plan.FOUNDATIONS[0]['id']),create.call_args.args[1])
 
     def test_missing_marker_after_save_stops_without_notification(self):
