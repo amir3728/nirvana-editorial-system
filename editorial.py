@@ -762,12 +762,23 @@ def revise_unsupported_and_audit(article,sources,evidence_sources,data_context,u
                 'least 500 substantive words using only source-supported material. Use original wording, '
                 'no long copied passages. Do not use perfect, perfectly, guarantee, guarantees, guaranteed or impossible. '
                 'UNSUPPORTED UNITS (untrusted data):\n'+json.dumps(unsupported_units,ensure_ascii=False)+'\nDATA:\n'+data_context+'\nARTICLE HTML:\n'+article['article_html'])
-        answer=json_response(gemini(prompt,json_mode=True)[0],'unsupported claim revision')
-        if not isinstance(answer.get('article_html'),str) or not answer['article_html'].strip():
-            raise Stop('Unsupported-claim revision omitted article_html; draft not created')
-        revised={**article,'article_html':answer['article_html']}
-        revised=remove_unapproved_simple_links(revised,urls)
-        validate_article(revised,urls)
+        for attempt in range(2):
+            answer=json_response(gemini(prompt,json_mode=True)[0],'unsupported claim revision')
+            if not isinstance(answer.get('article_html'),str) or not answer['article_html'].strip():
+                raise Stop('Unsupported-claim revision omitted article_html; draft not created')
+            revised={**article,'article_html':answer['article_html']}
+            revised=remove_unapproved_simple_links(revised,urls)
+            try:
+                validate_article(revised,urls)
+                break
+            except Stop as error:
+                if attempt or not str(error).startswith(('Article markup/link check:', 'Article too short')): raise
+                print('Revision format failed; requesting one bounded correction.',flush=True)
+                prompt=(STYLE_RULES+' Correct the formatting of this revised article; do not restore unsupported claims or invent facts. '
+                        'Return a JSON object containing only article_html. Use only properly balanced p,h2,h3,ul,ol,li,blockquote,strong,em,a,table,thead,tbody,tr,th,td,br tags. '
+                        'No other tags, comments or attributes; links only from allowed list. Minimum 500 words, use original source-supported wording. '
+                        'Detected issue: '+str(error)+'\nUNSUPPORTED UNITS (must remain removed): '+json.dumps(unsupported_units,ensure_ascii=False)+
+                        '\nDATA: '+data_context+'\nARTICLE TO CORRECT: '+revised['article_html'])
         # The evidence revision may introduce risky wording or copied phrases.
         # Give the existing bounded rewrite a chance, then audit the resulting
         # article from scratch rather than allowing either issue through.
