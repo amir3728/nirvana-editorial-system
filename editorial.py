@@ -213,7 +213,7 @@ def bounded_context(data, limit, stage):
         raise Stop(stage+' context exceeds safe size limit; no draft created')
     return text
 
-def backup_model(prompt, search=False, json_mode=False):
+def backup_model(prompt, search=False, json_mode=False, model=None):
     if search:
         raise Stop('Backup cannot substitute verified web grounding')
     # Explicitly free router only: no paid models, plugins, or paid fallback list.
@@ -221,7 +221,9 @@ def backup_model(prompt, search=False, json_mode=False):
              'temperature':0.35,'max_tokens':10000,'stream':False}
     if _generation_free_only:
         # Fixed free catalog variant: disable optional reasoning to reserve output for the article.
-        payload['model']='google/gemma-4-31b-it:free'
+        if model not in (None,'dots-studio/dots-3-note-preview:free','google/gemma-4-31b-it:free'):
+            raise Stop('Unsupported free model')
+        payload['model']=model or 'dots-studio/dots-3-note-preview:free'
         payload['reasoning']={'enabled':False}
     if json_mode:
         payload['response_format']={'type':'json_object'}
@@ -247,7 +249,12 @@ def gemini(prompt, search=False, json_mode=False):
     global _model_requests
     routes=[] if _generation_free_only else [('Gemini',primary_model)]
     if not search and os.environ.get('OPENROUTER_API_KEY',''):
-        routes.append(('OpenRouter free',backup_model))
+        if _generation_free_only:
+            # Two exact free variants; failed routes are skipped for the rest of this run.
+            for model in ('dots-studio/dots-3-note-preview:free','google/gemma-4-31b-it:free'):
+                routes.append((model,lambda prompt,search=False,json_mode=False,m=model: backup_model(prompt,search=search,json_mode=json_mode,model=m)))
+        else:
+            routes.append(('OpenRouter free',backup_model))
     errors=[]
     for name,call in routes:
         if name in _unavailable_providers: continue
@@ -857,7 +864,7 @@ def verify_primary_identity(primary,sources,topic=""):
     raise Stop('No source publisher identity and relevance are evidenced; draft not created')
 
 def generate(dry_run=False):
-    # Generation runs only on the explicitly free router. A configured Gemini
+    # Generation runs only on explicitly free variants. A configured Gemini
     # key may belong to a billed account, so never use it for this workflow.
     global _generation_free_only
     previous=_generation_free_only

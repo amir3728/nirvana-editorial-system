@@ -26,9 +26,24 @@ class TopicPlanTests(unittest.TestCase):
              patch.object(e,'_generation_free_only',True),patch.object(e,'api',return_value=(result,{})) as call,patch('builtins.print'):
             e.backup_model('test',json_mode=True)
             payload=call.call_args.args[1]
-            self.assertEqual(payload['model'],'google/gemma-4-31b-it:free')
+            self.assertEqual(payload['model'],'dots-studio/dots-3-note-preview:free')
             self.assertEqual(payload['reasoning'],{'enabled':False})
             self.assertTrue(payload['provider']['require_parameters'])
+
+    def test_generation_free_fallback_is_bounded_and_skips_failed_model(self):
+        import os
+        def fake(prompt,search=False,json_mode=False,model=None):
+            if model.startswith('dots-'): raise e.Stop('429')
+            self.assertEqual(model,'google/gemma-4-31b-it:free')
+            return ('{}',{})
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'placeholder'}),patch.object(e,'_generation_free_only',True), \
+             patch.object(e,'backup_model',side_effect=fake) as backup,patch.object(e,'primary_model') as primary,patch('builtins.print'):
+            e._model_requests=0; e._unavailable_providers.clear()
+            e.gemini('test',json_mode=True);e.gemini('again',json_mode=True)
+            self.assertEqual(backup.call_count,3)
+            self.assertEqual(e._model_requests,3)
+            primary.assert_not_called()
+        e._unavailable_providers.clear()
 
     def test_first_topic_without_published_coverage(self):
         self.assertEqual(plan.next_foundation([])['id'],plan.FOUNDATIONS[0]['id'])
