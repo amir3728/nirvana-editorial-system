@@ -29,10 +29,12 @@ class TopicPlanTests(unittest.TestCase):
             self.assertEqual(payload['model'],'dots-studio/dots-3-note-preview:free')
             self.assertEqual(payload['reasoning'],{'enabled':False})
             self.assertTrue(payload['provider']['require_parameters'])
+            e.backup_model('audit',json_mode=True,reasoning=True)
+            self.assertEqual(call.call_args.args[1]['reasoning'],{'effort':'low'})
 
     def test_generation_free_fallback_is_bounded_and_skips_failed_model(self):
         import os
-        def fake(prompt,search=False,json_mode=False,model=None):
+        def fake(prompt,search=False,json_mode=False,model=None,reasoning=False):
             if model.startswith('dots-'): raise e.Stop('429')
             self.assertEqual(model,'google/gemma-4-31b-it:free')
             return ('{}',{})
@@ -78,6 +80,15 @@ class TopicPlanTests(unittest.TestCase):
         with patch.object(e,'gemini',side_effect=unsupported),patch('builtins.print'):
             with self.assertRaises(e.UnverifiedClaims) as caught:e.audit_article_evidence(text,[{'text':'source'}])
             self.assertEqual([r['id'] for r in caught.exception.audit['blocks'] if r['verdict']=='unsupported'],[13])
+
+    def test_evidence_batch_requests_reasoning_and_all_ids(self):
+        import json
+        def answer(prompt,**kwargs):
+            self.assertTrue(kwargs.get('reasoning'))
+            self.assertIn('blocks array must contain all 2 entries',prompt)
+            return json.dumps({'blocks':[{'id':i,'verdict':'nonfactual','evidence':[]} for i in range(2)]}),{}
+        with patch.object(e,'gemini',side_effect=answer),patch('builtins.print'):
+            e.audit_article_evidence('<p>First. Second.</p>',[{'text':'source'}])
 
     def test_first_topic_without_published_coverage(self):
         self.assertEqual(plan.next_foundation([])['id'],plan.FOUNDATIONS[0]['id'])
