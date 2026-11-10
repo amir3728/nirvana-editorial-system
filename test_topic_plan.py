@@ -38,6 +38,30 @@ class TopicPlanTests(unittest.TestCase):
         with self.assertRaises(e.Stop):
             e.reject_near_duplicate(plan.FOUNDATIONS[0]['topic'],[{'title':plan.FOUNDATIONS[0]['topic']}])
 
+    def test_generation_uses_only_free_router_and_restores_routing_state(self):
+        import os
+        def run(_):
+            self.assertTrue(e._generation_free_only)
+            self.assertEqual(e.gemini('test',json_mode=True)[0],'{"ok":true}')
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'placeholder'}), \
+             patch.object(e,'_generate_impl',side_effect=run), \
+             patch.object(e,'primary_model') as primary, \
+             patch.object(e,'backup_model',return_value=('{"ok":true}',{})),patch('builtins.print'):
+            e._model_requests=0; e._unavailable_providers.clear()
+            e.generate(dry_run=True)
+            primary.assert_not_called()
+            self.assertFalse(e._generation_free_only)
+
+    def test_generation_without_free_key_stops_instead_of_using_gemini(self):
+        import os
+        def run(_): return e.gemini('test')
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':''}), \
+             patch.object(e,'_generate_impl',side_effect=run),patch.object(e,'primary_model') as primary:
+            e._model_requests=0; e._unavailable_providers.clear()
+            with self.assertRaises(e.Stop): e.generate()
+            primary.assert_not_called()
+            self.assertFalse(e._generation_free_only)
+
     def test_generate_uses_first_topic_and_attaches_its_marker(self):
         import json
         article={'title':plan.FOUNDATIONS[0]['topic'],'seo_title':'Matte vs glossy tile finishes',

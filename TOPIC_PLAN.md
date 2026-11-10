@@ -7,3 +7,5 @@ A topic is complete only when a published WordPress post retains its exact topic
 Once the starter plan is complete, the existing model-based selection resumes, with a prompt to prioritize other unexplained site concepts and then practical buyer questions. Neither prompt nor lexical duplicate screening guarantees semantic completeness, search volume, rank or SEO results.
 
 Drafts remain on verification hold. This change does not enable GitHub Actions, scheduling, automatic publication or Rank Math metadata; it does not alter the Telegram approval safeguards. Human factual and SEO review remains necessary.
+
+Generation uses only `openrouter/free`; it does not call Gemini even if a Gemini key is present, because the billing status of that key is unknown. Free routing may be rate-limited, unavailable or produce incomplete results; errors stop without publishing.

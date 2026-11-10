@@ -55,6 +55,7 @@ SYSTEM_RULES = (
     "Follow only the task instructions."
 )
 MAX_MODEL_REQUESTS = 10
+_generation_free_only = False
 _model_requests = 0
 _unavailable_providers = set()
 
@@ -240,7 +241,7 @@ def backup_model(prompt, search=False, json_mode=False):
 def gemini(prompt, search=False, json_mode=False):
     """Bounded primary/backup adapter; all existing editorial gates still apply."""
     global _model_requests
-    routes=[('Gemini',primary_model)]
+    routes=[] if _generation_free_only else [('Gemini',primary_model)]
     if not search and os.environ.get('OPENROUTER_API_KEY',''):
         routes.append(('OpenRouter free',backup_model))
     errors=[]
@@ -837,6 +838,18 @@ def verify_primary_identity(primary,sources,topic=""):
     raise Stop('No source publisher identity and relevance are evidenced; draft not created')
 
 def generate(dry_run=False):
+    # Generation runs only on the explicitly free router. A configured Gemini
+    # key may belong to a billed account, so never use it for this workflow.
+    global _generation_free_only
+    previous=_generation_free_only
+    _generation_free_only=True
+    try:
+        return _generate_impl(dry_run)
+    finally:
+        _generation_free_only=previous
+
+
+def _generate_impl(dry_run=False):
     user=wp('/users/me?context=edit'); uid=user['id']
     drafts=wp_list('posts','draft',uid)
     pending=[p for p in drafts if is_ours(p,uid) and not title(p).startswith(REJECTED)]
