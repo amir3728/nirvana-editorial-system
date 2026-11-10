@@ -94,6 +94,22 @@ class Tests(unittest.TestCase):
             with patch.object(e,'urlopen',side_effect=err):
                 with self.assertRaises(e.Stop) as caught: e.api('https://openrouter.ai/api/v1/chat/completions',{})
             self.assertEqual(str(caught.exception),'OpenRouter returned HTTP 400')
+    def test_groq_retries_only_json_validation_failure_without_logging_body(self):
+        import io, json
+        from urllib.error import HTTPError
+        body={'error':{'code':'json_validate_failed','failed_generation':'private-generated-text'}}
+        err=HTTPError('https://api.groq.com/openai/v1/chat/completions',400,'Bad Request',{},io.BytesIO(json.dumps(body).encode()))
+        result={'choices':[{'finish_reason':'stop','message':{'content':'{"ok":true}'}}]}
+        response=__import__('unittest').mock.MagicMock();response.__enter__.return_value=io.BytesIO(json.dumps(result).encode())
+        with patch.dict(os.environ,{'GROQ_API_KEY':'test-placeholder'}),patch.object(e,'urlopen',side_effect=[err,response]) as network,patch('builtins.print') as output:
+            self.assertEqual(e.groq_model('private-prompt',json_mode=True)[0],'{"ok":true}')
+            self.assertEqual(network.call_count,2)
+            self.assertNotIn('private-generated-text',str(output.call_args_list))
+        err=HTTPError('https://api.groq.com/openai/v1/chat/completions',400,'Bad Request',{},io.BytesIO(b'{"error":{"code":"untrusted-secret"}}'))
+        with patch.dict(os.environ,{'GROQ_API_KEY':'test-placeholder'}),patch.object(e,'urlopen',side_effect=err) as network:
+            with self.assertRaises(e.Stop) as caught: e.groq_model('private-prompt',json_mode=True)
+            self.assertEqual(network.call_count,1); self.assertNotIn('untrusted-secret',str(caught.exception))
+
     def test_backup_usage_logs_only_bounded_numeric_metadata(self):
         response={'usage':{'prompt_tokens':123,'completion_tokens':456,'completion_tokens_details':{'reasoning_tokens':400},'secret':'never-log-me'},'choices':[{'finish_reason':'length','message':{'content':'private-generated-text'}}]}
         with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})),patch('builtins.print') as output:

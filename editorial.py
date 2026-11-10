@@ -274,7 +274,19 @@ def groq_model(prompt, search=False, json_mode=False, reasoning=False):
                 except (ValueError,TypeError): delay=30
                 if 0<=delay<=60:
                     print('Groq rate limit: waiting briefly before a bounded retry.',flush=True);time.sleep(delay+1);continue
-            raise Stop('Groq returned HTTP '+str(err.code)) from None
+            # The API occasionally fails to form valid requested JSON. Retry only
+            # this known transient model-output error, never log its response
+            # body, which can contain generated text or sensitive input.
+            code=''
+            if err.code==400:
+                try:
+                    body=json.loads(err.read(32768))
+                    code=body.get('error',{}).get('code','')
+                except Exception: pass
+                if code=='json_validate_failed' and attempt<3:
+                    print('Groq JSON generation failed; bounded retry.',flush=True);continue
+            suffix=' (JSON validation failed)' if code=='json_validate_failed' else ''
+            raise Stop('Groq returned HTTP '+str(err.code)+suffix) from None
         except Exception: raise Stop('Groq network request failed') from None
     log_backup_usage(result)
     choices=result.get('choices',[])
