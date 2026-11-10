@@ -756,6 +756,11 @@ def revise_unsupported_and_audit(article,sources,evidence_sources,data_context,u
         revised={**article,'article_html':answer['article_html']}
         revised=remove_unapproved_simple_links(revised,urls)
         validate_article(revised,urls)
+        # The evidence revision may introduce risky wording or copied phrases.
+        # Give the existing bounded rewrite a chance, then audit the resulting
+        # article from scratch rather than allowing either issue through.
+        revised=revise_if_verbatim(revised,sources,data_context,urls)
+        validate_article(revised,urls)
         originality_check(revised['article_html'],sources)
         risky_wording_check(revised['article_html'])
         audit_article_evidence(revised['article_html'],evidence_sources)

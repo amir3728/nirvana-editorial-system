@@ -386,6 +386,17 @@ class Tests(unittest.TestCase):
         with patch.object(e,'audit_article_evidence',side_effect=[issue,issue]) as audit,patch.object(e,'gemini',return_value=(json.dumps(revised),{})),patch('builtins.print'):
             with self.assertRaises(e.Stop):e.revise_unsupported_and_audit(article,[],[],'context',[])
             self.assertEqual(audit.call_count,2)
+    def test_evidence_revision_rechecks_wording_before_reaudit(self):
+        json=__import__('json')
+        article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','article_html':'<p>'+('oldword '*510)+'</p>'}
+        risky={**article,'article_html':'<p>perfect '+('newword '*510)+'</p>'}
+        cleaned={**article,'article_html':'<p>appropriate '+('newword '*510)+'</p>'}
+        issue=e.UnverifiedClaims({'blocks':[{'id':0,'verdict':'unsupported'}]},[{'id':0,'text':'old claim'}])
+        with patch.object(e,'audit_article_evidence',side_effect=[issue,None]) as audit,patch.object(e,'gemini',return_value=(json.dumps(risky),{})),patch.object(e,'revise_if_verbatim',return_value=cleaned) as rewrite,patch('builtins.print'):
+            result=e.revise_unsupported_and_audit(article,[],[],'context',[])
+            self.assertEqual(result,cleaned); self.assertEqual(rewrite.call_args.args[0],risky)
+            self.assertEqual(audit.call_args_list[-1].args[0],cleaned['article_html'])
+
     def test_new_draft_is_held_and_no_approval_keyboard_is_sent(self):
         p=copy.deepcopy(POST); p['title']['raw']=e.HOLD+'Tile guidance'
         polished={'title':'Tile guidance','meta_description':'desc','slug':'tile-guidance'}
