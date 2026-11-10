@@ -360,7 +360,7 @@ class Tests(unittest.TestCase):
             if 'duckduckgo.com' in url: return url, '<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>', {}
             if 'wp-json/nirvana/v1/tiles' in url:return url,'[]',{}
             return url,'<p>'+('substantive source text '*30)+'</p>',{}
-        with patch.object(e,'next_foundation',return_value=None),patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',return_value=[]),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(json.dumps(a),{}) for a in answers]) as model,patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
+        with patch.object(e,'trusted_research_url',return_value=True),patch.object(e,'next_foundation',return_value=None),patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',return_value=[]),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(json.dumps(a),{}) for a in answers]) as model,patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
             with self.assertRaisesRegex(e.Stop,'drifted'): e.generate(dry_run=True)
             self.assertEqual(model.call_count,4);create.assert_not_called();send.assert_not_called()
     def test_dry_run_bypasses_held_draft_without_writing_or_sending(self):
@@ -373,7 +373,7 @@ class Tests(unittest.TestCase):
             if 'wp-json/nirvana/v1/tiles' in url: return url,'[]',{}
             return url, '<p>'+('substantive source text '*30)+'</p>', {}
         def list_posts(kind,status='publish',author=None): return [held] if status=='draft' else []
-        with patch.object(e,'next_foundation',return_value=None),patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=list_posts),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(__import__('json').dumps(a),{}) for a in answers]),patch.object(e,'audit_article_evidence'),patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
+        with patch.object(e,'trusted_research_url',return_value=True),patch.object(e,'next_foundation',return_value=None),patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=list_posts),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(__import__('json').dumps(a),{}) for a in answers]),patch.object(e,'audit_article_evidence'),patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
             e.generate(dry_run=True)
             create.assert_not_called(); send.assert_not_called(); wp.assert_called_once_with('/users/me?context=edit')
     def test_unsupported_article_revision_requires_full_reaudit(self):

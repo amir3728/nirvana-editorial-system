@@ -10,6 +10,26 @@ def post(topic_id=None, title='Some topic', status='publish'):
 
 
 class TopicPlanTests(unittest.TestCase):
+    def test_trusted_research_domains_are_exact_and_https_only(self):
+        for url in ('https://www.crossville.com/test','https://marazziusa.com/test','https://www.daltile.com/test'):
+            self.assertTrue(e.trusted_research_url(url),url)
+        for url in ('https://daltileusa.com/test','https://daltile.com.evil.example/test',
+                    'https://evil-crossville.com/test','http://crossville.com/test',
+                    'https://crossville.com@evil.example/test'):
+            self.assertFalse(e.trusted_research_url(url),url)
+        self.assertGreaterEqual(len(e.curated_candidates(plan.FOUNDATIONS[0]['topic'])),2)
+
+    def test_free_generation_requests_low_reasoning_and_json(self):
+        import os
+        result={'model':'test:free','choices':[{'finish_reason':'stop','message':{'content':'{}'}}]}
+        with patch.dict(os.environ,{'OPENROUTER_API_KEY':'placeholder'}), \
+             patch.object(e,'_generation_free_only',True),patch.object(e,'api',return_value=(result,{})) as call,patch('builtins.print'):
+            e.backup_model('test',json_mode=True)
+            payload=call.call_args.args[1]
+            self.assertEqual(payload['model'],'openrouter/free')
+            self.assertEqual(payload['reasoning'],{'effort':'low'})
+            self.assertTrue(payload['provider']['require_parameters'])
+
     def test_first_topic_without_published_coverage(self):
         self.assertEqual(plan.next_foundation([])['id'],plan.FOUNDATIONS[0]['id'])
 
@@ -75,7 +95,7 @@ class TopicPlanTests(unittest.TestCase):
             if 'wp-json/nirvana/v1/tiles' in url:
                 return url,'[]',{}
             return url,'<p>'+('substantive source text '*30)+'</p>',{}
-        with patch.object(e,'wp',return_value={'id':7}),patch.object(e,'wp_list',return_value=[]), \
+        with patch.object(e,'trusted_research_url',return_value=True),patch.object(e,'wp',return_value={'id':7}),patch.object(e,'wp_list',return_value=[]), \
              patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'curated_candidates',return_value=[]), \
              patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in responses]) as model, \
              patch.object(e,'add_identity_context'),patch.object(e,'primary_candidates',return_value=[0]), \

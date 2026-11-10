@@ -219,6 +219,8 @@ def backup_model(prompt, search=False, json_mode=False):
     # Explicitly free router only: no paid models, plugins, or paid fallback list.
     payload={'model':'openrouter/free','messages':[{'role':'system','content':SYSTEM_RULES},{'role':'user','content':prompt}],
              'temperature':0.35,'max_tokens':10000,'stream':False}
+    if _generation_free_only:
+        payload['reasoning']={'effort':'low'}
     if json_mode:
         payload['response_format']={'type':'json_object'}
         # Fail rather than silently route to providers that ignore requested JSON.
@@ -663,10 +665,25 @@ def topic_words(value):
 # Optional, topic-matched starting points, not substitutes for relevance/identity checks.
 # Extend this small directory as more first-party technical sources are verified.
 CURATED_SOURCES=(
+    ('https://www.crossville.com/learn/tile-basics/finishes-coatings', 'Crossville: tile finishes', {'matte','glossy','finish'}, 'https://www.crossville.com/company/our-story/'),
+    ('https://www.marazziusa.com/tile-passport/articles/matte-vs-glossy-tile-when-and-where-to-use-each-finish', 'Marazzi: matte and glossy finishes', {'matte','glossy','finish'}, 'https://www.marazziusa.com/our-history'),
     ('https://www.crossville.com/tile-tech/understanding-the-difference-between-rectified-and-calibrated-porcelain-tile/', 'Crossville: rectified and calibrated tile', {'rectified','calibrated','caliber'}, 'https://www.crossville.com/company/our-story/'),
     ('https://www.marazziusa.com/style-and-design/resources/faqs', 'Marazzi: shade and caliber', {'shade','caliber','variation','batch'}, 'https://www.marazziusa.com/our-history'),
     ('https://www.tileletter.com/tolerances-for-tile/', 'TileLetter: tile tolerances', {'rectified','calibrated','caliber','tolerance'}, ''),
 )
+
+# Restrict external research to a small independently checked publisher list.
+# This establishes a publisher boundary, not accuracy or topic relevance.
+TRUSTED_RESEARCH_DOMAINS=('crossville.com','marazziusa.com','daltile.com','tcnatile.com','iso.org','tileletter.com')
+
+def trusted_research_url(url):
+    try:
+        parsed=urlparse(url)
+        host=(parsed.hostname or '').lower().rstrip('.')
+        return (parsed.scheme.lower()=='https' and not parsed.username and not parsed.password
+                and any(host==domain or host.endswith('.'+domain) for domain in TRUSTED_RESEARCH_DOMAINS))
+    except ValueError:
+        return False
 
 def curated_candidates(topic):
     words=topic_words(topic)
@@ -866,7 +883,9 @@ def _generate_impl(dry_run=False):
     try: tile_data=json.loads(tiles)
     except Exception: raise Stop('Tile inventory unavailable') from None
     site={'pages':digest_inventory(pages),'tiles':tile_data,'blog_text':plain(blog)[:10000]}
-    inventory=digest_inventory(posts)+digest_inventory([p for p in drafts if is_ours(p,uid)])
+    # Draft bodies are private; their titles suffice for conservative duplicate detection.
+    private_titles=[{'title':plain(title(p)), 'status':'draft'} for p in drafts if is_ours(p,uid)]
+    inventory=digest_inventory(posts)+private_titles
     context=bounded_context({'site':site,'inventory':inventory},110000,'Topic selection')
     foundation=next_foundation(posts)
     if foundation:
@@ -914,13 +933,14 @@ def _generate_impl(dry_run=False):
     candidates=interleave_candidates(groups)
     sources=[]; domains=set()
     excluded=('wikipedia.org','wikiwand.com','wiktionary.org','dictionary.cambridge.org','merriam-webster.com','dictionary.com','scribd.com','vocabulary.com','britannica.com','thefreedictionary.com')
+    candidates=[(u,label) for u,label in candidates if trusted_research_url(u)]
     for u,label in candidates[:30]:
         try:
             host=urlparse(u).hostname or ''
             if any(host==x or host.endswith('.'+x) for x in excluded) or u.lower().split('?')[0].endswith('.pdf'): continue
             final, body, headers=fetch_public(u)
             host=urlparse(final).hostname or ''
-            if any(host==x or host.endswith('.'+x) for x in excluded): continue
+            if not trusted_research_url(final) or any(host==x or host.endswith('.'+x) for x in excluded): continue
             # One excerpt per site; duplicate mirrors do not count as independent sources.
             domain='.'.join(host.lower().split('.')[-2:])
             txt=plain(body)
