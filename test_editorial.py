@@ -411,6 +411,21 @@ class Tests(unittest.TestCase):
         with patch.object(e,'gemini',side_effect=[(json.dumps(bad),{}),(json.dumps(changed),{})]) as model,patch('builtins.print'):
             with self.assertRaises(e.Stop): e.audit_article_evidence('<p>A claim.</p>',[source])
             self.assertEqual(model.call_count,2)
+    def test_quote_repair_is_targeted_and_can_downgrade_only(self):
+        json=__import__('json')
+        source={'text':'The source contains a complete and verifiable passage about the topic.'}
+        bad={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':source['text']}]},
+                       {'id':1,'verdict':'supported','evidence':[{'source_index':0,'quote':'A fabricated quotation that does not exist in source.'}]}]}
+        repaired={'blocks':[{'id':1,'verdict':'unsupported','evidence':[]}]}
+        with patch.object(e,'gemini',side_effect=[(json.dumps(bad),{}),(json.dumps(repaired),{})]) as model,patch('builtins.print'):
+            with self.assertRaises(e.UnverifiedClaims) as issue: e.audit_article_evidence('<p>First claim. Second claim.</p>',[source])
+            self.assertEqual(issue.exception.audit['blocks'][0],bad['blocks'][0])
+            self.assertEqual(issue.exception.audit['blocks'][1]['verdict'],'unsupported')
+            self.assertEqual(model.call_count,2)
+        altered={'blocks':[{'id':0,'verdict':'nonfactual','evidence':[]},{'id':1,'verdict':'supported','evidence':[{'source_index':0,'quote':source['text']}]}]}
+        with patch.object(e,'gemini',side_effect=[(json.dumps(bad),{}),(json.dumps(altered),{})]),patch('builtins.print'):
+            with self.assertRaises(e.Stop): e.audit_article_evidence('<p>First claim. Second claim.</p>',[source])
+
     def test_quote_repair_never_retries_unsupported_verdict(self):
         json=__import__('json')
         bad={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':'A fabricated evidence quotation that does not exist.'}]},{'id':1,'verdict':'unsupported','evidence':[]}]}
