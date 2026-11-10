@@ -11,3 +11,5 @@ Drafts remain on verification hold. This change does not enable GitHub Actions, 
 Generation uses only the `dots-studio/dots-3-note-preview:free` and `google/gemma-4-31b-it:free` OpenRouter catalog variants, with a bounded fallback; it does not call Gemini even if a Gemini key is present, because the billing status of that key is unknown. Free routing may be rate-limited, unavailable or produce incomplete results; errors stop without publishing.
 
 Research is limited to a small reviewed publisher-domain allowlist and rejects redirects outside it. This is a publisher boundary, not proof of accuracy; a lack of suitable sources stops the run. Private draft bodies are not included in model context. Generation requests optional reasoning disabled to preserve output budget. The free models may become unavailable or fail to honor parameters; incomplete output still stops safely.
+
+Evidence screening is performed in batches of at most 12 claim units; every unit and exact quotation remains subject to the same validation. The per-run model-call cap is 25, and runs still stop on missing or unverifiable results.

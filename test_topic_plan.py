@@ -56,6 +56,29 @@ class TopicPlanTests(unittest.TestCase):
         checker=e.ValidateHTML({'https://ok.example/'});checker.feed(cleaned)
         self.assertTrue(checker.bad)  # unusual links are still rejected, not sanitized open
 
+    def test_evidence_audit_batches_preserve_completeness_and_global_ids(self):
+        text=''.join('<p>Claim '+str(i)+'.</p>' for i in range(15))
+        def all_rows(prompt,**kwargs):
+            import json
+            data=json.loads(prompt.split('DATA:\n',1)[1])
+            return json.dumps({'blocks':[{'id':row['id'],'verdict':'nonfactual','evidence':[]} for row in data['blocks']]}),{}
+        with patch.object(e,'gemini',side_effect=all_rows) as model,patch('builtins.print'):
+            e.audit_article_evidence(text,[{'text':'source'}])
+            self.assertEqual(model.call_count,2)
+        def missing(prompt,**kwargs):
+            import json
+            data=json.loads(prompt.split('DATA:\n',1)[1]); rows=data['blocks']
+            return json.dumps({'blocks':[{'id':r['id'],'verdict':'nonfactual','evidence':[]} for r in rows[:-1]]}),{}
+        with patch.object(e,'gemini',side_effect=missing),patch('builtins.print'):
+            with self.assertRaisesRegex(e.Stop,'incomplete'):e.audit_article_evidence(text,[{'text':'source'}])
+        def unsupported(prompt,**kwargs):
+            import json
+            data=json.loads(prompt.split('DATA:\n',1)[1]);rows=data['blocks']
+            return json.dumps({'blocks':[{'id':r['id'],'verdict':'unsupported' if r['text']=='Claim 13.' else 'nonfactual','evidence':[]} for r in rows]}),{}
+        with patch.object(e,'gemini',side_effect=unsupported),patch('builtins.print'):
+            with self.assertRaises(e.UnverifiedClaims) as caught:e.audit_article_evidence(text,[{'text':'source'}])
+            self.assertEqual([r['id'] for r in caught.exception.audit['blocks'] if r['verdict']=='unsupported'],[13])
+
     def test_first_topic_without_published_coverage(self):
         self.assertEqual(plan.next_foundation([])['id'],plan.FOUNDATIONS[0]['id'])
 
