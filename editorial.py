@@ -682,8 +682,8 @@ def audit_article_evidence(article_html, sources):
     combined=[]
     # Smaller bounded batches make completion easier; all units must still be
     # returned with exact local IDs, and every batch is independently validated.
-    for start in range(0,len(blocks),12):
-        original=blocks[start:start+12]
+    for start in range(0,len(blocks),6):
+        original=blocks[start:start+6]
         batch=[{**row,'id':index} for index,row in enumerate(original)]
         try:
             rows=_audit_evidence_batch(batch,parser.blocks,sources)

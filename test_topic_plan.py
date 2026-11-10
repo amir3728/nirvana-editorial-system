@@ -137,7 +137,7 @@ class TopicPlanTests(unittest.TestCase):
             return json.dumps({'blocks':[{'id':row['id'],'verdict':'nonfactual','evidence':[]} for row in data['blocks']]}),{}
         with patch.object(e,'gemini',side_effect=all_rows) as model,patch('builtins.print'):
             e.audit_article_evidence(text,[{'text':'source'}])
-            self.assertEqual(model.call_count,2)
+            self.assertEqual(model.call_count,3)
         def missing(prompt,**kwargs):
             import json
             data=json.loads(prompt.split('DATA:\n',1)[1]); rows=data['blocks']
