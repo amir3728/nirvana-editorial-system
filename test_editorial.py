@@ -413,6 +413,18 @@ class Tests(unittest.TestCase):
             self.assertEqual(result,cleaned); self.assertEqual(rewrite.call_args.args[0],risky)
             self.assertEqual(audit.call_args_list[-1].args[0],cleaned['article_html'])
 
+    def test_short_expansion_still_requires_strict_html_validation(self):
+        import json
+        article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test','primary_keyword':'test','article_html':'<p>'+('a '*400)+'</p>'}
+        extra='<h2>More</h2><p>'+('b '*110)+'</p>'
+        with patch.object(e,'gemini',return_value=(json.dumps({'article_html_extra':extra}),{})) as model:
+            expanded=e.expand_short_article(article,'context'); e.validate_article(expanded,[])
+            self.assertEqual(expanded['title'],article['title']);model.assert_called_once()
+        with patch.object(e,'gemini',return_value=(json.dumps({'article_html_extra':'<script>'+('b '*110)+'</script>'}),{})):
+            with self.assertRaises(e.Stop): e.validate_article(e.expand_short_article(article,'context'),[])
+        with patch.object(e,'gemini') as model:
+            self.assertEqual(e.expand_short_article(expanded,'context'),expanded);model.assert_not_called()
+
     def test_evidence_revision_repairs_bad_markup_once_then_reaudits(self):
         json=__import__('json')
         article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','article_html':'<p>'+('oldword '*510)+'</p>'}
