@@ -220,7 +220,9 @@ def backup_model(prompt, search=False, json_mode=False):
     payload={'model':'openrouter/free','messages':[{'role':'system','content':SYSTEM_RULES},{'role':'user','content':prompt}],
              'temperature':0.35,'max_tokens':10000,'stream':False}
     if _generation_free_only:
-        payload['reasoning']={'effort':'low'}
+        # Fixed free catalog variant: disable optional reasoning to reserve output for the article.
+        payload['model']='google/gemma-4-31b-it:free'
+        payload['reasoning']={'enabled':False}
     if json_mode:
         payload['response_format']={'type':'json_object'}
         # Fail rather than silently route to providers that ignore requested JSON.

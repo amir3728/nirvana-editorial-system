@@ -19,15 +19,15 @@ class TopicPlanTests(unittest.TestCase):
             self.assertFalse(e.trusted_research_url(url),url)
         self.assertGreaterEqual(len(e.curated_candidates(plan.FOUNDATIONS[0]['topic'])),2)
 
-    def test_free_generation_requests_low_reasoning_and_json(self):
+    def test_free_generation_uses_specific_free_model_with_reasoning_disabled(self):
         import os
         result={'model':'test:free','choices':[{'finish_reason':'stop','message':{'content':'{}'}}]}
         with patch.dict(os.environ,{'OPENROUTER_API_KEY':'placeholder'}), \
              patch.object(e,'_generation_free_only',True),patch.object(e,'api',return_value=(result,{})) as call,patch('builtins.print'):
             e.backup_model('test',json_mode=True)
             payload=call.call_args.args[1]
-            self.assertEqual(payload['model'],'openrouter/free')
-            self.assertEqual(payload['reasoning'],{'effort':'low'})
+            self.assertEqual(payload['model'],'google/gemma-4-31b-it:free')
+            self.assertEqual(payload['reasoning'],{'enabled':False})
             self.assertTrue(payload['provider']['require_parameters'])
 
     def test_first_topic_without_published_coverage(self):

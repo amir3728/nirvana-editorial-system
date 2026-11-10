@@ -8,6 +8,6 @@ Once the starter plan is complete, the existing model-based selection resumes, w
 
 Drafts remain on verification hold. This change does not enable GitHub Actions, scheduling, automatic publication or Rank Math metadata; it does not alter the Telegram approval safeguards. Human factual and SEO review remains necessary.
 
-Generation uses only `openrouter/free`; it does not call Gemini even if a Gemini key is present, because the billing status of that key is unknown. Free routing may be rate-limited, unavailable or produce incomplete results; errors stop without publishing.
+Generation uses only the `google/gemma-4-31b-it:free` OpenRouter catalog variant; it does not call Gemini even if a Gemini key is present, because the billing status of that key is unknown. Free routing may be rate-limited, unavailable or produce incomplete results; errors stop without publishing.
 
-Research is limited to a small reviewed publisher-domain allowlist and rejects redirects outside it. This is a publisher boundary, not proof of accuracy; a lack of suitable sources stops the run. Private draft bodies are not included in model context. Generation requests low reasoning effort to reduce the risk of exhausting output tokens; the free router may not support every requested parameter and can still fail safely.
+Research is limited to a small reviewed publisher-domain allowlist and rejects redirects outside it. This is a publisher boundary, not proof of accuracy; a lack of suitable sources stops the run. Private draft bodies are not included in model context. Generation requests optional reasoning disabled to preserve output budget. The free model may become unavailable or fail to honor parameters; incomplete output still stops safely.
