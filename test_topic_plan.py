@@ -32,6 +32,18 @@ class TopicPlanTests(unittest.TestCase):
             self.assertEqual(e.gemini('test',json_mode=True)[0],'{}')
             self.assertTrue(backup.call_args.kwargs['model'].endswith(':free'));primary.assert_not_called()
 
+    def test_smaller_groq_fallback_preserves_validation_and_model_allowlist(self):
+        import os
+        def response(prompt,**kwargs):
+            if kwargs['model']=='openai/gpt-oss-120b': raise e.Stop('HTTP 429')
+            self.assertEqual(kwargs['model'],'openai/gpt-oss-20b')
+            return '{"ok":true}',{}
+        with patch.dict(os.environ,{'GROQ_API_KEY':'placeholder','OPENROUTER_API_KEY':''}),patch.object(e,'_generation_free_only',True),patch.object(e,'groq_model',side_effect=response) as model,patch('builtins.print'):
+            self.assertEqual(e.gemini('test',json_mode=True)[0],'{"ok":true}')
+            self.assertEqual(model.call_count,2)
+        with patch.dict(os.environ,{'GROQ_API_KEY':'placeholder'}):
+            with self.assertRaisesRegex(e.Stop,'Unsupported Groq free model'): e.groq_model('test',model='unknown-paid-model')
+
     def test_groq_model_has_bounded_json_request(self):
         import os,io,json
         response={'choices':[{'finish_reason':'stop','message':{'content':'{}'}}]}

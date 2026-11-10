@@ -244,10 +244,11 @@ def backup_model(prompt, search=False, json_mode=False, model=None, reasoning=Fa
     if not isinstance(text,str) or not text.strip(): raise Stop('Backup response was empty')
     return text, {}
 
-def groq_model(prompt, search=False, json_mode=False, reasoning=False):
-    """Groq account was verified on the free plan; no paid fallback is requested."""
+def groq_model(prompt, search=False, json_mode=False, reasoning=False, model='openai/gpt-oss-120b'):
+    """Use only explicit free-plan models; a future plan change can alter billing."""
     if search: raise Stop('Groq cannot substitute verified web grounding')
-    payload={'model':'openai/gpt-oss-120b','messages':[{'role':'system','content':SYSTEM_RULES},{'role':'user','content':prompt}],
+    if model not in ('openai/gpt-oss-120b','openai/gpt-oss-20b'): raise Stop('Unsupported Groq free model')
+    payload={'model':model,'messages':[{'role':'system','content':SYSTEM_RULES},{'role':'user','content':prompt}],
              'temperature':0.25,'max_completion_tokens':1800,'reasoning_effort':'low','stream':False}
     if json_mode:
         payload['response_format']={'type':'json_object'}
@@ -300,7 +301,8 @@ def gemini(prompt, search=False, json_mode=False, reasoning=False):
     global _model_requests
     routes=[] if _generation_free_only else [('Gemini',primary_model)]
     if _generation_free_only and not search and os.environ.get('GROQ_API_KEY',''):
-        routes.append(('Groq free account',lambda prompt,search=False,json_mode=False: groq_model(prompt,search=search,json_mode=json_mode,reasoning=reasoning)))
+        for model in ('openai/gpt-oss-120b','openai/gpt-oss-20b'):
+            routes.append(('Groq '+model,lambda prompt,search=False,json_mode=False,m=model: groq_model(prompt,search=search,json_mode=json_mode,reasoning=reasoning,model=m)))
     if not search and os.environ.get('OPENROUTER_API_KEY',''):
         if _generation_free_only:
             # Two exact free variants; failed routes are skipped for the rest of this run.
