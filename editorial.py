@@ -244,10 +244,41 @@ def backup_model(prompt, search=False, json_mode=False, model=None, reasoning=Fa
     if not isinstance(text,str) or not text.strip(): raise Stop('Backup response was empty')
     return text, {}
 
+def groq_model(prompt, search=False, json_mode=False, reasoning=False):
+    """Groq account was verified on the free plan; no paid fallback is requested."""
+    if search: raise Stop('Groq cannot substitute verified web grounding')
+    payload={'model':'openai/gpt-oss-120b','messages':[{'role':'system','content':SYSTEM_RULES},{'role':'user','content':prompt}],
+             'temperature':0.25,'max_completion_tokens':2500,'reasoning_effort':'low','stream':False}
+    if json_mode: payload['response_format']={'type':'json_object'}
+    data=json.dumps(payload,ensure_ascii=False).encode()
+    req=Request('https://api.groq.com/openai/v1/chat/completions',data=data,
+                headers={'Authorization':'Bearer '+required('GROQ_API_KEY'),'Content-Type':'application/json','User-Agent':USER_AGENT})
+    for attempt in range(2):
+        try:
+            with urlopen(req,timeout=90) as response:
+                result=json.load(response)
+            break
+        except HTTPError as err:
+            if err.code==429 and attempt==0:
+                try: delay=float(err.headers.get('retry-after','30'))
+                except (ValueError,TypeError): delay=30
+                if 0<=delay<=60:
+                    print('Groq rate limit: waiting briefly before one retry.',flush=True);time.sleep(delay+1);continue
+            raise Stop('Groq returned HTTP '+str(err.code)) from None
+        except Exception: raise Stop('Groq network request failed') from None
+    log_backup_usage(result)
+    choices=result.get('choices',[])
+    if not choices or choices[0].get('finish_reason')!='stop': raise Stop('Groq response incomplete or blocked')
+    text=choices[0].get('message',{}).get('content','')
+    if not isinstance(text,str) or not text.strip(): raise Stop('Groq response was empty')
+    return text,{}
+
 def gemini(prompt, search=False, json_mode=False, reasoning=False):
     """Bounded primary/backup adapter; all existing editorial gates still apply."""
     global _model_requests
     routes=[] if _generation_free_only else [('Gemini',primary_model)]
+    if _generation_free_only and not search and os.environ.get('GROQ_API_KEY',''):
+        routes.append(('Groq free account',lambda prompt,search=False,json_mode=False: groq_model(prompt,search=search,json_mode=json_mode,reasoning=reasoning)))
     if not search and os.environ.get('OPENROUTER_API_KEY',''):
         if _generation_free_only:
             # Two exact free variants; failed routes are skipped for the rest of this run.
@@ -638,7 +669,7 @@ def _audit_evidence_batch(blocks, parent_context, sources):
             "from unrelated properties. Mark nonfactual ONLY for text containing no factual assertion, such as "
             "a neutral heading, question or invitation, and provide an empty evidence list. Do not treat "
             "an unsupported claim as advice. No outside knowledge or invented evidence. DATA:\n"+
-            json.dumps({'blocks':blocks,'parent_context':parent_context,'sources':[{'source_index':i,**item} for i,item in enumerate(sources)]},ensure_ascii=False))
+            json.dumps({'blocks':blocks,'parent_context':[p for p in parent_context if p['id'] in {b['context_id'] for b in blocks}],'sources':[{'source_index':i,'url':item.get('url',''),'text':item['text']} for i,item in enumerate(sources)]},ensure_ascii=False))
     result=evidence_audit_response(gemini(prompt,json_mode=True,reasoning=True)[0],'evidence audit')
     print('Evidence audit details:',json.dumps({'expected_blocks':len(blocks),'result':result},ensure_ascii=False),flush=True)
     try:
@@ -858,7 +889,7 @@ def add_identity_context(primary,sources):
             oldhost=(urlparse(sources[i]['url']).hostname or '').lower().removeprefix('www.')
             newhost=(urlparse(final).hostname or '').lower().removeprefix('www.')
             if oldhost==newhost:
-                sources[i]['identity_url']=final;sources[i]['identity_text']=plain(body)[:7000]
+                sources[i]['identity_url']=final;sources[i]['identity_text']=plain(body)[:3500]
         except Stop:pass
 
 def primary_candidates(primary,selected,sources):
@@ -938,10 +969,20 @@ def _generate_impl(dry_run=False):
     _,tiles,_=fetch_public(SITE+'/wp-json/nirvana/v1/tiles?per_page=50&page=1')
     try: tile_data=json.loads(tiles)
     except Exception: raise Stop('Tile inventory unavailable') from None
-    site={'pages':digest_inventory(pages),'tiles':tile_data,'blog_text':plain(blog)[:10000]}
+    # Compact, attributable public context fits free model TPM limits; never use it as
+    # a full inventory or evidence of unstated product capabilities.
+    compact_pages=[{'title':plain(title(p)),'url':p.get('link',''),'excerpt':plain(raw(p))[:300]} for p in pages[:6]]
+    compact_tiles=[]
+    for tile in tile_data[:6] if isinstance(tile_data,list) else []:
+        if not isinstance(tile,dict): continue
+        tax=tile.get('taxonomies') if isinstance(tile.get('taxonomies'),dict) else {}
+        compact_tiles.append({'title':str(tile.get('title',''))[:100], 'url':str(tile.get('permalink',''))[:250],
+                              'description':plain(str(tile.get('description','')))[:200],
+                              'finish':tax.get('finish',[]),'thickness':tax.get('thickness',[])})
+    site={'pages':compact_pages,'tiles':compact_tiles,'blog_text':plain(blog)[:400]}
     # Draft bodies are private; their titles suffice for conservative duplicate detection.
     private_titles=[{'title':plain(title(p)), 'status':'draft'} for p in drafts if is_ours(p,uid)]
-    inventory=digest_inventory(posts)+private_titles
+    inventory=[{'title':plain(title(p)),'url':p.get('link',''),'status':p.get('status','publish')} for p in posts]+private_titles
     context=bounded_context({'site':site,'inventory':inventory},110000,'Topic selection')
     foundation=next_foundation(posts)
     if foundation:
@@ -1002,8 +1043,11 @@ def _generate_impl(dry_run=False):
             txt=plain(body)
             if len(txt)<500 or domain in domains or domain=='nirvanaport.com': continue
             about=next((identity for known,_,_,identity in CURATED_SOURCES if final.rstrip('/')==known.rstrip('/')), '') or first_party_company_page(final,body)
-            sources.append({'url':final,'title':label[:160],'text':txt[:12000],'about_url':about}); domains.add(domain)
-            if len(sources)>=8: break
+            topic_terms=[w for w in topic_words(proposal['topic']) if len(w)>=4 and w not in ('tile','buyer','finish')]
+            hits=[txt.lower().find(w) for w in topic_terms if txt.lower().find(w)>=0]
+            start=max(0,min(hits)-1600) if hits else 0
+            sources.append({'url':final,'title':label[:160],'text':txt[start:start+3500],'about_url':about}); domains.add(domain)
+            if len(sources)>=3: break
         except Stop: continue
     print('Accessible sources:', json.dumps([{'url':s['url'],'title':s['title']} for s in sources],ensure_ascii=False), flush=True)
     if len(sources)<2: raise Stop('Fewer than two accessible independent external research sources; draft not created')

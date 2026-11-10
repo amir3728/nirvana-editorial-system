@@ -10,6 +10,42 @@ def post(topic_id=None, title='Some topic', status='publish'):
 
 
 class TopicPlanTests(unittest.TestCase):
+    def setUp(self):
+        import os
+        env=patch.dict(os.environ,{'GROQ_API_KEY':''})
+        env.start(); self.addCleanup(env.stop)
+        e._model_requests=0; e._unavailable_providers.clear()
+
+    def test_groq_only_used_on_generation_with_its_configured_key(self):
+        import os
+        with patch.dict(os.environ,{'GROQ_API_KEY':'placeholder','OPENROUTER_API_KEY':'placeholder'}), \
+             patch.object(e,'_generation_free_only',True),patch.object(e,'groq_model',return_value=('{}',{})) as groq, \
+             patch.object(e,'backup_model') as backup,patch.object(e,'primary_model') as primary,patch('builtins.print'):
+            self.assertEqual(e.gemini('test',json_mode=True)[0],'{}')
+            groq.assert_called_once();backup.assert_not_called();primary.assert_not_called()
+
+    def test_groq_error_uses_free_fallback_without_primary(self):
+        import os
+        with patch.dict(os.environ,{'GROQ_API_KEY':'placeholder','OPENROUTER_API_KEY':'placeholder'}), \
+             patch.object(e,'_generation_free_only',True),patch.object(e,'groq_model',side_effect=e.Stop('429')), \
+             patch.object(e,'backup_model',return_value=('{}',{})) as backup,patch.object(e,'primary_model') as primary,patch('builtins.print'):
+            self.assertEqual(e.gemini('test',json_mode=True)[0],'{}')
+            self.assertTrue(backup.call_args.kwargs['model'].endswith(':free'));primary.assert_not_called()
+
+    def test_groq_model_has_bounded_json_request(self):
+        import os,io,json
+        response={'choices':[{'finish_reason':'stop','message':{'content':'{}'}}]}
+        class FakeResponse:
+            def __enter__(self): return io.StringIO(json.dumps(response))
+            def __exit__(self,*args): pass
+        with patch.dict(os.environ,{'GROQ_API_KEY':'placeholder'}),patch.object(e,'urlopen',return_value=FakeResponse()) as call:
+            self.assertEqual(e.groq_model('hello',json_mode=True)[0],'{}')
+            request=call.call_args.args[0];payload=json.loads(request.data)
+            self.assertEqual(request.full_url,'https://api.groq.com/openai/v1/chat/completions')
+            self.assertEqual(payload['model'],'openai/gpt-oss-120b')
+            self.assertEqual(payload['response_format'],{'type':'json_object'})
+            self.assertLessEqual(payload['max_completion_tokens'],2500)
+
     def test_trusted_research_domains_are_exact_and_https_only(self):
         for url in ('https://www.crossville.com/test','https://marazziusa.com/test','https://www.daltile.com/test'):
             self.assertTrue(e.trusted_research_url(url),url)
