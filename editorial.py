@@ -827,6 +827,22 @@ def topic_words(value):
     words=set(re.findall(r'[a-z0-9]+',value.lower()))-TOPIC_STOP_WORDS
     return {w[:-1] if len(w)>4 and w.endswith('s') and not w.endswith('ss') else w for w in words}
 
+def topic_excerpt(text, topic, limit=5500):
+    """Return one contiguous topic-dense window; never combine or invent quotes."""
+    if len(text)<=limit: return text
+    ignored={'tile','buyer','finish','what','need','know','which','comparison','compare','versus'}
+    terms={('gloss' if w in ('glossy','gloss') else w) for w in topic_words(topic) if len(w)>=4 and w not in ignored}
+    if not terms: return text[:limit]
+    lower=text.lower()
+    starts=list(range(0,len(text)-limit+1,500))
+    if starts[-1]!=len(text)-limit: starts.append(len(text)-limit)
+    def score(start):
+        window=lower[start:start+limit]
+        counts=[len(re.findall(r'\b'+re.escape(term),window)) for term in terms]
+        return (sum(c>0 for c in counts),sum(min(c,4) for c in counts))
+    start=max(starts,key=score)
+    return text[start:start+limit]
+
 # Optional, topic-matched starting points, not substitutes for relevance/identity checks.
 # Extend this small directory as more first-party technical sources are verified.
 CURATED_SOURCES=(
@@ -1124,10 +1140,8 @@ def _generate_impl(dry_run=False):
             txt=plain(body)
             if len(txt)<500 or domain in domains or domain=='nirvanaport.com': continue
             about=next((identity for known,_,_,identity in CURATED_SOURCES if final.rstrip('/')==known.rstrip('/')), '') or first_party_company_page(final,body)
-            topic_terms=[w for w in topic_words(proposal['topic']) if len(w)>=4 and w not in ('tile','buyer','finish')]
-            hits=[txt.lower().find(w) for w in topic_terms if txt.lower().find(w)>=0]
-            start=max(0,min(hits)-2500) if hits else 0
-            sources.append({'url':final,'title':label[:160],'text':txt[start:start+5500],'about_url':about}); domains.add(domain)
+            excerpt=topic_excerpt(txt,proposal['topic'])
+            sources.append({'url':final,'title':label[:160],'text':excerpt,'about_url':about}); domains.add(domain)
             if len(sources)>=3: break
         except Stop: continue
     print('Accessible sources:', json.dumps([{'url':s['url'],'title':s['title']} for s in sources],ensure_ascii=False), flush=True)

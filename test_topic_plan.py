@@ -62,6 +62,13 @@ class TopicPlanTests(unittest.TestCase):
             self.assertEqual(payload['response_format']['type'],'json_schema')
             self.assertTrue(payload['response_format']['json_schema']['strict'])
 
+    def test_topic_excerpt_avoids_early_navigation_and_stays_contiguous(self):
+        text='Glossy navigation. '+('irrelevant filler '*500)+'Matte finish details. '+('relevant filler '*25)+'Glossy finish details. '+('unrelated filler '*500)
+        excerpt=e.topic_excerpt(text,'Matte vs Glossy Tile Finishes: What Buyers Need to Know',limit=900)
+        self.assertLessEqual(len(excerpt),900);self.assertIn(excerpt,text)
+        self.assertIn('Matte finish details',excerpt);self.assertIn('Glossy finish details',excerpt)
+        self.assertNotIn('Glossy navigation',excerpt)
+
     def test_trusted_research_domains_are_exact_and_https_only(self):
         for url in ('https://www.crossville.com/test','https://marazziusa.com/test','https://www.daltile.com/test'):
             self.assertTrue(e.trusted_research_url(url),url)
