@@ -425,6 +425,17 @@ class Tests(unittest.TestCase):
         with patch.object(e,'gemini') as model:
             self.assertEqual(e.expand_short_article(expanded,'context'),expanded);model.assert_not_called()
 
+    def test_fixed_marketing_cliche_is_softened_without_skipping_other_checks(self):
+        article={'article_html':'<p>Find the perfect match.</p>'}
+        with patch.object(e,'gemini') as model:
+            result=e.revise_if_verbatim(article,[],'context',[])
+            self.assertEqual(result['article_html'],'<p>Find a suitable option.</p>')
+            model.assert_not_called()
+        risky={'article_html':'<p>These tiles are perfect for every project.</p>'}
+        with patch.object(e,'gemini',side_effect=e.Stop('blocked')) as model:
+            with self.assertRaises(e.Stop):e.revise_if_verbatim(risky,[],'context',[])
+            model.assert_called_once()
+
     def test_evidence_revision_repairs_bad_markup_once_then_reaudits(self):
         json=__import__('json')
         article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','article_html':'<p>'+('oldword '*510)+'</p>'}

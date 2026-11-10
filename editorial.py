@@ -579,6 +579,9 @@ def risky_wording_check(article_html):
         raise Stop('Potentially absolute or unverified wording requires revision: '+','.join(categories))
 
 def revise_if_verbatim(article,sources,data_context,urls):
+    # Replace one common, nontechnical advertising cliché with a weaker
+    # expression. Everything still goes through factual audit and markup checks.
+    article={**article,'article_html':re.sub(r'\bthe perfect match\b','a suitable option',article['article_html'],flags=re.I)}
     overlaps=originality_matches(article['article_html'],sources)
     categories=risky_wording_categories(article['article_html'])
     if overlaps or categories:
