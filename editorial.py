@@ -444,6 +444,18 @@ class ValidateHTML(HTMLParser):
     def handle_comment(self, data): self.bad=True
     def handle_decl(self, decl): self.bad=True
 
+def remove_unapproved_simple_links(article, urls):
+    """Keep link text, remove only simple anchor tags whose destinations were not verified.
+
+    Other markup is untouched and still subject to the full strict validator.
+    """
+    if not isinstance(article.get('article_html'),str): return article
+    allowed=set(urls)
+    pattern=re.compile(r'<a\s+href\s*=\s*(["\'])([^"\']*)\1\s*>(.*?)</a\s*>',re.I|re.S)
+    def replace(match):
+        return match.group(0) if html.unescape(match.group(2)) in allowed else match.group(3)
+    return {**article,'article_html':pattern.sub(replace,article['article_html'])}
+
 def validate_article(data, urls):
     for k in ('title','seo_title','meta_description','slug','primary_keyword','article_html'):
         if not isinstance(data.get(k),str) or not data[k].strip(): raise Stop('Article missing '+k)
@@ -997,6 +1009,7 @@ def _generate_impl(dry_run=False):
     check_article_topic(edited,proposal['topic'],inventory)
     polished=json_response(gemini('Final AI editorial pass (not a human or guaranteed independent check): enforce the useful plain-English opening and gradual technical depth; remove generic phrasing, check search intent and unsupported claims. '+review_base+json.dumps(edited,ensure_ascii=False),json_mode=True)[0],'polish')
     check_article_topic(polished,proposal['topic'],inventory)
+    polished=remove_unapproved_simple_links(polished,base_urls+source_urls)
     if dry_run: print('DRY RUN PREVIEW:',json.dumps({'article':polished,'sources':sources},ensure_ascii=False),flush=True)
     validate_article(polished,base_urls+source_urls)
     polished=revise_if_verbatim(polished,sources,data_context,base_urls+source_urls)

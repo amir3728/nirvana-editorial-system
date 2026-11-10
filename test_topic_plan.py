@@ -45,6 +45,17 @@ class TopicPlanTests(unittest.TestCase):
             primary.assert_not_called()
         e._unavailable_providers.clear()
 
+    def test_only_unverified_simple_link_tags_are_removed(self):
+        article={'article_html':'<p><a href="https://ok.example/">Allowed</a> '
+                                '<a href="https://bad.example/">Keep text</a> '
+                                '<a href="https://bad.example/" onclick="x">Unsafe attributes</a></p>'}
+        cleaned=e.remove_unapproved_simple_links(article,['https://ok.example/'])['article_html']
+        self.assertIn('<a href="https://ok.example/">Allowed</a>',cleaned)
+        self.assertIn('Keep text',cleaned)
+        self.assertNotIn('href="https://bad.example/">',cleaned)
+        checker=e.ValidateHTML({'https://ok.example/'});checker.feed(cleaned)
+        self.assertTrue(checker.bad)  # unusual links are still rejected, not sanitized open
+
     def test_first_topic_without_published_coverage(self):
         self.assertEqual(plan.next_foundation([])['id'],plan.FOUNDATIONS[0]['id'])
 
