@@ -247,7 +247,7 @@ def backup_model(prompt, search=False, json_mode=False, model=None, reasoning=Fa
 def groq_model(prompt, search=False, json_mode=False, reasoning=False, model='openai/gpt-oss-120b'):
     """Use only explicit free-plan models; a future plan change can alter billing."""
     if search: raise Stop('Groq cannot substitute verified web grounding')
-    if model not in ('openai/gpt-oss-120b','openai/gpt-oss-20b'): raise Stop('Unsupported Groq free model')
+    if model not in ('openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b'): raise Stop('Unsupported Groq free model')
     payload={'model':model,'messages':[{'role':'system','content':SYSTEM_RULES},{'role':'user','content':prompt}],
              'temperature':0.25,'max_completion_tokens':1800,'reasoning_effort':'low','stream':False}
     if json_mode:
@@ -301,7 +301,7 @@ def gemini(prompt, search=False, json_mode=False, reasoning=False):
     global _model_requests
     routes=[] if _generation_free_only else [('Gemini',primary_model)]
     if _generation_free_only and not search and os.environ.get('GROQ_API_KEY',''):
-        for model in ('openai/gpt-oss-120b','openai/gpt-oss-20b'):
+        for model in ('openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b'):
             routes.append(('Groq '+model,lambda prompt,search=False,json_mode=False,m=model: groq_model(prompt,search=search,json_mode=json_mode,reasoning=reasoning,model=m)))
     if not search and os.environ.get('OPENROUTER_API_KEY',''):
         if _generation_free_only:
