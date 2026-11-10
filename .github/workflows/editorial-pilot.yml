@@ -22,7 +22,7 @@ jobs:
   editorial:
     if: github.event_name == 'workflow_dispatch' || (vars.NIRVANA_AUTOMATION_ENABLED == 'true' && github.event.schedule == '17 6 * * 1') || (vars.NIRVANA_POLLING_ENABLED == 'true' && github.event.schedule == '7,37 * * * *')
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
