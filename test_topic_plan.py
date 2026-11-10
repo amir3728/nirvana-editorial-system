@@ -62,6 +62,18 @@ class TopicPlanTests(unittest.TestCase):
             self.assertEqual(payload['response_format']['type'],'json_schema')
             self.assertTrue(payload['response_format']['json_schema']['strict'])
 
+    def test_qwen_uses_reasoning_for_evidence_but_not_drafting(self):
+        import os,io,json
+        class Response:
+            def __enter__(self):return io.StringIO(json.dumps({'choices':[{'finish_reason':'stop','message':{'content':'{}'}}]}))
+            def __exit__(self,*args):pass
+        with patch.dict(os.environ,{'GROQ_API_KEY':'placeholder'}),patch.object(e,'urlopen',return_value=Response()) as call:
+            e.groq_model('draft',json_mode=True,model='qwen/qwen3.8-27b')
+            self.assertEqual(json.loads(call.call_args.args[0].data)['reasoning_effort'],'none')
+            e.groq_model('audit',json_mode=True,reasoning=True,model='qwen/qwen3.8-27b')
+            payload=json.loads(call.call_args.args[0].data)
+            self.assertEqual(payload['reasoning_effort'],'low');self.assertTrue(payload['response_format']['json_schema']['strict'])
+
     def test_topic_excerpt_avoids_early_navigation_and_stays_contiguous(self):
         text='Glossy navigation. '+('irrelevant filler '*500)+'Matte finish details. '+('relevant filler '*25)+'Glossy finish details. '+('unrelated filler '*500)
         excerpt=e.topic_excerpt(text,'Matte vs Glossy Tile Finishes: What Buyers Need to Know',limit=900)

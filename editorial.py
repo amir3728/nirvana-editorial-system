@@ -249,7 +249,8 @@ def groq_model(prompt, search=False, json_mode=False, reasoning=False, model='op
     if search: raise Stop('Groq cannot substitute verified web grounding')
     if model not in ('openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b'): raise Stop('Unsupported Groq free model')
     payload={'model':model,'messages':[{'role':'system','content':SYSTEM_RULES},{'role':'user','content':prompt}],
-             'temperature':0.25,'max_completion_tokens':1800,'reasoning_effort':'low','stream':False}
+             'temperature':0.25,'max_completion_tokens':1800,
+             'reasoning_effort':('low' if reasoning else 'none') if model=='qwen/qwen3.8-27b' else 'low','stream':False}
     if json_mode:
         payload['response_format']={'type':'json_object'}
         if reasoning:
@@ -264,16 +265,18 @@ def groq_model(prompt, search=False, json_mode=False, reasoning=False, model='op
     data=json.dumps(payload,ensure_ascii=False).encode()
     req=Request('https://api.groq.com/openai/v1/chat/completions',data=data,
                 headers={'Authorization':'Bearer '+required('GROQ_API_KEY'),'Content-Type':'application/json','User-Agent':USER_AGENT})
-    for attempt in range(4):
+    rate_retries=0; json_retries=0
+    for attempt in range(6):
         try:
             with urlopen(req,timeout=90) as response:
                 result=json.load(response)
             break
         except HTTPError as err:
-            if err.code==429 and attempt<3:
+            if err.code==429 and rate_retries<3:
                 try: delay=float(err.headers.get('retry-after','30'))
                 except (ValueError,TypeError): delay=30
                 if 0<=delay<=60:
+                    rate_retries+=1
                     print('Groq rate limit: waiting briefly before a bounded retry.',flush=True);time.sleep(delay+1);continue
             # The API occasionally fails to form valid requested JSON. Retry only
             # this known transient model-output error, never log its response
@@ -284,7 +287,8 @@ def groq_model(prompt, search=False, json_mode=False, reasoning=False, model='op
                     body=json.loads(err.read(32768))
                     code=body.get('error',{}).get('code','')
                 except Exception: pass
-                if code=='json_validate_failed' and attempt<3:
+                if code=='json_validate_failed' and json_retries<2:
+                    json_retries+=1
                     print('Groq JSON generation failed; bounded retry.',flush=True);continue
             suffix=' (JSON validation failed)' if code=='json_validate_failed' else ''
             raise Stop('Groq returned HTTP '+str(err.code)+suffix) from None
