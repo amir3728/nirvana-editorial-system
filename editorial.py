@@ -648,6 +648,31 @@ def audit_claim_units(blocks):
 def normalized_evidence(text):
     return re.sub(r'\s+',' ',text).strip()
 
+def restore_quote_apostrophes(result, sources):
+    """Recover exact source typography only for straight/curly apostrophes.
+
+    Whitespace is already normalized by the verifier. No words, punctuation
+    other than apostrophe style, or source ordering may change.
+    """
+    rows=result.get('blocks')
+    if not isinstance(rows,list): return result
+    def fold(value): return value.replace('’',"'").replace('‘',"'")
+    fixed=[]
+    for row in rows:
+        if not isinstance(row,dict) or not isinstance(row.get('evidence'),list):
+            fixed.append(row);continue
+        evidence=[]
+        for item in row['evidence']:
+            if not isinstance(item,dict): evidence.append(item);continue
+            idx=item.get('source_index');q=item.get('quote')
+            if type(idx)==int and 0<=idx<len(sources) and isinstance(q,str):
+                source=normalized_evidence(sources[idx]['text']);quote=normalized_evidence(q)
+                at=fold(source).find(fold(quote)) if len(quote)>=20 else -1
+                if at>=0: item={**item,'quote':source[at:at+len(quote)]}
+            evidence.append(item)
+        fixed.append({**row,'evidence':evidence})
+    return {**result,'blocks':fixed}
+
 def verify_evidence_audit(blocks, sources, result):
     """Verify completeness and exact source quotations; this cannot prove entailment."""
     rows=result.get('blocks')
@@ -715,7 +740,7 @@ def _audit_evidence_batch(blocks, parent_context, sources):
             "a neutral heading, question or invitation, and provide an empty evidence list. Do not treat "
             "an unsupported claim as advice. No outside knowledge or invented evidence. DATA:\n"+
             json.dumps({'blocks':blocks,'parent_context':[p for p in parent_context if p['id'] in {b['context_id'] for b in blocks}],'sources':[{'source_index':i,'url':item.get('url',''),'text':item['text']} for i,item in enumerate(sources)]},ensure_ascii=False))
-    result=evidence_audit_response(gemini(prompt,json_mode=True,reasoning=True)[0],'evidence audit')
+    result=restore_quote_apostrophes(evidence_audit_response(gemini(prompt,json_mode=True,reasoning=True)[0],'evidence audit'),sources)
     print('Evidence audit details:',json.dumps({'expected_blocks':len(blocks),'result':result},ensure_ascii=False),flush=True)
     try:
         verify_evidence_audit(blocks,sources,result)
@@ -750,7 +775,7 @@ def _audit_evidence_batch(blocks, parent_context, sources):
                             'parent_context':[p for p in parent_context if p['id'] in {b['context_id'] for b in blocks if b['id'] in bad_ids}],
                             'sources':[{'source_index':i,'url':item.get('url',''),'text':item['text']} for i,item in enumerate(sources)],
                             'previous_rows':bad_rows},ensure_ascii=False))
-        revised=evidence_audit_response(gemini(repair,json_mode=True,reasoning=True)[0],'evidence quote repair')
+        revised=restore_quote_apostrophes(evidence_audit_response(gemini(repair,json_mode=True,reasoning=True)[0],'evidence quote repair'),sources)
         new_rows=revised.get('blocks')
         if not isinstance(new_rows,list) or any(not isinstance(r,dict) or type(r.get('id'))!=int or r.get('verdict') not in ('supported','unsupported') for r in new_rows) or sorted(r['id'] for r in new_rows)!=sorted(bad_ids):
             raise Stop('Invalid repaired evidence audit; draft not created')

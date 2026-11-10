@@ -464,6 +464,16 @@ class Tests(unittest.TestCase):
         with patch.object(e,'wp',return_value={'id':13}),patch.object(e,'current_post',return_value=POST),patch.object(e,'send') as notify:
             with self.assertRaises(e.Stop): e.create_quality_hold(polished,'text',7)
             notify.assert_not_called()
+    def test_quote_apostrophe_restoration_uses_actual_contiguous_source(self):
+        source={'text':'Crossville’s unpolished tile features a natural matte surface.'}
+        row={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':"Crossville's unpolished tile features a natural matte surface."}]}]}
+        fixed=e.restore_quote_apostrophes(row,[source])
+        self.assertEqual(fixed['blocks'][0]['evidence'][0]['quote'],source['text'])
+        e.verify_evidence_audit([{'id':0}], [source],fixed)
+        bad=copy.deepcopy(row);bad['blocks'][0]['evidence'][0]['quote']="Crossville's unpolished tile always features a matte surface."
+        restored=e.restore_quote_apostrophes(bad,[source])
+        with self.assertRaises(e.Stop):e.verify_evidence_audit([{'id':0}],[source],restored)
+
     def test_invalid_quote_gets_one_bounded_exact_repair(self):
         source={'text':'The source contains a complete and verifiable passage about the topic.'}
         bad={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':'This fabricated evidence is not in the source text.'}]}]}
