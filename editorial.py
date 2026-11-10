@@ -522,15 +522,24 @@ def revise_if_verbatim(article,sources,data_context,urls):
                 'Avoid presenting voluntary standards as universal guarantees, saying rectification guarantees compatibility, '
                 'or making claims about all tile products without direct evidence. Explain practical value plainly in the first paragraph. '
                 'Maintain at least 500 substantive words. DATA:\n'+data_context+'\nARTICLE TO REWRITE:\n'+json.dumps(article,ensure_ascii=False))
-        answer=json_response(gemini(prompt,json_mode=True)[0],'originality rewrite')
-        if not isinstance(answer.get('article_html'),str) or not answer['article_html'].strip():
-            raise Stop('Originality rewrite omitted article_html; draft not created')
-        # The rewrite changes body only; validated original metadata remains intact.
-        revised={**article,'article_html':answer['article_html']}
-        validate_article(revised,urls)
-        originality_check(revised['article_html'],sources)
-        risky_wording_check(revised['article_html'])
-        return revised
+        for attempt in range(2):
+            answer=json_response(gemini(prompt,json_mode=True)[0],'originality rewrite')
+            if not isinstance(answer.get('article_html'),str) or not answer['article_html'].strip():
+                raise Stop('Originality rewrite omitted article_html; draft not created')
+            # The rewrite changes body only; validated original metadata remains intact.
+            revised={**article,'article_html':answer['article_html']}
+            validate_article(revised,urls)
+            try:
+                originality_check(revised['article_html'],sources)
+                risky_wording_check(revised['article_html'])
+                return revised
+            except Stop:
+                if attempt: raise
+                prompt += ('\nThe previous rewrite still failed. Rewrite these exact overlapping phrases: '
+                           +json.dumps(originality_matches(revised['article_html'],sources),ensure_ascii=False)
+                           +' and remove these flagged wording categories: '
+                           +json.dumps(risky_wording_categories(revised['article_html']))
+                           +'\nPREVIOUS REWRITE:\n'+json.dumps(revised,ensure_ascii=False))
     return article
 
 class EvidenceBlocks(HTMLParser):

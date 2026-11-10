@@ -303,7 +303,7 @@ class Tests(unittest.TestCase):
         with patch.object(e,'gemini',return_value=(json.dumps(article),{})) as model,patch('builtins.print'):
             with self.assertRaises(e.Stop): e.revise_if_verbatim(article,[{'text':passage}],'context',[])
             self.assertIn('one two three four five six seven eight nine ten eleven twelve thirteen fourteen',model.call_args.args[0])
-            self.assertEqual(model.call_count,1)
+            self.assertEqual(model.call_count,2)
     def test_rewrite_feedback_includes_wording_when_source_overlap_also_exists(self):
         json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen'
         article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+' This guarantees success. '+('word '*510)+'</p>'}
@@ -319,7 +319,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(e.revise_if_verbatim(article,[{'text':passage}],'context',[]),revised);self.assertEqual(model.call_count,1)
         with patch.object(e,'gemini',return_value=(json.dumps(article),{})) as model,patch('builtins.print'):
             with self.assertRaises(e.Stop):e.revise_if_verbatim(article,[{'text':passage}],'context',[])
-            self.assertEqual(model.call_count,1)
+            self.assertEqual(model.call_count,2)
     def test_originality_rewrite_keeps_existing_metadata(self):
         json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
         article={'title':'Original','seo_title':'Original SEO','meta_description':'Original description','slug':'original-slug','primary_keyword':'original keyword','article_html':'<p>'+passage+(' word'*510)+'</p>'}
