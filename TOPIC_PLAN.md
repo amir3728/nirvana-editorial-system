@@ -1,0 +1,9 @@
+# Editorial topic order
+
+The starter plan in `topic_plan.py` prioritizes five concepts visible in the product catalogue or calculator: finishes, dimensions, thickness, quantity calculations and packaging. It is an initial list, not proof that every important term on the site has been covered and not a keyword-volume ranking.
+
+A topic is complete only when a published WordPress post retains its exact topic marker, or a published legacy post has exactly the planned title. Drafts, rejected items and AI output do not advance the plan. A pre-existing article with different wording is not automatically classified as coverage; the existing duplicate check may stop and require a manual decision. Keep topic markers when editing posts. The system checks the marker after saving a draft and stops if it was removed. If a published post loses its marker, the plan can revisit the topic and the duplicate guard may stop it.
+
+Once the starter plan is complete, the existing model-based selection resumes, with a prompt to prioritize other unexplained site concepts and then practical buyer questions. Neither prompt nor lexical duplicate screening guarantees semantic completeness, search volume, rank or SEO results.
+
+Drafts remain on verification hold. This change does not enable GitHub Actions, scheduling, automatic publication or Rank Math metadata; it does not alter the Telegram approval safeguards. Human factual and SEO review remains necessary.

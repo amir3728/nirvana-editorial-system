@@ -1,0 +1,93 @@
+import unittest
+from unittest.mock import patch
+import editorial as e
+import topic_plan as plan
+
+
+def post(topic_id=None, title='Some topic', status='publish'):
+    body=plan.topic_marker(topic_id) if topic_id else ''
+    return {'status':status,'title':{'rendered':title},'content':{'rendered':body}}
+
+
+class TopicPlanTests(unittest.TestCase):
+    def test_first_topic_without_published_coverage(self):
+        self.assertEqual(plan.next_foundation([])['id'],plan.FOUNDATIONS[0]['id'])
+
+    def test_only_published_marker_advances_queue(self):
+        first=plan.FOUNDATIONS[0]['id']
+        self.assertEqual(plan.next_foundation([post(first,status='draft')])['id'],first)
+        self.assertEqual(plan.next_foundation([post(first)])['id'],plan.FOUNDATIONS[1]['id'])
+
+    def test_each_foundation_must_be_published_before_seo_phase(self):
+        posts=[post(x['id']) for x in plan.FOUNDATIONS]
+        self.assertIsNone(plan.next_foundation(posts))
+        for n,item in enumerate(plan.FOUNDATIONS):
+            self.assertEqual(plan.next_foundation(posts[:n])['id'],item['id'])
+
+    def test_exact_legacy_title_counts_but_partial_title_does_not(self):
+        first=plan.FOUNDATIONS[0]
+        self.assertEqual(plan.next_foundation([post(title=first['topic'])])['id'],plan.FOUNDATIONS[1]['id'])
+        self.assertEqual(plan.next_foundation([post(title='Matte tile')])['id'],first['id'])
+
+    def test_malformed_marker_cannot_count(self):
+        item=post();item['content']['rendered']='<!-- NIRVANA_TOPIC:tile-finishes-matte-glossy-extra -->'
+        self.assertEqual(plan.next_foundation([item])['id'],plan.FOUNDATIONS[0]['id'])
+        with self.assertRaises(ValueError): plan.topic_marker('bad -->')
+
+    def test_old_duplicate_guard_still_rejects_near_match(self):
+        with self.assertRaises(e.Stop):
+            e.reject_near_duplicate(plan.FOUNDATIONS[0]['topic'],[{'title':plan.FOUNDATIONS[0]['topic']}])
+
+    def test_generate_uses_first_topic_and_attaches_its_marker(self):
+        import json
+        article={'title':plan.FOUNDATIONS[0]['topic'],'seo_title':'Matte vs glossy tile finishes',
+                 'meta_description':'A comparison of tile finishes.','slug':'matte-vs-glossy',
+                 'primary_keyword':'matte vs glossy','article_html':'<p>'+('freshword '*510)+'</p>'}
+        assessment={'selected_indices':[0,1],'primary_indices':[0]}
+        responses=[assessment,article,article,article]
+        def fetch(url,limit=240000):
+            if 'duckduckgo.com' in url:
+                return url,'<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>',{}
+            if 'wp-json/nirvana/v1/tiles' in url:
+                return url,'[]',{}
+            return url,'<p>'+('substantive source text '*30)+'</p>',{}
+        with patch.object(e,'wp',return_value={'id':7}),patch.object(e,'wp_list',return_value=[]), \
+             patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'curated_candidates',return_value=[]), \
+             patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in responses]) as model, \
+             patch.object(e,'add_identity_context'),patch.object(e,'primary_candidates',return_value=[0]), \
+             patch.object(e,'verify_primary_identity'),patch.object(e,'revise_if_verbatim',side_effect=lambda a,*args:a), \
+             patch.object(e,'revise_unsupported_and_audit',side_effect=lambda a,*args:a), \
+             patch.object(e,'create_quality_hold') as create,patch.object(e,'choose_topic') as choose,patch('builtins.print'):
+            e.generate()
+            choose.assert_not_called()
+            self.assertEqual(model.call_count,4)
+            self.assertIn(plan.topic_marker(plan.FOUNDATIONS[0]['id']),create.call_args.args[1])
+
+    def test_missing_marker_after_save_stops_without_notification(self):
+        topic=plan.FOUNDATIONS[0]['id']
+        held={'id':3,'author':7,'status':'draft','title':{'raw':e.HOLD+'Tile finishes'},
+              'content':{'raw':'<p>Text</p><!-- '+e.MARKER+' -->'}}
+        polished={'title':'Tile finishes','meta_description':'Description','slug':'tile-finishes'}
+        content=held['content']['raw']+plan.topic_marker(topic)
+        with patch.object(e,'wp',return_value={'id':3}),patch.object(e,'current_post',return_value=held),patch.object(e,'send') as notify:
+            with self.assertRaisesRegex(e.Stop,'lost its topic marker'):
+                e.create_quality_hold(polished,content,7)
+            notify.assert_not_called()
+
+    def test_preserved_marker_allows_held_draft_notification(self):
+        topic=plan.FOUNDATIONS[0]['id']
+        content='<p>Text</p><!-- '+e.MARKER+' -->'+plan.topic_marker(topic)
+        held={'id':3,'author':7,'status':'draft','title':{'raw':e.HOLD+'Tile finishes'},'content':{'raw':content}}
+        polished={'title':'Tile finishes','meta_description':'Description','slug':'tile-finishes'}
+        with patch.object(e,'wp',return_value={'id':3}),patch.object(e,'current_post',return_value=held),patch.object(e,'send') as notify:
+            e.create_quality_hold(polished,content,7)
+            notify.assert_called_once()
+
+    def test_queries_are_two_nonempty_strings_and_markers_unique(self):
+        self.assertEqual(len({x['id'] for x in plan.FOUNDATIONS}),len(plan.FOUNDATIONS))
+        for item in plan.FOUNDATIONS:
+            self.assertEqual(len(item['queries']),2)
+            self.assertTrue(all(isinstance(q,str) and 3<=len(q)<=150 for q in item['queries']))
+            self.assertIn(item['id'],plan.topic_marker(item['id']))
+
+if __name__=='__main__': unittest.main()
