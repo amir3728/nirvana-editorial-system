@@ -12,9 +12,10 @@ on:
           - poll
           - setup-bridge
           - activate-bridge
+          - check-image
   schedule:
     - cron: '7,37 * * * *'
-    - cron: '17 6 * * 1'
+    - cron: '17 6 * * *'
 permissions:
   contents: read
 concurrency:
@@ -22,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editorial:
-    if: github.event_name == 'workflow_dispatch' || (vars.NIRVANA_AUTOMATION_ENABLED == 'true' && github.event.schedule == '17 6 * * 1') || (vars.NIRVANA_POLLING_ENABLED == 'true' && github.event.schedule == '7,37 * * * *')
+    if: github.event_name == 'workflow_dispatch' || (vars.NIRVANA_AUTOMATION_ENABLED == 'true' && github.event.schedule == '17 6 * * *') || (vars.NIRVANA_POLLING_ENABLED == 'true' && github.event.schedule == '7,37 * * * *')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -40,7 +41,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run safety tests
-        run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_practical_approval.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py test_bot_menu.py test_topic_plan.py test_wp_bridge_poll.py
+        run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_practical_approval.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py test_bot_menu.py test_topic_plan.py test_wp_bridge_poll.py test_catalogue_images.py
       - name: Test bridge security
         run: |
           php -l wp-telegram-bridge/nirvana-telegram-bridge.php
@@ -54,9 +55,9 @@ jobs:
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             mode="$OPERATION"
-          elif [ "$SCHEDULE" = "17 6 * * 1" ]; then
+          elif [ "$SCHEDULE" = "17 6 * * *" ]; then
             mode=generate
           else
             mode=poll
           fi
-          case "$mode" in generate|dry-run|poll) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; *) exit 1;; esac
+          case "$mode" in generate|dry-run|poll) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; *) exit 1;; esac

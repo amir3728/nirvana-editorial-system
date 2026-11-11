@@ -27,7 +27,7 @@ class BotMenuTests(unittest.TestCase):
         with patch.object(e,'send') as send,patch.object(e,'wp') as wp:
             e.menu_reply('calendar',7)
             text=send.call_args.args[0]
-            self.assertIn('دوشنبه',text);self.assertIn('۰۹:۴۷',text)
+            self.assertIn('هر روز',text);self.assertIn('۰۹:۴۷',text)
             self.assertIn('فقط با تأیید',text);wp.assert_not_called()
 
     def test_untrusted_sender_chat_group_and_commands_ignored(self):

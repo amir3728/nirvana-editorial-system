@@ -405,7 +405,7 @@ class Tests(unittest.TestCase):
             inventory=check.call_args.args[1]
             self.assertEqual([x['title'] for x in inventory],[e.HOLD+'Other topic'])
             wp.assert_called_once_with('/users/me?context=edit');send.assert_not_called()
-        with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=posts),patch.object(e,'send') as send,patch.object(e,'fetch_public') as fetch,patch('builtins.print'):
+        with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',return_value=[held,other,copy.deepcopy(other)]),patch.object(e,'send') as send,patch.object(e,'fetch_public') as fetch,patch('builtins.print'):
             e.generate(dry_run=False);send.assert_called_once();fetch.assert_not_called();wp.assert_called_once()
 
     def test_unsupported_article_revision_requires_full_reaudit(self):
