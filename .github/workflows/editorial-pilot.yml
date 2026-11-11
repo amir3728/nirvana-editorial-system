@@ -55,7 +55,7 @@ jobs:
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             mode="$OPERATION"
-          elif [ "$SCHEDULE" = "17 6 * * 1" ]; then
+          elif [ "$SCHEDULE" = "17 6 * * *" ]; then
             mode=generate
           else
             mode=poll
