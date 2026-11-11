@@ -2,6 +2,7 @@ import copy, os, sys, unittest
 from unittest.mock import patch
 sys.path.insert(0, __import__('os').path.dirname(__file__))
 import editorial as e
+from test_topic_plan import TopicPlanTests  # Run the topic-plan tests in existing CI.
 
 POST={'id':13,'author':7,'status':'draft','title':{'raw':'Tile guidance'},'content':{'raw':'<p>Useful.</p><!-- '+e.MARKER+' -->'},'slug':'tile-guidance','excerpt':{'raw':'A guide'},'featured_media':0,'categories':[],'tags':[]}
 
@@ -93,6 +94,22 @@ class Tests(unittest.TestCase):
             with patch.object(e,'urlopen',side_effect=err):
                 with self.assertRaises(e.Stop) as caught: e.api('https://openrouter.ai/api/v1/chat/completions',{})
             self.assertEqual(str(caught.exception),'OpenRouter returned HTTP 400')
+    def test_groq_retries_only_json_validation_failure_without_logging_body(self):
+        import io, json
+        from urllib.error import HTTPError
+        body={'error':{'code':'json_validate_failed','failed_generation':'private-generated-text'}}
+        err=HTTPError('https://api.groq.com/openai/v1/chat/completions',400,'Bad Request',{},io.BytesIO(json.dumps(body).encode()))
+        result={'choices':[{'finish_reason':'stop','message':{'content':'{"ok":true}'}}]}
+        response=__import__('unittest').mock.MagicMock();response.__enter__.return_value=io.BytesIO(json.dumps(result).encode())
+        with patch.dict(os.environ,{'GROQ_API_KEY':'test-placeholder'}),patch.object(e,'urlopen',side_effect=[err,response]) as network,patch('builtins.print') as output:
+            self.assertEqual(e.groq_model('private-prompt',json_mode=True)[0],'{"ok":true}')
+            self.assertEqual(network.call_count,2)
+            self.assertNotIn('private-generated-text',str(output.call_args_list))
+        err=HTTPError('https://api.groq.com/openai/v1/chat/completions',400,'Bad Request',{},io.BytesIO(b'{"error":{"code":"untrusted-secret"}}'))
+        with patch.dict(os.environ,{'GROQ_API_KEY':'test-placeholder'}),patch.object(e,'urlopen',side_effect=err) as network:
+            with self.assertRaises(e.Stop) as caught: e.groq_model('private-prompt',json_mode=True)
+            self.assertEqual(network.call_count,1); self.assertNotIn('untrusted-secret',str(caught.exception))
+
     def test_backup_usage_logs_only_bounded_numeric_metadata(self):
         response={'usage':{'prompt_tokens':123,'completion_tokens':456,'completion_tokens_details':{'reasoning_tokens':400},'secret':'never-log-me'},'choices':[{'finish_reason':'length','message':{'content':'private-generated-text'}}]}
         with patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-placeholder'}),patch.object(e,'api',return_value=(response,{})),patch('builtins.print') as output:
@@ -135,10 +152,15 @@ class Tests(unittest.TestCase):
         p=copy.deepcopy(POST); p['author']=9
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=p),patch.object(e,'wp') as write,patch.object(e,'send'):
             e.callback(callback('a',post=p),7); write.assert_not_called()
-    def test_legacy_approval_and_rejection_are_disabled(self):
-        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post') as read,patch.object(e,'wp') as write,patch.object(e,'send') as send,patch.object(e,'telegram'):
-            e.callback(callback('a'),7);e.callback(callback('r'),7)
-            read.assert_not_called();write.assert_not_called();self.assertEqual(send.call_count,2)
+    def test_old_rejection_button_is_disabled(self):
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=POST),patch.object(e,'wp') as write,patch.object(e,'send'),patch.object(e,'telegram'):
+            e.callback(callback('r'),7)
+            write.assert_not_called()
+    def test_old_approval_button_never_publishes(self):
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post') as post,patch.object(e,'wp') as write,patch.object(e,'send') as send,patch.object(e,'telegram'):
+            e.callback(callback('a'),7)
+            post.assert_not_called(); write.assert_not_called()
+            self.assertIn('غیرفعال',send.call_args.args[0])
     def test_evidence_blocks_cover_headings_paragraphs_and_cells(self):
         parser=e.EvidenceBlocks(); parser.feed('<h2>Topic</h2><p>A <strong>fact</strong>.</p><ul><li>Detail</li></ul><table><tr><td>Cell</td></tr></table>')
         self.assertEqual([b['text'] for b in parser.blocks],['Topic','A fact .','Detail','Cell'])
@@ -297,7 +319,7 @@ class Tests(unittest.TestCase):
         with patch.object(e,'gemini',return_value=(json.dumps(article),{})) as model,patch('builtins.print'):
             with self.assertRaises(e.Stop): e.revise_if_verbatim(article,[{'text':passage}],'context',[])
             self.assertIn('one two three four five six seven eight nine ten eleven twelve thirteen fourteen',model.call_args.args[0])
-            self.assertEqual(model.call_count,1)
+            self.assertEqual(model.call_count,2)
     def test_rewrite_feedback_includes_wording_when_source_overlap_also_exists(self):
         json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen'
         article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+' This guarantees success. '+('word '*510)+'</p>'}
@@ -313,7 +335,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(e.revise_if_verbatim(article,[{'text':passage}],'context',[]),revised);self.assertEqual(model.call_count,1)
         with patch.object(e,'gemini',return_value=(json.dumps(article),{})) as model,patch('builtins.print'):
             with self.assertRaises(e.Stop):e.revise_if_verbatim(article,[{'text':passage}],'context',[])
-            self.assertEqual(model.call_count,1)
+            self.assertEqual(model.call_count,2)
     def test_originality_rewrite_keeps_existing_metadata(self):
         json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
         article={'title':'Original','seo_title':'Original SEO','meta_description':'Original description','slug':'original-slug','primary_keyword':'original keyword','article_html':'<p>'+passage+(' word'*510)+'</p>'}
@@ -354,7 +376,7 @@ class Tests(unittest.TestCase):
             if 'duckduckgo.com' in url: return url, '<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>', {}
             if 'wp-json/nirvana/v1/tiles' in url:return url,'[]',{}
             return url,'<p>'+('substantive source text '*30)+'</p>',{}
-        with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',return_value=[]),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(json.dumps(a),{}) for a in answers]) as model,patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
+        with patch.object(e,'trusted_research_url',return_value=True),patch.object(e,'next_foundation',return_value=None),patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',return_value=[]),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(json.dumps(a),{}) for a in answers]) as model,patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
             with self.assertRaisesRegex(e.Stop,'drifted'): e.generate(dry_run=True)
             self.assertEqual(model.call_count,4);create.assert_not_called();send.assert_not_called()
     def test_dry_run_bypasses_held_draft_without_writing_or_sending(self):
@@ -367,9 +389,25 @@ class Tests(unittest.TestCase):
             if 'wp-json/nirvana/v1/tiles' in url: return url,'[]',{}
             return url, '<p>'+('substantive source text '*30)+'</p>', {}
         def list_posts(kind,status='publish',author=None): return [held] if status=='draft' else []
-        with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=list_posts),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(__import__('json').dumps(a),{}) for a in answers]),patch.object(e,'audit_article_evidence'),patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
+        with patch.object(e,'trusted_research_url',return_value=True),patch.object(e,'next_foundation',return_value=None),patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=list_posts),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(__import__('json').dumps(a),{}) for a in answers]),patch.object(e,'audit_article_evidence'),patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
             e.generate(dry_run=True)
             create.assert_not_called(); send.assert_not_called(); wp.assert_called_once_with('/users/me?context=edit')
+    def test_readonly_dry_run_only_excludes_same_marked_held_topic(self):
+        import topic_plan as plan
+        foundation=plan.FOUNDATIONS[0]
+        held=copy.deepcopy(POST);held['title']['raw']=e.HOLD+foundation['topic'];held['content']['raw']+='\n'+plan.topic_marker(foundation['id'])
+        other=copy.deepcopy(POST);other['title']['raw']=e.HOLD+'Other topic'
+        def fetch(url,limit=240000):
+            return (url,'[]' if 'wp-json/nirvana/v1/tiles' in url else '<p>Blog available</p>',{})
+        def posts(kind,status='publish',author=None):return [held,other] if status=='draft' else []
+        with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=posts),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'reject_near_duplicate',side_effect=e.Stop('test stop')) as check,patch.object(e,'send') as send,patch('builtins.print'):
+            with self.assertRaises(e.Stop):e.generate(dry_run=True)
+            inventory=check.call_args.args[1]
+            self.assertEqual([x['title'] for x in inventory],[e.HOLD+'Other topic'])
+            wp.assert_called_once_with('/users/me?context=edit');send.assert_not_called()
+        with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=posts),patch.object(e,'send') as send,patch.object(e,'fetch_public') as fetch,patch('builtins.print'):
+            e.generate(dry_run=False);send.assert_called_once();fetch.assert_not_called();wp.assert_called_once()
+
     def test_unsupported_article_revision_requires_full_reaudit(self):
         json=__import__('json'); article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','article_html':'<p>'+('oldword '*510)+'</p>'}
         revised={**article,'article_html':'<p>'+('newword '*510)+'</p>'}
@@ -380,6 +418,54 @@ class Tests(unittest.TestCase):
         with patch.object(e,'audit_article_evidence',side_effect=[issue,issue]) as audit,patch.object(e,'gemini',return_value=(json.dumps(revised),{})),patch('builtins.print'):
             with self.assertRaises(e.Stop):e.revise_unsupported_and_audit(article,[],[],'context',[])
             self.assertEqual(audit.call_count,2)
+    def test_evidence_revision_rechecks_wording_before_reaudit(self):
+        json=__import__('json')
+        article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','article_html':'<p>'+('oldword '*510)+'</p>'}
+        risky={**article,'article_html':'<p>perfect '+('newword '*510)+'</p>'}
+        cleaned={**article,'article_html':'<p>appropriate '+('newword '*510)+'</p>'}
+        issue=e.UnverifiedClaims({'blocks':[{'id':0,'verdict':'unsupported'}]},[{'id':0,'text':'old claim'}])
+        with patch.object(e,'audit_article_evidence',side_effect=[issue,None]) as audit,patch.object(e,'gemini',return_value=(json.dumps(risky),{})),patch.object(e,'revise_if_verbatim',return_value=cleaned) as rewrite,patch('builtins.print'):
+            result=e.revise_unsupported_and_audit(article,[],[],'context',[])
+            self.assertEqual(result,cleaned); self.assertEqual(rewrite.call_args.args[0],risky)
+            self.assertEqual(audit.call_args_list[-1].args[0],cleaned['article_html'])
+
+    def test_short_expansion_still_requires_strict_html_validation(self):
+        import json
+        article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test','primary_keyword':'test','article_html':'<p>'+('a '*400)+'</p>'}
+        extra='<h2>More</h2><p>'+('b '*110)+'</p>'
+        with patch.object(e,'gemini',return_value=(json.dumps({'article_html_extra':extra}),{})) as model:
+            expanded=e.expand_short_article(article,'context'); e.validate_article(expanded,[])
+            self.assertEqual(expanded['title'],article['title']);model.assert_called_once()
+        with patch.object(e,'gemini',return_value=(json.dumps({'article_html_extra':'<script>'+('b '*110)+'</script>'}),{})):
+            with self.assertRaises(e.Stop): e.validate_article(e.expand_short_article(article,'context'),[])
+        with patch.object(e,'gemini') as model:
+            self.assertEqual(e.expand_short_article(expanded,'context'),expanded);model.assert_not_called()
+
+    def test_fixed_marketing_cliche_is_softened_without_skipping_other_checks(self):
+        article={'article_html':'<p>Find the perfect match.</p>'}
+        with patch.object(e,'gemini') as model:
+            result=e.revise_if_verbatim(article,[],'context',[])
+            self.assertEqual(result['article_html'],'<p>Find a suitable option.</p>')
+            model.assert_not_called()
+        risky={'article_html':'<p>These tiles are perfect for every project.</p>'}
+        with patch.object(e,'gemini',side_effect=e.Stop('blocked')) as model:
+            with self.assertRaises(e.Stop):e.revise_if_verbatim(risky,[],'context',[])
+            model.assert_called_once()
+
+    def test_evidence_revision_repairs_bad_markup_once_then_reaudits(self):
+        json=__import__('json')
+        article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','article_html':'<p>'+('oldword '*510)+'</p>'}
+        broken='<section>'+('newword '*510)+'</section>'
+        corrected='<p>'+('newword '*510)+'</p>'
+        issue=e.UnverifiedClaims({'blocks':[{'id':0,'verdict':'unsupported'}]},[{'id':0,'text':'old claim'}])
+        with patch.object(e,'audit_article_evidence',side_effect=[issue,None]) as audit,patch.object(e,'gemini',side_effect=[(json.dumps({'article_html':broken}),{}),(json.dumps({'article_html':corrected}),{})]) as model,patch('builtins.print'):
+            self.assertEqual(e.revise_unsupported_and_audit(article,[],[],'context',[])['article_html'],corrected)
+            self.assertEqual(model.call_count,2);self.assertEqual(audit.call_count,2)
+            self.assertIn('old claim',model.call_args.args[0])
+        with patch.object(e,'audit_article_evidence',side_effect=[issue,None]),patch.object(e,'gemini',return_value=(json.dumps({'article_html':broken}),{})) as model,patch('builtins.print'):
+            with self.assertRaises(e.Stop): e.revise_unsupported_and_audit(article,[],[],'context',[])
+            self.assertEqual(model.call_count,2)
+
     def test_new_draft_is_held_and_no_approval_keyboard_is_sent(self):
         p=copy.deepcopy(POST); p['title']['raw']=e.HOLD+'Tile guidance'
         polished={'title':'Tile guidance','meta_description':'desc','slug':'tile-guidance'}
@@ -394,6 +480,16 @@ class Tests(unittest.TestCase):
         with patch.object(e,'wp',return_value={'id':13}),patch.object(e,'current_post',return_value=POST),patch.object(e,'send') as notify:
             with self.assertRaises(e.Stop): e.create_quality_hold(polished,'text',7)
             notify.assert_not_called()
+    def test_quote_apostrophe_restoration_uses_actual_contiguous_source(self):
+        source={'text':'Crossville’s unpolished tile features a natural matte surface.'}
+        row={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':"Crossville's unpolished tile features a natural matte surface."}]}]}
+        fixed=e.restore_quote_apostrophes(row,[source])
+        self.assertEqual(fixed['blocks'][0]['evidence'][0]['quote'],source['text'])
+        e.verify_evidence_audit([{'id':0}], [source],fixed)
+        bad=copy.deepcopy(row);bad['blocks'][0]['evidence'][0]['quote']="Crossville's unpolished tile always features a matte surface."
+        restored=e.restore_quote_apostrophes(bad,[source])
+        with self.assertRaises(e.Stop):e.verify_evidence_audit([{'id':0}],[source],restored)
+
     def test_invalid_quote_gets_one_bounded_exact_repair(self):
         source={'text':'The source contains a complete and verifiable passage about the topic.'}
         bad={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':'This fabricated evidence is not in the source text.'}]}]}
@@ -405,6 +501,21 @@ class Tests(unittest.TestCase):
         with patch.object(e,'gemini',side_effect=[(json.dumps(bad),{}),(json.dumps(changed),{})]) as model,patch('builtins.print'):
             with self.assertRaises(e.Stop): e.audit_article_evidence('<p>A claim.</p>',[source])
             self.assertEqual(model.call_count,2)
+    def test_quote_repair_is_targeted_and_can_downgrade_only(self):
+        json=__import__('json')
+        source={'text':'The source contains a complete and verifiable passage about the topic.'}
+        bad={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':source['text']}]},
+                       {'id':1,'verdict':'supported','evidence':[{'source_index':0,'quote':'A fabricated quotation that does not exist in source.'}]}]}
+        repaired={'blocks':[{'id':1,'verdict':'unsupported','evidence':[]}]}
+        with patch.object(e,'gemini',side_effect=[(json.dumps(bad),{}),(json.dumps(repaired),{})]) as model,patch('builtins.print'):
+            with self.assertRaises(e.UnverifiedClaims) as issue: e.audit_article_evidence('<p>First claim. Second claim.</p>',[source])
+            self.assertEqual(issue.exception.audit['blocks'][0],bad['blocks'][0])
+            self.assertEqual(issue.exception.audit['blocks'][1]['verdict'],'unsupported')
+            self.assertEqual(model.call_count,2)
+        altered={'blocks':[{'id':0,'verdict':'nonfactual','evidence':[]},{'id':1,'verdict':'supported','evidence':[{'source_index':0,'quote':source['text']}]}]}
+        with patch.object(e,'gemini',side_effect=[(json.dumps(bad),{}),(json.dumps(altered),{})]),patch('builtins.print'):
+            with self.assertRaises(e.Stop): e.audit_article_evidence('<p>First claim. Second claim.</p>',[source])
+
     def test_quote_repair_never_retries_unsupported_verdict(self):
         json=__import__('json')
         bad={'blocks':[{'id':0,'verdict':'supported','evidence':[{'source_index':0,'quote':'A fabricated evidence quotation that does not exist.'}]},{'id':1,'verdict':'unsupported','evidence':[]}]}
