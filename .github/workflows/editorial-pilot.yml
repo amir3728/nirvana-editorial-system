@@ -31,12 +31,16 @@ jobs:
       WORDPRESS_APP_PASSWORD: ${{ secrets.WORDPRESS_APP_PASSWORD }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+      NIRVANA_WEBHOOK_QUEUE_URL: ${{ vars.NIRVANA_WEBHOOK_QUEUE_URL }}
+      NIRVANA_WEBHOOK_POLL_SECRET: ${{ secrets.NIRVANA_WEBHOOK_POLL_SECRET }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Run safety tests
-        run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_practical_approval.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py test_bot_menu.py test_topic_plan.py
+        run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_practical_approval.py test_webhook_queue.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py test_bot_menu.py test_topic_plan.py
+      - name: Test webhook receiver
+        run: node --test test_telegram_webhook.mjs
       - name: Generate draft or process decisions
         env:
           NIRVANA_SIMPLE_QA: "true"
