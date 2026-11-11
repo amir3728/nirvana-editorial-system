@@ -13,6 +13,7 @@ on:
           - setup-bridge
           - activate-bridge
           - check-image
+          - resend-reviews
   schedule:
     - cron: '7,37 * * * *'
     - cron: '17 6 * * *'
@@ -60,4 +61,4 @@ jobs:
           else
             mode=poll
           fi
-          case "$mode" in generate|dry-run|poll) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; *) exit 1;; esac
+          case "$mode" in generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; *) exit 1;; esac
