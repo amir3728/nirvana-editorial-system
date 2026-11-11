@@ -89,6 +89,9 @@ class TopicPlanTests(unittest.TestCase):
                     'https://crossville.com@evil.example/test'):
             self.assertFalse(e.trusted_research_url(url),url)
         self.assertGreaterEqual(len(e.curated_candidates(plan.FOUNDATIONS[0]['topic'])),2)
+        size_urls={u for u,_ in e.curated_candidates(plan.FOUNDATIONS[1]['topic'])}
+        self.assertIn('https://www.crossville.com/learn/tile-basics/sizes-uniformity/',size_urls)
+        self.assertIn('https://www.tileletter.com/tolerances-for-tile/',size_urls)
 
     def test_free_generation_uses_specific_free_model_with_reasoning_disabled(self):
         import os

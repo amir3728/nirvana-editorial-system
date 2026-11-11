@@ -886,11 +886,12 @@ def topic_excerpt(text, topic, limit=5500):
 # Optional, topic-matched starting points, not substitutes for relevance/identity checks.
 # Extend this small directory as more first-party technical sources are verified.
 CURATED_SOURCES=(
+    ('https://www.crossville.com/learn/tile-basics/sizes-uniformity/', 'Crossville: tile sizes and uniformity', {'size','format','dimension'}, 'https://www.crossville.com/company/our-story/'),
     ('https://www.crossville.com/learn/tile-basics/finishes-coatings', 'Crossville: tile finishes', {'matte','glossy','finish'}, 'https://www.crossville.com/company/our-story/'),
     ('https://www.marazziusa.com/tile-passport/articles/matte-vs-glossy-tile-when-and-where-to-use-each-finish', 'Marazzi: matte and glossy finishes', {'matte','glossy','finish'}, 'https://www.marazziusa.com/our-history'),
     ('https://www.crossville.com/tile-tech/understanding-the-difference-between-rectified-and-calibrated-porcelain-tile/', 'Crossville: rectified and calibrated tile', {'rectified','calibrated','caliber'}, 'https://www.crossville.com/company/our-story/'),
     ('https://www.marazziusa.com/style-and-design/resources/faqs', 'Marazzi: shade and caliber', {'shade','caliber','variation','batch'}, 'https://www.marazziusa.com/our-history'),
-    ('https://www.tileletter.com/tolerances-for-tile/', 'TileLetter: tile tolerances', {'rectified','calibrated','caliber','tolerance'}, ''),
+    ('https://www.tileletter.com/tolerances-for-tile/', 'TileLetter: tile tolerances', {'rectified','calibrated','caliber','tolerance','size','dimension'}, ''),
 )
 
 # Restrict external research to a small independently checked publisher list.
