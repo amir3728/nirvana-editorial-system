@@ -1301,7 +1301,9 @@ def practical_claim_guard(article_html):
     text=plain(article_html)
     patterns=(r'\bANSI\s*[A-Z]?\s*\d',r'\bISO\s*\d',r'(?:[±+−-]\s*)?\d+(?:[.,]\d+)?\s*%',
               r'\b\d+\s*/\s*\d+\s*(?:inch|in\b|mm)',
-              r'\b(?:minimum|maximum)\s+(?:grout\s+)?(?:joint|grout)\s+(?:of\s+)?\d')
+              r'\b(?:minimum|maximum)\s+(?:grout\s+)?(?:joint|grout)\s+(?:of\s+)?\d',
+              r'\b(?:more|perfectly|fully)\s+level\s+(?:subfloor|substrate|surface)\b',
+              r'\bunlike\s+(?:solid\s+)?slabs?\b[^.]{0,100}\b(?:fixed|uniform|identical)\b')
     if any(re.search(p,text,re.I) for p in patterns):
         raise Stop('Unsupported numerical standard or installation specification; draft not created')
     # Product mentions may link to the catalogue but must not assert a product's
@@ -1321,7 +1323,7 @@ def repair_practical_claims(article,sources,context,urls):
         print('Practical QA: removing risky numerical and product-specific claims.',flush=True)
     prompt=(STYLE_RULES+" Rewrite the complete article to remove all numeric percentages, numerical standard codes, "
             "numerical grout-joint or tolerance specifications, and all claims about specific products' "
-            "performance, thickness or suitability. Do not add such claims in any form. Keep neutral links "
+            "performance, thickness or suitability. Remove assertions that a more level substrate is generally required or that slabs have fixed uniform dimensions. Distinguish flatness from levelness. Do not add such claims in any form. Keep neutral links "
             "to relevant Nirvana pages. Use only exact allowed links, balanced p, h2, h3, ul, ol, li, "
             "strong, em and a tags, no other attributes except href. Keep at least 300 useful words, "
             "but do not pad or repeat. Use only supplied source material; do not introduce facts. "
