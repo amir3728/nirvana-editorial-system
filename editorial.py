@@ -1310,8 +1310,8 @@ def practical_claim_guard(article_html):
     for paragraph in re.findall(r'<(?:p|li)>[\s\S]*?</(?:p|li)>',article_html,re.I):
         if re.search(r'href=["\']https://nirvanaport\.com/tiles/',paragraph,re.I):
             t=plain(paragraph)
-            if re.search(r'\b(?:stiffness|stiffer|rigidity|lighter|heavier|wall applications?|floor applications?|suitable for|ideal for|designed for)\b',t,re.I):
-                raise Stop('Unverified product suitability claim; draft not created')
+            if re.search(r'\b(?:stiffness|stiffer|rigidity|lighter|heavier|wall applications?|floor applications?|suitable for|ideal for|designed for|structural support|flexing)\b',t,re.I):
+                raise Stop('Unverified product suitability or dimension claim; draft not created')
 
 
 def repair_practical_claims(article,sources,context,urls):
@@ -1322,7 +1322,7 @@ def repair_practical_claims(article,sources,context,urls):
         print('Practical QA: removing risky numerical and product-specific claims.',flush=True)
     prompt=(STYLE_RULES+" Rewrite the complete article to remove all numeric percentages, numerical standard codes, "
             "numerical grout-joint or tolerance specifications, and all claims about specific products' "
-            "performance, thickness or suitability. Remove assertions that a more level substrate is generally required or that slabs have fixed uniform dimensions. Distinguish flatness from levelness. Do not add such claims in any form. Keep neutral links "
+            "performance, thickness, dimensions or suitability. Never infer structural support needs from thickness or format alone. Remove assertions that a more level substrate is generally required or that slabs have fixed uniform dimensions. Distinguish flatness from levelness. Do not add such claims in any form. Keep neutral links "
             "to relevant Nirvana pages. Use only exact allowed links, balanced p, h2, h3, ul, ol, li, "
             "strong, em and a tags, no other attributes except href. Keep at least 300 useful words, "
             "but do not pad or repeat. Use only supplied source material; do not introduce facts. "
@@ -1352,7 +1352,8 @@ def catalogue_image(article, tiles):
             if not parsed or parsed.scheme!='https' or parsed.netloc!='nirvanaport.com' or not parsed.path.startswith('/wp-content/uploads/') or not parsed.path.lower().endswith('-render.webp') or parsed.query or parsed.fragment: continue
             if type(g.get('width'))!=int or type(g.get('height'))!=int or min(g['width'],g['height'])<800: continue
             candidates.append({'url':url,'page':page,'name':name[:120], 'width':g['width'],'height':g['height'], 'linked':page in article['article_html']})
-    candidates.sort(key=lambda x:not x['linked'])
+    seed=str(article.get('title',''))
+    candidates.sort(key=lambda x:(not x['linked'],hashlib.sha256((seed+'|'+x['url']).encode()).hexdigest()))
     for img in candidates:
         basename=img['url'].rsplit('/',1)[-1][:-5]
         try: rows=wp('/media?per_page=30&search='+quote(basename))
