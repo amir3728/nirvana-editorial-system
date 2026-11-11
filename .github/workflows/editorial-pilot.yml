@@ -9,7 +9,6 @@ on:
         options:
           - generate
           - dry-run
-          - contextual-preview-once
           - poll
   schedule:
     - cron: '7,37 * * * *'
@@ -51,8 +50,4 @@ jobs:
           else
             mode=poll
           fi
-          case "$mode" in
-            generate|dry-run|poll) python3 editorial.py "$mode";;
-            contextual-preview-once) python3 -m unittest -q test_one_time_contextual_preview.py && python3 one_time_contextual_preview.py;;
-            *) exit 1;;
-          esac
+          case "$mode" in generate|dry-run|poll) python3 editorial.py "$mode";; *) exit 1;; esac
