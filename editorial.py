@@ -35,6 +35,10 @@ STYLE_RULES = (
     "about architects, procurement, importance, or risk management. "
     "Then introduce and define the subject, followed gradually by mechanisms, terminology, "
     "materials and technical standards. Define unfamiliar terms at first use. "
+    "For practical QA, avoid numerical tolerances, grout-joint minimums, numerical technical "
+    "standards and any product-specific performance, thickness or suitability claims: link "
+    "to Nirvana products only as examples to explore, never attribute characteristics or uses "
+    "to them unless explicitly documented in the supplied catalogue excerpt. "
     "Use short concrete explanations and supported examples. For matte versus glossy finishes, "
     "do not infer slip resistance, wet-floor suitability, scratch resistance, cleaning frequency, "
     "or performance from finish alone. Do not claim matte always has more traction, that glossy "
@@ -385,15 +389,20 @@ def digest_inventory(rows):
 
 def wait_for_review(post, extra=''):
     if title(post).startswith(HOLD): raise Stop('Draft held for source verification; do not approve')
-    if post.get('status') != 'draft': raise Stop('Review target is not a draft')
+    if post.get('status') != 'draft' or title(post).startswith(REJECTED) or SOURCE_NOTE not in raw(post):
+        raise Stop('Review target is not an eligible draft')
     pid=post.get('id')
     if type(pid)!=int or pid<=0: raise Stop('Invalid review target')
     preview=SITE+'/?p='+str(pid)+'&preview=true'
-    msg=('📝 پیش‌نویس برای بررسی\n\n'+plain(title(post))+
+    sig=fingerprint(post)
+    msg=('📝 مقاله آماده بررسی است\n\n'+plain(title(post))+
          '\n\nپیش‌نمایش کامل (نیازمند ورود به وردپرس):\n'+preview+'\n\n'+extra+
-         '\n\nانتشار و رد از طریق ربات فعلاً غیرفعال است. متن و منابع و فیلدهای Rank Math '
-         'باید جداگانه بررسی شوند؛ این پیام تأیید انتشار نیست.')
-    send(msg,menu_keyboard())
+         '\n\nمنابع در انتهای مقاله آمده‌اند؛ بررسی با هوش مصنوعی است و ممکن است خطا داشته باشد. '
+         'در صورت ویرایش، برای گرفتن دکمه جدید /review را بفرست. '
+         'فیلدهای جداگانه Rank Math در بررسی تغییرات دکمه نیستند.')
+    keyboard=[[{'text':'✅ تأیید و انتشار','callback_data':f'p:{pid}:{sig}'},
+               {'text':'❌ رد','callback_data':f'x:{pid}:{sig}'}]]+menu_keyboard()
+    send(msg,keyboard)
 
 def menu_keyboard():
     """Read-only navigation; never attach an approval action to a menu."""
@@ -416,7 +425,7 @@ def menu_reply(action, uid):
         send('🗓 تقویم پیشنهادی تحریریه\n\n'
              'آماده‌سازی: هر دوشنبه ساعت ۰۹:۴۷ به وقت تهران.\n'
              'دریافت فرمان‌های تلگرام: حدود هر ۳۰ دقیقه، با احتمال تأخیر گیت‌هاب.\n\n'
-             'برنامه تولید و تأیید انتشار هنوز فعال نشده است؛ این تقویم فقط برنامه پیشنهادی است.',
+             'مقاله ابتدا برای بررسی به تلگرام فرستاده می‌شود و فقط با تأیید تو منتشر می‌شود.',
              menu_keyboard())
         return
     if action=='help':
@@ -425,7 +434,7 @@ def menu_reply(action, uid):
              '/drafts — فهرست و لینک ویرایش پیش‌نویس‌ها\n'
              '/checklist — چک‌لیست بررسی محتوا و سئو\n'
              '/calendar — برنامه پیشنهادی تحریریه\n\n'
-             'این ابزارها فقط اطلاعات نشان می‌دهند؛ انتشار یا تغییر وضعیت نمی‌دهند. '
+             'این گزینه‌های منو اطلاعات را نشان می‌دهند؛ دکمه تأیید هر مقاله جداگانه ارسال می‌شود. '
              'پاسخ‌ها فقط هنگام اجرای پردازش پیام‌های ربات ارسال می‌شوند.',
              menu_keyboard())
         return
@@ -488,6 +497,7 @@ def handle_bot_message(msg, uid):
         drafts=own_drafts(uid)
         pending=[p for p in drafts if not title(p).startswith(REJECTED)]
         if pending and title(pending[0]).startswith(HOLD): send('🟡 این پیش‌نویس هنوز در انتظار بررسی منابع است و دکمه انتشار ندارد.')
+        elif pending and SOURCE_NOTE not in raw(pending[0]): send('⚠️ این پیش‌نویس قدیمی آماده تأیید با ربات نیست؛ باید جداگانه بررسی شود.',menu_keyboard())
         elif pending: wait_for_review(pending[0],'نسخه فعلی برای بازبینی دوباره ارسال شد.')
         else: send('در حال حاضر پیش‌نویس این سیستم در انتظار بررسی نیست.')
 
@@ -1260,6 +1270,7 @@ def _generate_impl(dry_run=False):
                           'text':t['description']}
                          for t in internal_products if t['description']]
     if os.environ.get('NIRVANA_SIMPLE_QA') == 'true':
+        practical_claim_guard(polished['article_html'])
         # The user chose a practical two-source and model-editor review instead
         # of requiring a sentence-by-sentence audit. This is not fact proof.
         print('Practical QA: source selection and model editorial review; no per-claim proof.',flush=True)
@@ -1275,8 +1286,43 @@ def _generate_impl(dry_run=False):
         print('DRY RUN OUTPUT:',json.dumps({'article':polished,'sources':sources},ensure_ascii=False),flush=True)
         print('Dry run finished; no post created or message sent.')
         return
-    create_quality_hold(polished,content,uid)
-    print('Draft created on hold for independent editorial review; approval not sent.')
+    if os.environ.get('NIRVANA_SIMPLE_QA') == 'true':
+        create_review_draft(polished,content,uid)
+    else:
+        create_quality_hold(polished,content,uid)
+        print('Draft created on hold for independent editorial review; approval not sent.')
+
+def practical_claim_guard(article_html):
+    """Avoid fragile numerical claims under the lightweight review mode."""
+    text=plain(article_html)
+    patterns=(r'\bANSI\s*[A-Z]?\s*\d',r'\bISO\s*\d',r'(?:[±+−-]\s*)?\d+(?:[.,]\d+)?\s*%',
+              r'\b\d+\s*/\s*\d+\s*(?:inch|in\b|mm)',
+              r'\b(?:minimum|maximum)\s+(?:grout\s+)?(?:joint|grout)\s+(?:of\s+)?\d')
+    if any(re.search(p,text,re.I) for p in patterns):
+        raise Stop('Unsupported numerical standard or installation specification; draft not created')
+    # Product mentions may link to the catalogue but must not assert a product's
+    # performance or recommended use from a thin catalogue snippet.
+    for paragraph in re.findall(r'<(?:p|li)>[\s\S]*?</(?:p|li)>',article_html,re.I):
+        if re.search(r'href=["\']https://nirvanaport\.com/tiles/',paragraph,re.I):
+            t=plain(paragraph)
+            if re.search(r'\b(?:stiffness|stiffer|rigidity|lighter|heavier|wall applications?|floor applications?|suitable for|ideal for|designed for)\b',t,re.I):
+                raise Stop('Unverified product suitability claim; draft not created')
+
+
+def create_review_draft(polished,content,uid):
+    """Save a draft only, then send its actual saved version for approval."""
+    if SOURCE_NOTE not in content or MARKER not in content: raise Stop('Missing required review marker')
+    post=wp('/posts',{'title':polished['title'],'content':content,'excerpt':polished['meta_description'],
+                      'slug':polished['slug'],'status':'draft'},'POST')
+    post=current_post(post['id'])
+    if not is_ours(post,uid) or post.get('status')!='draft' or title(post).startswith((HOLD,REJECTED)):
+        raise Stop('Saved draft could not be verified; inspect WordPress')
+    if SOURCE_NOTE not in raw(post): raise Stop('Saved draft lost source note; inspect WordPress')
+    for item in re.findall(r'<!--\s*NIRVANA_TOPIC:([a-z0-9]+(?:-[a-z0-9]+)*)\s*-->',content):
+        if topic_marker(item) not in raw(post): raise Stop('Saved draft lost topic marker; inspect WordPress')
+    wait_for_review(post)
+    print('Draft sent for explicit Telegram review; not published.')
+
 
 def callback(cb, uid):
     sender=cb.get('from',{}).get('id'); msg=cb.get('message',{}); chat=msg.get('chat',{})
@@ -1287,6 +1333,29 @@ def callback(cb, uid):
         menu_reply(data.split(':',1)[1],uid)
         try: telegram('answerCallbackQuery',{'callback_query_id':cb['id']})
         except Stop: pass
+        return
+    decision=re.fullmatch(r'([px]):([1-9][0-9]*):([0-9a-f]{16})',data)
+    if decision:
+        action,pid,sig=decision.groups(); pid=int(pid)
+        try: telegram('answerCallbackQuery',{'callback_query_id':cb['id'],'text':'فرمان دریافت شد؛ در حال بررسی.'})
+        except Stop: pass
+        try:
+            post=current_post(pid)
+            if (not is_ours(post,uid) or post.get('status')!='draft' or
+                title(post).startswith((HOLD,REJECTED)) or fingerprint(post)!=sig or SOURCE_NOTE not in raw(post)):
+                send('⚠️ نوشته تغییر کرده یا آماده انتشار نیست. هیچ تغییری انجام نشد؛ /review را بفرست.',menu_keyboard()); return
+            if action=='x':
+                result=wp('/posts/'+str(pid),{'title':REJECTED+title(post)},'POST')
+                send('❌ مقاله رد شد و به‌صورت پیش‌نویس باقی ماند.',menu_keyboard()); return
+            # Normal WordPress REST does not support atomic conditional publish.
+            # Never overwrite content: edit and approval should not run concurrently.
+            result=wp('/posts/'+str(pid),{'status':'publish'},'POST')
+            if result.get('status')!='publish':
+                send('⚠️ نتیجه انتشار نامشخص است؛ وضعیت وردپرس را بررسی کن.',menu_keyboard()); return
+            send('✅ مقاله منتشر شد.\n'+str(result.get('link',SITE+'/')),menu_keyboard())
+        except Exception:
+            # An API timeout may have happened after the write; do not retry blindly.
+            send('⚠️ نتیجه عملیات نامشخص است. پیش از تلاش دوباره، وضعیت نوشته را در وردپرس بررسی کن.',menu_keyboard())
         return
     m=re.fullmatch(r'([ar]):([1-9][0-9]*):([0-9a-f]{16})',data)
     if not m: return

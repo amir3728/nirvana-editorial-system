@@ -28,7 +28,7 @@ class BotMenuTests(unittest.TestCase):
             e.menu_reply('calendar',7)
             text=send.call_args.args[0]
             self.assertIn('دوشنبه',text);self.assertIn('۰۹:۴۷',text)
-            self.assertIn('هنوز فعال نشده',text);wp.assert_not_called()
+            self.assertIn('فقط با تأیید',text);wp.assert_not_called()
 
     def test_untrusted_sender_chat_group_and_commands_ignored(self):
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'send') as send,patch.object(e,'wp_list') as listing:
@@ -85,16 +85,14 @@ class BotMenuTests(unittest.TestCase):
     def test_review_only_uses_owned_nonrejected_draft(self):
         rejected=copy.deepcopy(POST);rejected['title']['raw']=e.REJECTED+'No'
         outside=copy.deepcopy(POST);outside['author']=8
-        with patch.object(e,'chat_id',return_value=55),patch.object(e,'wp_list',return_value=[rejected,outside,POST]),patch.object(e,'wait_for_review') as review:
-            e.handle_bot_message(message('/review'),7);self.assertEqual(review.call_args.args[0],POST)
+        eligible=copy.deepcopy(POST);eligible['content']['raw']+=e.SOURCE_NOTE
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'wp_list',return_value=[rejected,outside,eligible]),patch.object(e,'wait_for_review') as review:
+            e.handle_bot_message(message('/review'),7);self.assertEqual(review.call_args.args[0],eligible)
 
-    def test_review_never_exposes_publication_buttons(self):
+    def test_old_draft_without_source_note_has_no_approval(self):
         with patch.object(e,'send') as send:
-            e.wait_for_review(POST)
-            text,keyboard=send.call_args.args
-            self.assertIn('غیرفعال',text)
-            callbacks=[item['callback_data'] for row in keyboard for item in row]
-            self.assertTrue(all(value.startswith('menu:') for value in callbacks))
+            with self.assertRaises(e.Stop): e.wait_for_review(POST)
+            send.assert_not_called()
 
     def test_poll_routes_commands_and_confirms_offset(self):
         updates=[[{'update_id':21,'message':message('/help')}],[]]

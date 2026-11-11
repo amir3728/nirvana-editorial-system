@@ -1,0 +1,50 @@
+import copy, unittest
+from unittest.mock import patch
+import editorial as e
+from test_editorial import POST, callback
+
+class PracticalApprovalTests(unittest.TestCase):
+    def setUp(self):
+        self.post=copy.deepcopy(POST)
+        self.post['content']['raw'] += '<p>'+e.SOURCE_NOTE+'</p>'
+    def test_review_shows_new_distinct_button_and_limits(self):
+        with patch.object(e,'send') as send:
+            e.wait_for_review(self.post)
+            text,kbd=send.call_args.args
+            self.assertIn('هوش مصنوعی',text)
+            self.assertEqual(kbd[0][0]['callback_data'],f"p:13:{e.fingerprint(self.post)}")
+            self.assertIn('Rank Math',text)
+    def test_authorized_matching_approval_publishes_only_status(self):
+        published={'status':'publish','link':'https://nirvanaport.com/article/'}
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post),patch.object(e,'wp',return_value=published) as write,patch.object(e,'send') as send,patch.object(e,'telegram'):
+            e.callback(callback('p',post=self.post),7)
+            write.assert_called_once_with('/posts/13',{'status':'publish'},'POST')
+            self.assertIn('منتشر شد',send.call_args.args[0])
+    def test_changed_unauthorized_or_held_never_publish(self):
+        for variant, sender in [('changed',55),('other',55),('held',55),('status',55),('owner',33),('note',55)]:
+            p=copy.deepcopy(self.post)
+            if variant=='changed': p['content']['raw']+=' edited'
+            if variant=='other': p['author']=8
+            if variant=='held': p['title']['raw']=e.HOLD+p['title']['raw']
+            if variant=='status': p['status']='publish'
+            if variant=='note': p['content']['raw']=p['content']['raw'].replace(e.SOURCE_NOTE,'')
+            with self.subTest(variant=variant),patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=p),patch.object(e,'wp') as write,patch.object(e,'send'),patch.object(e,'telegram'):
+                e.callback(callback('p',post=self.post,sender=sender),7); write.assert_not_called()
+    def test_ambiguous_write_never_retried(self):
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post),patch.object(e,'wp',side_effect=e.Stop('timeout')) as write,patch.object(e,'send') as send,patch.object(e,'telegram'):
+            e.callback(callback('p',post=self.post),7);self.assertEqual(write.call_count,1);self.assertIn('نامشخص',send.call_args.args[0])
+    def test_rejection_keeps_draft(self):
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post),patch.object(e,'wp',return_value={}) as write,patch.object(e,'send'),patch.object(e,'telegram'):
+            e.callback(callback('x',post=self.post),7)
+            self.assertEqual(write.call_args.args[1],{'title':e.REJECTED+'Tile guidance'})
+    def test_legacy_buttons_remain_disabled(self):
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post') as read,patch.object(e,'wp') as write,patch.object(e,'send'),patch.object(e,'telegram'):
+            e.callback(callback('a',post=self.post),7);e.callback(callback('r',post=self.post),7)
+            read.assert_not_called();write.assert_not_called()
+
+class PracticalClaimGuardTests(unittest.TestCase):
+    def test_blocks_fragile_standards_and_product_suitability(self):
+        for body in ['<p>ANSI A137.1 specifies sizes.</p>','<p>Tolerance is ±3.00%.</p>', '<p>Use 3/16 inch grout.</p>', '<p><a href="https://nirvanaport.com/tiles/arena/">Arena</a> is lighter and suitable for walls.</p>']:
+            with self.subTest(body=body),self.assertRaises(e.Stop): e.practical_claim_guard(body)
+    def test_allows_example_dimensions_and_neutral_link(self):
+        e.practical_claim_guard('<p>60 × 60 cm is a square format. Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>')
