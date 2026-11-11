@@ -94,6 +94,7 @@ class BotMenuTests(unittest.TestCase):
             with self.assertRaises(e.Stop): e.wait_for_review(POST)
             send.assert_not_called()
 
+    @patch.dict(e.os.environ, {"NIRVANA_USE_WP_BRIDGE": "false"})
     def test_poll_routes_commands_and_confirms_offset(self):
         updates=[[{'update_id':21,'message':message('/help')}],[]]
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'wp',return_value={'id':7}),patch.object(e,'telegram',side_effect=updates) as tg,patch.object(e,'send') as send:
