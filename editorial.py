@@ -1397,15 +1397,6 @@ def callback(cb, uid):
 
 def poll():
     uid=wp('/users/me?context=edit')['id']
-    queue_url=os.environ.get('NIRVANA_WEBHOOK_QUEUE_URL','')
-    if queue_url:
-        from webhook_queue import process_queue, QueueError
-        def handle(update):
-            if 'callback_query' in update: callback(update['callback_query'],uid)
-            else: handle_bot_message(update.get('message',{}),uid)
-        try: process_queue(queue_url,required('NIRVANA_WEBHOOK_POLL_SECRET'),handle)
-        except QueueError as error: raise Stop(str(error)) from None
-        return
     offset=None
     for _ in range(100):
         request={'timeout':0,'limit':1,'allowed_updates':['message','callback_query']}
