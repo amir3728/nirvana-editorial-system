@@ -1353,7 +1353,7 @@ def catalogue_image(article, tiles):
     candidates.sort(key=lambda x:not x['linked'])
     for img in candidates:
         basename=img['url'].rsplit('/',1)[-1][:-5]
-        try: rows=wp('/media?context=edit&per_page=30&search='+quote(basename))
+        try: rows=wp('/media?per_page=30&search='+quote(basename))
         except Stop: continue
         for row in rows if isinstance(rows,list) else []:
             if row.get('source_url')==img['url'] and row.get('mime_type')=='image/webp' and type(row.get('id'))==int and row['id']>0:
