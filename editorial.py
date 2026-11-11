@@ -1240,7 +1240,7 @@ def _generate_impl(dry_run=False):
     # they do not imply stock, company capabilities, or general tile performance.
     evidence_sources += [{'url':SITE+'/wp-json/nirvana/v1/tiles?per_page=50&page=1',
                           'title':'Nirvana product catalogue: '+t['title'],
-                          'text':t['title']+' '+t['description']}
+                          'text':t['description']}
                          for t in internal_products if t['description']]
     polished=revise_unsupported_and_audit(polished,sources,evidence_sources,data_context,base_urls+source_urls)
     check_article_topic(polished,proposal['topic'],inventory)
