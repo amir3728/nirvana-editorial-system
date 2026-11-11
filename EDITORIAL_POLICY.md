@@ -10,12 +10,19 @@
   mechanisms, raw materials, tests and standards.
 - Define unfamiliar terms at first use. Do not substitute unsupported
   simplifications for accurate technical distinctions.
+- End each article after its references with: 'We strive to use reliable sources for
+  our content.' This is not a substitute for checking factual claims.
+- Do not infer slip resistance, wet-floor suitability, scratch resistance or cleaning
+  frequency from a matte or glossy finish alone. Qualify product-specific descriptions
+  rather than applying them to all tiles.
 - Apply this approach in drafting and both AI editorial passes, not only in
   articles about porcelain. AI review is not a factual guarantee.
 
 ## Conversion and on-page SEO
-- Close each article with one brief, topic-specific invitation linked to a verified
-  internal contact or relevant product page. Avoid unsupported promises or pushy copy.
+- Where useful, make one or two natural, contextual references inside the article to
+  verified, relevant Nirvana pages or products. Do not force links or invent product
+  facts. Close with one brief, topic-specific invitation linked to a verified contact
+  or relevant product page. Avoid unsupported promises or pushy copy.
 - Use accurate, descriptive titles and meta descriptions, natural topic terminology,
   useful headings and contextual internal links. Do not optimize for a plugin score
   at the expense of usefulness, or invent search volumes, difficulty or ranking results.
@@ -27,25 +34,14 @@
   the eventual public page; draft text alone cannot establish search performance.
 
 ## AI routing and runtime
-- Current text route: Gemini, then optional OpenRouter `openrouter/free`.
-- The same route applies to topic selection, source assessment, writing and review.
-- Configure the optional key only as a GitHub Actions secret.
-- One attempt per provider per stage, with a hard limit of 10 model requests per
-  run. A provider that fails is skipped for the rest of that run.
-- No automatic paid models or paid plugins. No long retry/sleep loops.
-- Model context must remain complete valid JSON: if a size limit is exceeded,
-  stop safely rather than silently slicing source evidence or allowed links.
-- Backup diagnostics log bounded token counts and visible character counts only;
-  missing or unsupported reasoning usage is not proof of its cause.
-- A backup response must pass the same JSON, article, source and approval gates.
-- For JSON requests, require providers supporting all requested parameters;
-  an unavailable compatible free endpoint stops safely. Continue to validate JSON
-  independently: parameter support is not a guarantee of a correct response.
-- No backup may manufacture missing sources or substitute ungrounded content for
-  a required grounded-search response.
-- OpenRouter is optional. Its key and an isolated hosted fallback test were verified;
-  this is not an end-to-end article-quality test. The free router does not guarantee
-  a particular underlying model.
+- Generation uses Groq free-plan models first, then explicitly free OpenRouter
+  variants; the Gemini key is not used by generation. A later Groq plan upgrade
+  may change billing. See TOPIC_PLAN.md for exact models and constraints.
+- Calls are bounded and the per-run cap is 25. Rate limits, unavailable providers,
+  malformed responses, missing evidence and other errors stop the run safely.
+- Model context must remain complete valid JSON. Source excerpts and site data are
+  untrusted, and AI output must pass source, markup and other quality checks.
+- Provider responses and AI checks do not establish factual correctness or rankings.
 
 ## Images
 - No externally hotlinked images in published articles.
@@ -79,7 +75,7 @@
   and requesting a fresh review are deliberate steps; old buttons cannot approve
   a changed or held version.
 - The body must have at least 500 whitespace-separated words; the writing target is
-  650–1000 substantive words. Length is not proof of quality or factual support.
+  550–700 substantive words. Length is not proof of quality or factual support.
 - Manual `dry-run` performs research and AI drafting without creating a post or
   sending Telegram messages. An incomplete audit or mismatched quotation stops
   safely. Failed dry runs are not publication-ready evidence.
