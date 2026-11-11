@@ -92,7 +92,7 @@ function neb_webhook($r) {
             $old=get_option($decision_key,false);
             if (!is_string($old)) return neb_error('queue_unavailable','Decision unavailable',503);
             if ($old==='cancelled|'.$id || $old==='done|'.$id || $old==='processing|'.$id) return neb_response(array('ok'=>true));
-            if (is_string($old) && preg_match('/^(cancelled|done)\|[0-9]+$/D',$old)) {
+            if (is_string($old) && preg_match('/^(cancelled|done|failed)\|[0-9]+$/D',$old)) {
                 $changed=neb_cas($decision_key,$old,'pending|'.$id);
                 if ($changed!==1) return neb_error('queue_unavailable','Decision busy',503);
             } elseif (is_string($old) && preg_match('/^pending\|([0-9]+)$/D',$old,$d) && $d[1]!==$id) {
@@ -110,7 +110,7 @@ function neb_webhook($r) {
     if (!$stored) {
         $existing=get_option($name, false);
         if (!is_string($existing) || !hash_equals($existing,$body)) {
-            if ($decision_key!==null) neb_cas($decision_key,'pending|'.$update['update_id'],'cancelled|'.$update['update_id']);
+            if ($decision_key!==null) neb_cas($decision_key,'pending|'.$update['update_id'],'failed|'.$update['update_id']);
             return neb_error('queue_unavailable','Queue unavailable',503);
         }
         return neb_response(array('ok'=>true));
