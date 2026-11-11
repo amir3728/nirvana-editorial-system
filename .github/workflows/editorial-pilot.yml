@@ -10,6 +10,7 @@ on:
           - generate
           - dry-run
           - poll
+          - inspect-wp-once
   schedule:
     - cron: '7,37 * * * *'
     - cron: '17 6 * * 1'
@@ -55,4 +56,4 @@ jobs:
           else
             mode=poll
           fi
-          case "$mode" in generate|dry-run|poll) python3 editorial.py "$mode";; *) exit 1;; esac
+          case "$mode" in generate|dry-run|poll) python3 editorial.py "$mode";; inspect-wp-once) python3 inspect_wordpress_capabilities.py;; *) exit 1;; esac
