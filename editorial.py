@@ -1395,8 +1395,26 @@ def callback(cb, uid):
     try: telegram('answerCallbackQuery',{'callback_query_id':cb['id']})
     except Stop: pass
 
+def wp_bridge(path, payload=None, method=None):
+    auth = base64.b64encode((required('WORDPRESS_USERNAME') + ':' + required('WORDPRESS_APP_PASSWORD')).encode()).decode()
+    return api(SITE + '/wp-json/nirvana-bot/v1' + path, payload, {'Authorization':'Basic ' + auth}, method)[0]
+
+def poll_bridge(uid):
+    """Process each persisted private update, then remove it only after processing."""
+    updates=wp_bridge('/queue')
+    if not isinstance(updates,list): raise Stop('Telegram bridge queue unavailable')
+    for update in updates:
+        update_id=update.get('update_id') if isinstance(update,dict) else None
+        if type(update_id)!=int or update_id<0: raise Stop('Invalid bridge update')
+        if 'callback_query' in update: callback(update['callback_query'],uid)
+        else: handle_bot_message(update.get('message',{}),uid)
+        wp_bridge('/ack',{'update_id':update_id},'POST')
+
 def poll():
     uid=wp('/users/me?context=edit')['id']
+    if os.environ.get('NIRVANA_USE_WP_BRIDGE')=='true':
+        poll_bridge(uid)
+        return
     offset=None
     for _ in range(100):
         request={'timeout':0,'limit':1,'allowed_updates':['message','callback_query']}
