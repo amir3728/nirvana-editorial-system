@@ -24,7 +24,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      NIRVANA_SIMPLE_QA: "true"
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -40,6 +39,7 @@ jobs:
         run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py test_bot_menu.py test_topic_plan.py
       - name: Generate draft or process decisions
         env:
+          NIRVANA_SIMPLE_QA: "true"
           EVENT_NAME: ${{ github.event_name }}
           OPERATION: ${{ inputs.operation }}
           SCHEDULE: ${{ github.event.schedule }}
