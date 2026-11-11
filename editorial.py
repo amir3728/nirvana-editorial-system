@@ -1474,10 +1474,17 @@ def poll():
     if offset is not None: telegram('getUpdates',{'timeout':0,'limit':1,'offset':offset,'allowed_updates':['message','callback_query']})
 
 def main():
-    if len(sys.argv)!=2 or sys.argv[1] not in ('generate','dry-run','poll'): raise Stop('Expected generate, dry-run or poll')
+    if len(sys.argv)!=2 or sys.argv[1] not in ('generate','dry-run','poll','resend-reviews'): raise Stop('Expected generate, dry-run, poll or resend-reviews')
     if sys.argv[1]=='generate': generate()
     elif sys.argv[1]=='dry-run': generate(dry_run=True)
-    else: poll()
+    elif sys.argv[1]=='poll': poll()
+    else:
+        uid=wp('/users/me?context=edit')['id']; count=0
+        for post in own_drafts(uid):
+            if not title(post).startswith((HOLD,REJECTED)) and SOURCE_NOTE in raw(post):
+                wait_for_review(post,'نسخه به‌روز برای بررسی دوباره ارسال شد؛ دکمه‌های قدیمی دیگر معتبر نیستند.')
+                count+=1
+        print('Updated drafts sent for review:',count,flush=True)
 if __name__=='__main__':
     try: main()
     except Stop as e:
