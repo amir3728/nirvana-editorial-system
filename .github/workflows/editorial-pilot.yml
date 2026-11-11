@@ -9,6 +9,7 @@ on:
         options:
           - generate
           - dry-run
+          - telegram-recipient-check
           - poll
   schedule:
     - cron: '7,37 * * * *'
@@ -50,4 +51,8 @@ jobs:
           else
             mode=poll
           fi
-          case "$mode" in generate|dry-run|poll) python3 editorial.py "$mode";; *) exit 1;; esac
+          case "$mode" in
+            generate|dry-run|poll) python3 editorial.py "$mode";;
+            telegram-recipient-check) python3 telegram_recipient_check.py;;
+            *) exit 1;;
+          esac
