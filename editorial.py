@@ -24,6 +24,7 @@ MODEL = 'gemini-3.1-flash-lite'
 MARKER = 'NIRVANA_EDITORIAL_SYSTEM_V1'
 REJECTED = '[Rejected] '
 HOLD = '[Needs verification] '
+SOURCE_NOTE = 'We strive to use reliable sources for our content.'
 USER_AGENT = 'NirvanaEditorialPilot/1.0'
 STYLE_RULES = (
     "Use progressive explanation for readers starting from zero, without sacrificing technical depth. "
@@ -1252,7 +1253,7 @@ def _generate_impl(dry_run=False):
     check_article_topic(polished,proposal['topic'],inventory)
     refs=''.join('<li><a href="'+html.escape(s['url'],quote=True)+'">'+html.escape(s['title'])+'</a></li>' for s in sources)
     # Marker is visible as a harmless short paragraph only in WP source; hide it neither with CSS nor scripts.
-    content=polished['article_html']+'\n<h2>References</h2><ul>'+refs+'</ul>\n<!-- '+MARKER+' -->'
+    content=polished['article_html']+'\n<h2>References</h2><ul>'+refs+'</ul>\n<p>'+html.escape(SOURCE_NOTE)+'</p>\n<!-- '+MARKER+' -->'
     if foundation:
         content+='\n'+topic_marker(foundation['id'])
     if dry_run:

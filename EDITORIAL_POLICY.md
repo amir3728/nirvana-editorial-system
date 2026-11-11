@@ -10,6 +10,8 @@
   mechanisms, raw materials, tests and standards.
 - Define unfamiliar terms at first use. Do not substitute unsupported
   simplifications for accurate technical distinctions.
+- End each article after its references with: 'We strive to use reliable sources for
+  our content.' This is not a substitute for checking factual claims.
 - Do not infer slip resistance, wet-floor suitability, scratch resistance or cleaning
   frequency from a matte or glossy finish alone. Qualify product-specific descriptions
   rather than applying them to all tiles.

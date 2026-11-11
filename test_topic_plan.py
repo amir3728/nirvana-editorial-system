@@ -247,6 +247,9 @@ class TopicPlanTests(unittest.TestCase):
             choose.assert_not_called()
             self.assertEqual(model.call_count,3)
             self.assertIn(plan.topic_marker(plan.FOUNDATIONS[0]['id']),create.call_args.args[1])
+            content=create.call_args.args[1]
+            self.assertEqual(content.count(e.SOURCE_NOTE),1)
+            self.assertGreater(content.index(e.SOURCE_NOTE),content.index('<h2>References</h2>'))
 
     def test_product_links_are_verified_and_contextual_before_drafting(self):
         import json
