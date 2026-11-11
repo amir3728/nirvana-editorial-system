@@ -8,9 +8,14 @@ $wpdb=new DB; $opts=[]; $remote=[]; $uid=42; $fail=false;
 function add_action(...$a){} function register_rest_route(...$a){} function is_user_logged_in(){return true;} function current_user_can($s){return true;} function get_current_user_id(){global $uid;return $uid;}
 function get_option($k,$d=false){global $opts;return $opts[$k]??$d;} function add_option($k,$v,$x='',$autoload=false){global $opts,$fail;if($fail || isset($opts[$k]))return false;$opts[$k]=$v;return true;} function delete_option($k){global $opts;unset($opts[$k]);return true;}
 function wp_json_encode($a){return json_encode($a);} function is_wp_error($x){return $x instanceof WP_Error;} function wp_remote_post($url,$args){global $remote;$remote[]=[$url,$args];return ['body'=>'{"ok":true}','code'=>200];} function wp_remote_retrieve_body($r){return $r['body'];} function wp_remote_retrieve_response_code($r){return $r['code'];} function rest_url($p){return 'https://site.example/wp-json/'.$p;}
-require __DIR__.'/wp-telegram-bridge/nirvana-telegram-bridge.php';
+// Replace only the bootstrap hash in a temporary lab copy; no real secret is needed.
+$boot='lab-only-bootstrap';
+$source=file_get_contents(__DIR__.'/wp-telegram-bridge/nirvana-telegram-bridge.php');
+$source=preg_replace("/const NEB_BOOTSTRAP_HASH = '[0-9a-f]{64}';/", "const NEB_BOOTSTRAP_HASH = '".hash('sha256',$boot)."';", $source, 1, $replaced);
+if ($replaced!==1) exit(1);
+$tmp=tempnam(sys_get_temp_dir(),'neb');file_put_contents($tmp,$source);require $tmp;unlink($tmp);
 function check($yes,$what){if(!$yes){fwrite(STDERR,"FAIL $what\n");exit(1);}}
-$boot=getenv('NIRVANA_BRIDGE_BOOTSTRAP'); $sec=str_repeat('s',40); $token='123456:'.str_repeat('a',35);
+$sec=str_repeat('s',40); $token='123456:'.str_repeat('a',35);
 check(neb_setup(new Req(['bootstrap'=>'wrong'])) instanceof WP_Error,'wrong setup secret');
 $r=neb_setup(new Req(['bootstrap'=>$boot,'token'=>$token,'chat'=>'123','secret'=>$sec]));check($r->data['configured'],'setup');
 check(neb_setup(new Req(['bootstrap'=>$boot])) instanceof WP_Error,'setup cannot overwrite');
