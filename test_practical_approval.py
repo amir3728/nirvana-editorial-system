@@ -48,3 +48,17 @@ class PracticalClaimGuardTests(unittest.TestCase):
             with self.subTest(body=body),self.assertRaises(e.Stop): e.practical_claim_guard(body)
     def test_allows_example_dimensions_and_neutral_link(self):
         e.practical_claim_guard('<p>60 × 60 cm is a square format. Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>')
+
+class PracticalRepairTests(unittest.TestCase):
+    def test_one_revision_removes_sensitive_numerical_claims(self):
+        import json
+        base={'title':'Tile size','seo_title':'Tile size','meta_description':'Tile size guide','slug':'tile-size','primary_keyword':'tile size','article_html':'<p>ANSI A137.1 '+('word '*310)+'</p>'}
+        fixed={'article_html':'<p>'+('word '*310)+'</p>'}
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',return_value=(json.dumps(fixed),{})) as model:
+            result=e.repair_practical_claims(base,[],'context',[])
+            self.assertEqual(result['article_html'],fixed['article_html']);model.assert_called_once()
+    def test_bad_revision_fails_closed(self):
+        import json
+        base={'title':'t','seo_title':'s','meta_description':'m','slug':'s','primary_keyword':'s','article_html':'<p>±5% '+('word '*310)+'</p>'}
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',return_value=(json.dumps({'article_html':base['article_html']}),{})):
+            with self.assertRaises(e.Stop):e.repair_practical_claims(base,[],'context',[])
