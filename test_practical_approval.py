@@ -62,3 +62,6 @@ class PracticalRepairTests(unittest.TestCase):
         base={'title':'t','seo_title':'s','meta_description':'m','slug':'s','primary_keyword':'s','article_html':'<p>±5% '+('word '*310)+'</p>'}
         with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',return_value=(json.dumps({'article_html':base['article_html']}),{})):
             with self.assertRaises(e.Stop):e.repair_practical_claims(base,[],'context',[])
+
+# Include Telegram edit safety tests in the existing explicit CI test list.
+from test_telegram_edits import EditTests
