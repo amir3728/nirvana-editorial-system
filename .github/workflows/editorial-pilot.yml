@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editorial:
-    if: github.event_name == 'workflow_dispatch' || vars.NIRVANA_AUTOMATION_ENABLED == 'true' || (vars.NIRVANA_POLLING_ENABLED == 'true' && github.event.schedule == '7,37 * * * *')
+    if: github.event_name == 'workflow_dispatch' || (vars.NIRVANA_AUTOMATION_ENABLED == 'true' && github.event.schedule == '17 6 * * 1') || (vars.NIRVANA_POLLING_ENABLED == 'true' && github.event.schedule == '7,37 * * * *')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
@@ -35,7 +35,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run safety tests
-        run: python3 test_editorial.py
+        run: python3 -m unittest -q test_editorial.py test_bot_menu.py
       - name: Generate draft or process decisions
         env:
           EVENT_NAME: ${{ github.event_name }}
