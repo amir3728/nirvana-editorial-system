@@ -10,6 +10,9 @@
   mechanisms, raw materials, tests and standards.
 - Define unfamiliar terms at first use. Do not substitute unsupported
   simplifications for accurate technical distinctions.
+- Do not infer slip resistance, wet-floor suitability, scratch resistance or cleaning
+  frequency from a matte or glossy finish alone. Qualify product-specific descriptions
+  rather than applying them to all tiles.
 - Apply this approach in drafting and both AI editorial passes, not only in
   articles about porcelain. AI review is not a factual guarantee.
 
@@ -70,7 +73,7 @@
   and requesting a fresh review are deliberate steps; old buttons cannot approve
   a changed or held version.
 - The body must have at least 500 whitespace-separated words; the writing target is
-  650–1000 substantive words. Length is not proof of quality or factual support.
+  550–700 substantive words. Length is not proof of quality or factual support.
 - Manual `dry-run` performs research and AI drafting without creating a post or
   sending Telegram messages. An incomplete audit or mismatched quotation stops
   safely. Failed dry runs are not publication-ready evidence.
