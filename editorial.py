@@ -907,6 +907,8 @@ def topic_excerpt(text, topic, limit=5500):
 # Optional, topic-matched starting points, not substitutes for relevance/identity checks.
 # Extend this small directory as more first-party technical sources are verified.
 CURATED_SOURCES=(
+    ('https://www.crossville.com/residential-tile/porcelain-tile-panels/', 'Crossville: porcelain tile panel thicknesses', {'tile','thickness'}, 'https://www.crossville.com/company/our-story/'),
+    ('https://www.tileletter.com/13826/', 'TileLetter: gauged tile thickness and standards', {'tile','thickness'}, ''),
     ('https://www.crossville.com/learn/tile-basics/sizes-uniformity/', 'Crossville: tile sizes and uniformity', {'size','format','dimension'}, 'https://www.crossville.com/company/our-story/'),
     ('https://www.crossville.com/learn/tile-basics/finishes-coatings', 'Crossville: tile finishes', {'matte','glossy','finish'}, 'https://www.crossville.com/company/our-story/'),
     ('https://www.marazziusa.com/tile-passport/articles/matte-vs-glossy-tile-when-and-where-to-use-each-finish', 'Marazzi: matte and glossy finishes', {'matte','glossy','finish'}, 'https://www.marazziusa.com/our-history'),
