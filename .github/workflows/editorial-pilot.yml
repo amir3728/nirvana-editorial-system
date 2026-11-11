@@ -15,7 +15,7 @@ on:
           - check-image
           - resend-reviews
   schedule:
-    - cron: '7,37 * * * *'
+    - cron: '25,55 * * * *'
     - cron: '17 6 * * *'
 permissions:
   contents: read
@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editorial:
-    if: github.event_name == 'workflow_dispatch' || (vars.NIRVANA_AUTOMATION_ENABLED == 'true' && github.event.schedule == '17 6 * * *') || (vars.NIRVANA_POLLING_ENABLED == 'true' && github.event.schedule == '7,37 * * * *')
+    if: github.event_name == 'workflow_dispatch' || (vars.NIRVANA_AUTOMATION_ENABLED == 'true' && github.event.schedule == '17 6 * * *') || (vars.NIRVANA_POLLING_ENABLED == 'true' && github.event.schedule == '25,55 * * * *')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
