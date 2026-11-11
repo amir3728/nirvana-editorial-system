@@ -49,7 +49,7 @@ def topic_marker(topic_id):
     return '<!-- ' + MARKER_PREFIX + topic_id + ' -->'
 
 
-def next_foundation(published_posts):
+def next_foundation(published_posts, include_drafts=False):
     """Return the next topic, or None if every planned topic is published.
 
     Posts must contain raw or rendered title/content, in the WordPress response
@@ -59,7 +59,7 @@ def next_foundation(published_posts):
     markers = set()
     titles = set()
     for post in published_posts:
-        if post.get('status') != 'publish':
+        if post.get('status') != 'publish' and not (include_drafts and post.get('status') == 'draft'):
             continue
         content = post.get('content') or {}
         title = post.get('title') or {}

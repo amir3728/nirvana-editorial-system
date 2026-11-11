@@ -424,7 +424,7 @@ def menu_reply(action, uid):
     """Offer useful review information without changing WordPress or publishing."""
     if action=='calendar':
         send('🗓 تقویم پیشنهادی تحریریه\n\n'
-             'آماده‌سازی: هر دوشنبه ساعت ۰۹:۴۷ به وقت تهران.\n'
+             'آماده‌سازی: هر روز ساعت ۰۹:۴۷ به وقت تهران؛ حداکثر سه مقاله در صف بررسی.\n'
              'دریافت فرمان‌های تلگرام: حدود هر ۳۰ دقیقه، با احتمال تأخیر گیت‌هاب.\n\n'
              'مقاله ابتدا برای بررسی به تلگرام فرستاده می‌شود و فقط با تأیید تو منتشر می‌شود.',
              menu_keyboard())
@@ -1116,12 +1116,9 @@ def _generate_impl(dry_run=False):
     user=wp('/users/me?context=edit'); uid=user['id']
     drafts=wp_list('posts','draft',uid)
     pending=[p for p in drafts if is_ours(p,uid) and not title(p).startswith(REJECTED)]
-    if pending and not dry_run:
-        if title(pending[0]).startswith(HOLD):
-            send('🟡 پیش‌نویس قبلی هنوز در انتظار بررسی منابع است؛ نوشته جدیدی ساخته نشد و دکمه انتشار فعال نیست.')
-            print('Existing draft remains on quality hold.'); return
-        wait_for_review(pending[0], 'پیش‌نویس قبلی هنوز در انتظار تصمیم است؛ مقاله جدید ساخته نشد.')
-        print('Existing draft sent for review.'); return
+    if len(pending)>=3 and not dry_run:
+        send('📚 سه مقاله در انتظار تصمیم هستند؛ تا بررسی یکی از آن‌ها مقاله جدید ساخته نمی‌شود.',menu_keyboard())
+        print('Pending review limit reached.'); return
     blog_url,blog, _=fetch_public(SITE+'/blog/')
     if not plain(blog): raise Stop('Blog is unavailable; cannot audit')
     posts=wp_list('posts'); pages=wp_list('pages')
@@ -1142,7 +1139,7 @@ def _generate_impl(dry_run=False):
     # In a read-only dry run, do not let the exact held draft of the same
     # foundation block testing that topic. Other drafts and all published
     # posts still participate in duplicate checks; no draft body is sent out.
-    foundation=next_foundation(posts)
+    foundation=next_foundation(posts+([] if dry_run else pending), include_drafts=not dry_run)
     private_titles=[{'title':plain(title(p)), 'status':'draft'} for p in drafts if is_ours(p,uid)
                     and not (dry_run and foundation and title(p).startswith(HOLD)
                              and topic_marker(foundation['id']) in raw(p))]
@@ -1291,7 +1288,7 @@ def _generate_impl(dry_run=False):
         print('Dry run finished; no post created or message sent.')
         return
     if os.environ.get('NIRVANA_SIMPLE_QA') == 'true':
-        create_review_draft(polished,content,uid)
+        create_review_draft(polished,content,uid,tile_data)
     else:
         create_quality_hold(polished,content,uid)
         print('Draft created on hold for independent editorial review; approval not sent.')
@@ -1339,15 +1336,51 @@ def repair_practical_claims(article,sources,context,urls):
     return revised
 
 
-def create_review_draft(polished,content,uid):
+def catalogue_image(article, tiles):
+    """Select an existing WebP catalogue rendering and its matching WP attachment."""
+    from urllib.parse import quote, urlsplit
+    candidates=[]
+    for tile in tiles if isinstance(tiles,list) else []:
+        if not isinstance(tile,dict): continue
+        page=tile.get('permalink',''); name=tile.get('title','')
+        if not isinstance(page,str) or not page.startswith(SITE+'/tiles/') or not isinstance(name,str) or not name.strip(): continue
+        for g in tile.get('gallery',[]) if isinstance(tile.get('gallery'),list) else []:
+            if not isinstance(g,dict): continue
+            url=g.get('url',''); parsed=urlsplit(url) if isinstance(url,str) else None
+            if not parsed or parsed.scheme!='https' or parsed.netloc!='nirvanaport.com' or not parsed.path.startswith('/wp-content/uploads/') or not parsed.path.lower().endswith('-render.webp') or parsed.query or parsed.fragment: continue
+            if type(g.get('width'))!=int or type(g.get('height'))!=int or min(g['width'],g['height'])<800: continue
+            candidates.append({'url':url,'page':page,'name':name[:120], 'width':g['width'],'height':g['height'], 'linked':page in article['article_html']})
+    candidates.sort(key=lambda x:not x['linked'])
+    for img in candidates:
+        basename=img['url'].rsplit('/',1)[-1][:-5]
+        try: rows=wp('/media?context=edit&per_page=30&search='+quote(basename))
+        except Stop: continue
+        for row in rows if isinstance(rows,list) else []:
+            if row.get('source_url')==img['url'] and row.get('mime_type')=='image/webp' and type(row.get('id'))==int and row['id']>0:
+                return {**img,'id':row['id']}
+    raise Stop('No accessible high-quality WebP catalogue rendering found; draft not created')
+
+def insert_catalogue_image(content, image):
+    name=html.escape(image['name'],quote=True); url=html.escape(image['url'],quote=True); page=html.escape(image['page'],quote=True)
+    figure=('<figure class="wp-block-image"><img src="'+url+'" alt="Illustrative rendering of '+name+' tile from the Nirvana catalogue" width="'+str(image['width'])+'" height="'+str(image['height'])+'" loading="lazy" />'
+            '<figcaption>Illustrative product rendering: <a href="'+page+'">'+name+'</a> from Nirvana.</figcaption></figure>')
+    # Place after an introductory paragraph, not inside source or marker blocks.
+    at=content.find('</p>')
+    if at<0: raise Stop('Article missing introduction; image not inserted')
+    return content[:at+4]+'\n'+figure+'\n'+content[at+4:]
+
+def create_review_draft(polished,content,uid,tile_data):
     """Save a draft only, then send its actual saved version for approval."""
     if SOURCE_NOTE not in content or MARKER not in content: raise Stop('Missing required review marker')
+    image=catalogue_image(polished,tile_data)
+    content=insert_catalogue_image(content,image)
     post=wp('/posts',{'title':polished['title'],'content':content,'excerpt':polished['meta_description'],
-                      'slug':polished['slug'],'status':'draft'},'POST')
+                      'slug':polished['slug'],'featured_media':image['id'],'status':'draft'},'POST')
     post=current_post(post['id'])
     if not is_ours(post,uid) or post.get('status')!='draft' or title(post).startswith((HOLD,REJECTED)):
         raise Stop('Saved draft could not be verified; inspect WordPress')
     if SOURCE_NOTE not in raw(post): raise Stop('Saved draft lost source note; inspect WordPress')
+    if post.get('featured_media') != image['id'] or image['url'] not in raw(post): raise Stop('Saved draft lost its image; inspect WordPress')
     for item in re.findall(r'<!--\s*NIRVANA_TOPIC:([a-z0-9]+(?:-[a-z0-9]+)*)\s*-->',content):
         if topic_marker(item) not in raw(post): raise Stop('Saved draft lost topic marker; inspect WordPress')
     wait_for_review(post)
@@ -1408,7 +1441,17 @@ def poll_bridge(uid):
     for update in updates:
         update_id=update.get('update_id') if isinstance(update,dict) else None
         if type(update_id)!=int or update_id<0: raise Stop('Invalid bridge update')
-        if 'callback_query' in update: callback(update['callback_query'],uid)
+        cb=update.get('callback_query')
+        data=cb.get('data','') if isinstance(cb,dict) else ''
+        if isinstance(data,str) and re.fullmatch(r'p:[1-9][0-9]*:[0-9a-f]{16}',data):
+            claim=wp_bridge('/claim',{'update_id':update_id,'data':data},'POST')
+            if not isinstance(claim,dict) or type(claim.get('claimed')) is not bool: raise Stop('Invalid approval claim response')
+            if claim['claimed']:
+                callback(cb,uid)
+                wp_bridge('/finish',{'update_id':update_id,'data':data},'POST')
+            else:
+                print('Approval was cancelled, already claimed, or belongs to an old bridge; not publishing.',flush=True)
+        elif cb is not None: callback(cb,uid)
         else: handle_bot_message(update.get('message',{}),uid)
         wp_bridge('/ack',{'update_id':update_id},'POST')
 
