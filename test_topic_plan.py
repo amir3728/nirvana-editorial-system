@@ -248,6 +248,41 @@ class TopicPlanTests(unittest.TestCase):
             self.assertEqual(model.call_count,3)
             self.assertIn(plan.topic_marker(plan.FOUNDATIONS[0]['id']),create.call_args.args[1])
 
+    def test_product_links_are_verified_and_contextual_before_drafting(self):
+        import json
+        article={'title':plan.FOUNDATIONS[0]['topic'],'seo_title':'Matte vs glossy tile finishes',
+                 'meta_description':'A comparison of tile finishes.','slug':'matte-vs-glossy',
+                 'primary_keyword':'matte vs glossy','article_html':'<p>'+('freshword '*510)+'</p>'}
+        assessment={'selected_indices':[0,1],'primary_indices':[0]}
+        tiles=[{'title':'Relevant tile','permalink':'https://nirvanaport.com/tiles/relevant/',
+                'description':'A matte tile description.'},
+               {'title':'Redirected tile','permalink':'https://nirvanaport.com/tiles/redirect/',
+                'description':'Not available.'},
+               {'title':'External','permalink':'https://evil.example/track/','description':'Not allowed.'}]
+        visited=[]
+        def fetch(url,limit=240000):
+            visited.append(url)
+            if 'duckduckgo.com' in url:
+                return url,'<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>',{}
+            if 'wp-json/nirvana/v1/tiles' in url: return url,json.dumps(tiles),{}
+            if url.endswith('/tiles/redirect/'): return 'https://evil.example/landing','',{}
+            return url,'<p>'+('substantive source text '*30)+'</p>',{}
+        with patch.object(e,'trusted_research_url',return_value=True),patch.object(e,'wp',return_value={'id':7}),patch.object(e,'wp_list',return_value=[]), \
+             patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'curated_candidates',return_value=[]), \
+             patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in [assessment,article,article]]) as model, \
+             patch.object(e,'add_identity_context'),patch.object(e,'primary_candidates',return_value=[0]), \
+             patch.object(e,'verify_primary_identity'),patch.object(e,'revise_if_verbatim',side_effect=lambda a,*args:a), \
+             patch.object(e,'revise_unsupported_and_audit',side_effect=lambda a,*args:a) as audit, \
+             patch.object(e,'create_quality_hold'),patch('builtins.print'):
+            e.generate()
+            prompt=model.call_args_list[1].args[0]
+            data=json.loads(prompt.rsplit('DATA:\n',1)[1])
+            self.assertEqual([x['title'] for x in data['verified_internal_products']],['Relevant tile'])
+            self.assertIn('https://nirvanaport.com/tiles/relevant/',data['allowed_links'])
+            self.assertNotIn('https://evil.example/landing',data['allowed_links'])
+            self.assertNotIn('https://evil.example/track/',visited)
+            self.assertTrue(any('A matte tile description.' in x['text'] for x in audit.call_args.args[2]))
+
     def test_missing_marker_after_save_stops_without_notification(self):
         topic=plan.FOUNDATIONS[0]['id']
         held={'id':3,'author':7,'status':'draft','title':{'raw':e.HOLD+'Tile finishes'},
