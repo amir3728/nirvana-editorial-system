@@ -243,6 +243,26 @@ class Tests(unittest.TestCase):
         data={'candidates':[{'source_index':1,'role':'manufacturer','identity_quote':'A wholly fabricated publisher identity','relevance_quote':'A wholly fabricated product explanation'}, {'source_index':0,'role':'manufacturer','identity_quote':'A manufacturer produces tiles','relevance_quote':'tiles with reliably measured dimensions.'}]}
         with patch.object(e,'gemini',return_value=(json.dumps(data),{})),patch('builtins.print'):
             self.assertEqual(e.verify_primary_identity([0,1],sources),[0])
+    def test_sparse_primary_indices_are_locally_numbered_and_mapped_back(self):
+        json=__import__('json')
+        sources=[{'text':'Unselected retailer description unrelated to the topic.'},
+                 {'text':'The first manufacturer produces ceramic tiles with measured dimensions.'},
+                 {'text':'The second manufacturer makes porcelain tiles with calibrated dimensions.'}]
+        rows=[{'source_index':0,'role':'manufacturer','identity_quote':'The first manufacturer produces ceramic tiles','relevance_quote':'with measured dimensions.'},
+              {'source_index':1,'role':'manufacturer','identity_quote':'The second manufacturer makes porcelain tiles','relevance_quote':'with calibrated dimensions.'}]
+        with patch.object(e,'gemini',return_value=(json.dumps({'candidates':rows}),{})) as model,patch('builtins.print'):
+            self.assertEqual(e.verify_primary_identity([1,2],sources),[1,2])
+            data=json.loads(model.call_args.args[0].split('DATA:\n',1)[1])
+            self.assertEqual(data['candidate_indices'],[0,1])
+            self.assertEqual([s['source_index'] for s in data['sources']],[0,1])
+            self.assertEqual(data['sources'][0]['text'],sources[1]['text'])
+        # A genuine quote from another candidate is not evidence for this one.
+        rows[0]['identity_quote']=rows[1]['identity_quote']
+        with patch.object(e,'gemini',return_value=(json.dumps({'candidates':[rows[0]]}),{})),patch('builtins.print'):
+            with self.assertRaises(e.Stop):e.verify_primary_identity([1,2],sources)
+    def test_invalid_primary_indices_fail_closed(self):
+        for indices in ([],[True],[1],[0,0],[-1]):
+            with self.assertRaises(e.Stop):e.verify_primary_identity(indices,[{'text':'source'}])
     def test_primary_candidates_add_only_selected_first_party_context(self):
         sources=[{'identity_text':'first-party context'}, {'identity_text':'unselected context'}, {'text':'other selected'}]
         self.assertEqual(e.primary_candidates([2],[0,2],sources),[0,2])
