@@ -692,6 +692,18 @@ def validate_article(data, urls):
     if len(plain(data['article_html']).split())<minimum: raise Stop('Article too short to review; minimum '+str(minimum)+' words')
     risky_wording_check(data['seo_title']+' '+data['meta_description'])
 
+def supply_missing_slug(article):
+    """Derive a bounded ASCII slug from the reviewed title only when omitted."""
+    if 'slug' in article and article['slug'] not in (None, ''):
+        return article  # Invalid supplied values still fail normal validation.
+    title_text=article.get('title')
+    if not isinstance(title_text,str):
+        return article
+    import unicodedata
+    slug=unicodedata.normalize('NFKD',title_text).encode('ascii','ignore').decode('ascii').lower()
+    slug=re.sub(r'[^a-z0-9]+','-',slug).strip('-')[:100].rstrip('-')
+    return {**article,'slug':slug}
+
 def expand_short_article(article,data_context):
     """One bounded expansion; all format, originality and evidence gates still run."""
     body=article.get('article_html')
@@ -1405,6 +1417,7 @@ def _generate_impl(dry_run=False):
     # on the free token-per-minute quota; all downstream checks remain mandatory.
     if os.environ.get('NIRVANA_SIMPLE_QA') == 'true': review_base=review_base.replace('550 to 700','350 to 500').replace('never fewer than 500','never fewer than 300')
     polished=json_response(gemini('Senior and final AI editorial pass (not a human or guaranteed independent check): improve clarity, originality, accuracy and structure; enforce a useful plain-English opening and gradual technical depth; check search intent and unsupported claims. '+review_base+json.dumps(draft,ensure_ascii=False),json_mode=True)[0],'polish')
+    polished=supply_missing_slug(polished)
     check_article_topic(polished,proposal['topic'],inventory)
     polished=remove_unapproved_simple_links(polished,base_urls+source_urls)
     if os.environ.get('NIRVANA_SIMPLE_QA') != 'true': polished=expand_short_article(polished,data_context)
@@ -1446,8 +1459,8 @@ def _generate_impl(dry_run=False):
 def practical_claim_guard(article_html):
     """Avoid fragile numerical claims under the lightweight review mode."""
     text=plain(article_html)
-    patterns=(r'\bANSI\s*[A-Z]?\s*\d',r'\bISO\s*\d',r'(?:[±+−-]\s*)?\d+(?:[.,]\d+)?\s*(?:%|percent(?:age)?\b|per\s+cent\b)',
-              r'\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)(?:[\s-]+(?:one|two|three|four|five|six|seven|eight|nine|hundred))*\s+(?:percent(?:age)?|per\s+cent)\b',
+    patterns=(r'\bANSI\s*[A-Z]?\s*\d',r'\bISO\s*\d',r'(?:[±+−-]\s*)?\d+(?:[.,]\d+)?[\s-]*(?:%|percent(?:age)?\b|per[\s-]+cent\b)',
+              r'\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)(?:[\s-]+(?:one|two|three|four|five|six|seven|eight|nine|hundred))*[\s-]+(?:percent(?:age)?|per[\s-]+cent)\b',
               r'\b\d+\s*/\s*\d+\s*(?:inch|in\b|mm)',
               r'\b(?:minimum|maximum)\s+(?:grout\s+)?(?:joint|grout)\s+(?:of\s+)?\d',
               r'\b(?:more|perfectly|fully)\s+level\s+(?:subfloor|substrate|surface)\b',

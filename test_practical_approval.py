@@ -43,13 +43,18 @@ class PracticalApprovalTests(unittest.TestCase):
             read.assert_not_called();write.assert_not_called()
 
 class PracticalClaimGuardTests(unittest.TestCase):
+    def test_missing_slug_is_derived_from_reviewed_title_not_invalid_replaced(self):
+        self.assertEqual(e.supply_missing_slug({'title':'Café Tile: Sizes & Formats'})['slug'],'cafe-tile-sizes-formats')
+        self.assertEqual(e.supply_missing_slug({'title':'Tile','slug':'BAD slug'})['slug'],'BAD slug')
+        self.assertEqual(e.supply_missing_slug({'title':'x '*200})['slug'],'x-'*49+'x')
+        self.assertEqual(e.supply_missing_slug({'title':'Tile','slug':'existing-slug'})['slug'],'existing-slug')
     def test_blocks_fragile_standards_and_product_suitability(self):
         for body in ['<p>ANSI A137.1 specifies sizes.</p>','<p>Tolerance is ±3.00%.</p>', '<p>Use 3/16 inch grout.</p>', '<p><a href="https://nirvanaport.com/tiles/arena/">Arena</a> is lighter and suitable for walls.</p>']:
             with self.subTest(body=body),self.assertRaises(e.Stop): e.practical_claim_guard(body)
     def test_allows_example_dimensions_and_neutral_link(self):
         e.practical_claim_guard('<p>60 × 60 cm is a square format. Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>')
     def test_blocks_percentages_written_as_words_or_digits(self):
-        for phrase in ('ten percent','eight and ten percent','twenty-five per cent','10 percent','1.5 per cent','12%'):
+        for phrase in ('ten percent','eight and ten percent','twenty-five per cent','10 percent','1.5 per cent','12%','ten-percent','5-percent'):
             with self.subTest(phrase=phrase),self.assertRaises(e.Stop):
                 e.practical_claim_guard('<p>Allow '+phrase+' waste.</p>')
         e.practical_claim_guard('<p>Ask your installer which percentage is appropriate.</p>')
