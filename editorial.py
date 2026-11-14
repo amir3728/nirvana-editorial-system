@@ -1268,10 +1268,11 @@ def _generate_impl(dry_run=False):
     compact_pages=[{'title':plain(title(p)),'url':p.get('link',''),'excerpt':plain(raw(p))[:300]} for p in pages]
     compact_tiles=compact_catalogue(catalogue)
     site={'pages':compact_pages,'tiles':compact_tiles,'blog_text':plain(blog)[:400]}
-    # In a read-only dry run, do not let the exact held draft of the same
-    # foundation block testing that topic. Other drafts and all published
-    # posts still participate in duplicate checks; no draft body is sent out.
-    foundation=next_foundation(posts+([] if dry_run else pending), include_drafts=not dry_run)
+    # A dry run may retry an exact held foundation, but a review-ready draft
+    # already occupies its topic. Skip such drafts for both selection modes.
+    # Other drafts and published posts still participate in duplicate checks.
+    selection_pending=[p for p in pending if not title(p).startswith(HOLD)] if dry_run else pending
+    foundation=next_foundation(posts+selection_pending, include_drafts=True)
     private_titles=[{'title':plain(title(p)), 'status':'draft'} for p in drafts if is_ours(p,uid)
                     and not (dry_run and foundation and title(p).startswith(HOLD)
                              and topic_marker(foundation['id']) in raw(p))]

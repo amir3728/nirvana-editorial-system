@@ -409,6 +409,27 @@ class Tests(unittest.TestCase):
         with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',return_value=[held,other,copy.deepcopy(other)]),patch.object(e,'send') as send,patch.object(e,'fetch_public') as fetch,patch('builtins.print'):
             e.generate(dry_run=False);send.assert_called_once();fetch.assert_not_called();wp.assert_called_once()
 
+    def test_readonly_dry_run_skips_review_ready_foundation_drafts(self):
+        import topic_plan as plan
+        published=copy.deepcopy(POST)
+        published['status']='publish'; published['title']['raw']=plan.FOUNDATIONS[0]['topic']
+        pending=copy.deepcopy(POST)
+        pending['title']['raw']=plan.FOUNDATIONS[1]['topic']
+        pending['content']['raw']+=plan.topic_marker(plan.FOUNDATIONS[1]['id'])
+        def fetch(url,limit=240000):
+            if 'wp-json/nirvana/v1/tiles' in url:return url,'[]',{'X-WP-Total':'0','X-WP-TotalPages':'1'}
+            return url,'<p>Blog available</p>',{}
+        def posts(kind,status='publish',author=None):
+            return [pending] if status=='draft' else ([published] if kind=='posts' else [])
+        with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=posts), \
+             patch.object(e,'fetch_public',side_effect=fetch), \
+             patch.object(e,'reject_near_duplicate',side_effect=e.Stop('test stop')) as check, \
+             patch.object(e,'send') as send,patch('builtins.print'):
+            with self.assertRaises(e.Stop):e.generate(dry_run=True)
+            self.assertEqual(check.call_args.args[0],plan.FOUNDATIONS[2]['topic'])
+            wp.assert_called_once_with('/users/me?context=edit')
+            send.assert_not_called()
+
     def test_unsupported_article_revision_requires_full_reaudit(self):
         json=__import__('json'); article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','article_html':'<p>'+('oldword '*510)+'</p>'}
         revised={**article,'article_html':'<p>'+('newword '*510)+'</p>'}
