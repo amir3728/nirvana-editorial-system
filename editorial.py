@@ -1042,8 +1042,10 @@ def topic_excerpt(text, topic, limit=5500):
 # Optional, topic-matched starting points, not substitutes for relevance/identity checks.
 # Extend this small directory as more first-party technical sources are verified.
 CURATED_SOURCES=(
-    ('https://www.keope.com/en/magazine/tile-calculation-guide-tips', 'Ceramiche Keope: calculating tile quantities', {'tile','quantity','area','wastage','carton'}, 'https://www.keope.com/en/company/about-us'),
     ('https://www.lavishceramics.com/how-to-calculate-tiles-for-floorings', 'Lavish Ceramics: calculating floor tile quantities', {'tile','quantity','area','wastage','carton'}, 'https://www.lavishceramics.com/company-profile'),
+    ('https://help.tilemall.com.au/knowledge/how-to-calculate-the-amount-of-tiles-you-need', 'Tilemall: measuring and ordering tile quantities', {'tile','quantity','area','wastage','carton'}, ''),
+    ('https://www.daltile.com/how-to/faqs', 'Daltile: ordering extra tile and attic stock', {'tile','quantity','area','wastage','carton'}, 'https://www.daltile.com/about-us'),
+    ('https://www.keope.com/en/magazine/tile-calculation-guide-tips', 'Ceramiche Keope: calculating tile quantities', {'tile','quantity','area','wastage','carton'}, 'https://www.keope.com/en/company/about-us'),
     ('https://spenzaceramics.com/tile-calculator-how-to-calculate-number-of-tiles/', 'Spenza Ceramics: calculating tile quantities', {'tile','quantity','area','wastage','carton'}, 'https://spenzaceramics.com/about-us/'),
     ('https://www.crossville.com/residential-tile/porcelain-tile-panels/', 'Crossville: porcelain tile panel thicknesses', {'tile','thickness'}, 'https://www.crossville.com/company/our-story/'),
     ('https://www.tileletter.com/13826/', 'TileLetter: gauged tile thickness and standards', {'tile','thickness'}, ''),
@@ -1057,7 +1059,7 @@ CURATED_SOURCES=(
 
 # Restrict external research to a small independently checked publisher list.
 # This establishes a publisher boundary, not accuracy or topic relevance.
-TRUSTED_RESEARCH_DOMAINS=('crossville.com','marazziusa.com','daltile.com','tcnatile.com','iso.org','tileletter.com','keope.com','lavishceramics.com','spenzaceramics.com')
+TRUSTED_RESEARCH_DOMAINS=('crossville.com','marazziusa.com','daltile.com','tcnatile.com','iso.org','tileletter.com','keope.com','lavishceramics.com','spenzaceramics.com','tilemall.com.au')
 
 def trusted_research_url(url):
     try:
@@ -1337,7 +1339,9 @@ def _generate_impl(dry_run=False):
             # One excerpt per site; duplicate mirrors do not count as independent sources.
             domain='.'.join(host.lower().split('.')[-2:])
             txt=plain(body)
-            if len(txt)<500 or domain in domains or domain=='nirvanaport.com': continue
+            if len(txt)<500 or domain in domains or domain=='nirvanaport.com':
+                print('Research candidate skipped (short text or duplicate):',host[:100],flush=True)
+                continue
             about=next((identity for known,_,_,identity in CURATED_SOURCES if final.rstrip('/')==known.rstrip('/')), '') or first_party_company_page(final,body)
             excerpt=topic_excerpt(txt,proposal['topic'])
             sources.append({'url':final,'title':label[:160],'text':excerpt,'about_url':about}); domains.add(domain)
