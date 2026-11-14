@@ -48,6 +48,11 @@ class PracticalClaimGuardTests(unittest.TestCase):
             with self.subTest(body=body),self.assertRaises(e.Stop): e.practical_claim_guard(body)
     def test_allows_example_dimensions_and_neutral_link(self):
         e.practical_claim_guard('<p>60 × 60 cm is a square format. Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>')
+    def test_blocks_percentages_written_as_words_or_digits(self):
+        for phrase in ('ten percent','eight and ten percent','twenty-five per cent','10 percent','1.5 per cent','12%'):
+            with self.subTest(phrase=phrase),self.assertRaises(e.Stop):
+                e.practical_claim_guard('<p>Allow '+phrase+' waste.</p>')
+        e.practical_claim_guard('<p>Ask your installer which percentage is appropriate.</p>')
 
 class PracticalRepairTests(unittest.TestCase):
     def test_one_revision_removes_sensitive_numerical_claims(self):
