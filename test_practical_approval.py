@@ -43,6 +43,10 @@ class PracticalApprovalTests(unittest.TestCase):
             read.assert_not_called();write.assert_not_called()
 
 class PracticalClaimGuardTests(unittest.TestCase):
+    def test_only_closes_clean_complete_final_paragraph(self):
+        self.assertEqual(e.close_final_paragraph({'article_html':'<p>Complete sentence.'},[])['article_html'],'<p>Complete sentence.</p>')
+        for body in ('<p>Incomplete sentence','<p><strong>Unclosed inline.','<p><script>Bad.</script>','<p><a href="https://evil.test/">Bad</a>.','<p>One.</p><p>Two.</p>'):
+            self.assertEqual(e.close_final_paragraph({'article_html':body},[])['article_html'],body)
     def test_missing_slug_is_derived_from_reviewed_title_not_invalid_replaced(self):
         self.assertEqual(e.supply_missing_slug({'title':'Café Tile: Sizes & Formats'})['slug'],'cafe-tile-sizes-formats')
         self.assertEqual(e.supply_missing_slug({'title':'Tile','slug':'BAD slug'})['slug'],'BAD slug')

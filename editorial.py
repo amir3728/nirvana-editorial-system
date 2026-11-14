@@ -681,6 +681,15 @@ def remove_unapproved_simple_links(article, urls):
         return match.group(0) if html.unescape(match.group(2)) in allowed else match.group(3)
     return {**article,'article_html':pattern.sub(replace,article['article_html'])}
 
+def close_final_paragraph(article, urls):
+    """Repair only an otherwise clean final paragraph ending in punctuation."""
+    body=article.get('article_html')
+    if not isinstance(body,str) or not re.search(r'[.!?]\s*$',body): return article
+    parser=ValidateHTML(set(urls)); parser.feed(body); parser.close()
+    if not parser.bad and parser.stack==['p']:
+        return {**article,'article_html':body+'</p>'}
+    return article
+
 def validate_article(data, urls):
     for k in ('title','seo_title','meta_description','slug','primary_keyword','article_html'):
         if not isinstance(data.get(k),str) or not data[k].strip(): raise Stop('Article missing '+k)
@@ -1420,6 +1429,7 @@ def _generate_impl(dry_run=False):
     polished=supply_missing_slug(polished)
     check_article_topic(polished,proposal['topic'],inventory)
     polished=remove_unapproved_simple_links(polished,base_urls+source_urls)
+    polished=close_final_paragraph(polished,base_urls+source_urls)
     if os.environ.get('NIRVANA_SIMPLE_QA') != 'true': polished=expand_short_article(polished,data_context)
     if dry_run: print('DRY RUN PREVIEW:',json.dumps({'article':polished,'sources':sources},ensure_ascii=False),flush=True)
     validate_article(polished,base_urls+source_urls)
