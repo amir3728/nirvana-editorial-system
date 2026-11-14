@@ -191,6 +191,75 @@ def wp_list(kind, status='publish', author=None):
         if page >= total: return results
     raise Stop('Inventory exceeds safety limit; manual audit required')
 
+def catalogue_inventory():
+    """Read the entire public catalogue, or stop rather than use a partial sample."""
+    records=[]
+    expected_total=None
+    expected_pages=None
+    seen_ids=set()
+    for page in range(1, 11):
+        url=SITE+'/wp-json/nirvana/v1/tiles?per_page=50&page='+str(page)
+        final,body,headers=fetch_public(url,limit=1000000)
+        if final != url:
+            raise Stop('Catalogue redirected unexpectedly; no draft created')
+        try:
+            rows=json.loads(body)
+            total=int(headers.get('X-WP-Total'))
+            pages=int(headers.get('X-WP-TotalPages'))
+        except (TypeError, ValueError):
+            raise Stop('Catalogue pagination or JSON unavailable; no draft created') from None
+        if not isinstance(rows,list) or total<0 or pages<1 or pages>10 or len(rows)>50:
+            raise Stop('Invalid or oversized catalogue; no draft created')
+        if expected_total is None:
+            expected_total,expected_pages=total,pages
+        elif (total,pages)!=(expected_total,expected_pages):
+            raise Stop('Catalogue changed while reading; no draft created')
+        for tile in rows:
+            if not isinstance(tile,dict):
+                raise Stop('Invalid catalogue item; no draft created')
+            ident=tile.get('id')
+            if type(ident)!=int or ident<=0 or ident in seen_ids:
+                raise Stop('Invalid or duplicate catalogue item; no draft created')
+            seen_ids.add(ident)
+            records.append((tile,url))
+        if page>=pages:
+            if len(records)!=total:
+                raise Stop('Incomplete catalogue; no draft created')
+            return records
+    raise Stop('Catalogue exceeds safety limit; no draft created')
+
+def compact_catalogue(records):
+    """Keep attributable product terminology without claiming performance or stock."""
+    result=[]
+    for tile,source_url in records:
+        tax=tile.get('taxonomies') if isinstance(tile.get('taxonomies'),dict) else {}
+        variants=tile.get('variants') if isinstance(tile.get('variants'),list) else []
+        sizes=[]
+        for variant in variants:
+            if not isinstance(variant,dict): continue
+            size=variant.get('size')
+            label=size.get('display_label') or size.get('title') if isinstance(size,dict) else None
+            if isinstance(label,str) and label not in sizes: sizes.append(label[:60])
+        def labels(key):
+            values=tax.get(key)
+            return [x[:60] for x in values if isinstance(x,str)][:20] if isinstance(values,list) else []
+        factory=tile.get('factory') if isinstance(tile.get('factory'),dict) else {}
+        result.append({'title':str(tile.get('title',''))[:100], 'url':str(tile.get('permalink',''))[:250],
+                       'description':plain(str(tile.get('description','')))[:200],
+                       'category':labels('category'), 'body_type':labels('body_type'),
+                       'finish':labels('finish'), 'thickness':labels('thickness'),
+                       'sizes':sizes[:20], 'factory':str(factory.get('title') or '')[:100],
+                       'catalogue_source':source_url})
+    return result
+
+def relevant_catalogue_links(tiles, topic, limit=6):
+    """Bound page fetches and prefer products whose actual data matches the topic."""
+    terms=topic_words(topic)-{'tile','ceramic','porcelain'}
+    def score(tile):
+        text=' '.join(str(tile.get(key,'')) for key in ('title','description','category','body_type','finish','thickness','sizes','factory'))
+        return len(terms & topic_words(text))
+    return sorted(tiles,key=lambda item:-score(item))[:limit]
+
 def primary_model(prompt, search=False, json_mode=False):
     payload={'systemInstruction':{'parts':[{'text':SYSTEM_RULES}]},'contents':[{'parts':[{'text':prompt}]}], 'generationConfig':{'temperature':0.35, 'maxOutputTokens':10000}}
     if search: payload['tools']=[{'google_search':{}}]
@@ -1190,19 +1259,12 @@ def _generate_impl(dry_run=False):
     blog_url,blog, _=fetch_public(SITE+'/blog/')
     if not plain(blog): raise Stop('Blog is unavailable; cannot audit')
     posts=wp_list('posts'); pages=wp_list('pages')
-    _,tiles,_=fetch_public(SITE+'/wp-json/nirvana/v1/tiles?per_page=50&page=1')
-    try: tile_data=json.loads(tiles)
-    except Exception: raise Stop('Tile inventory unavailable') from None
-    # Compact, attributable public context fits free model TPM limits; never use it as
-    # a full inventory or evidence of unstated product capabilities.
-    compact_pages=[{'title':plain(title(p)),'url':p.get('link',''),'excerpt':plain(raw(p))[:300]} for p in pages[:6]]
-    compact_tiles=[]
-    for tile in tile_data[:6] if isinstance(tile_data,list) else []:
-        if not isinstance(tile,dict): continue
-        tax=tile.get('taxonomies') if isinstance(tile.get('taxonomies'),dict) else {}
-        compact_tiles.append({'title':str(tile.get('title',''))[:100], 'url':str(tile.get('permalink',''))[:250],
-                              'description':plain(str(tile.get('description','')))[:200],
-                              'finish':tax.get('finish',[]),'thickness':tax.get('thickness',[])})
+    catalogue=catalogue_inventory()
+    tile_data=[tile for tile,_ in catalogue]
+    # Read all public catalogue pages. Compact fields describe listed products,
+    # not stock, demand, search volume or performance.
+    compact_pages=[{'title':plain(title(p)),'url':p.get('link',''),'excerpt':plain(raw(p))[:300]} for p in pages]
+    compact_tiles=compact_catalogue(catalogue)
     site={'pages':compact_pages,'tiles':compact_tiles,'blog_text':plain(blog)[:400]}
     # In a read-only dry run, do not let the exact held draft of the same
     # foundation block testing that topic. Other drafts and all published
@@ -1298,7 +1360,7 @@ def _generate_impl(dry_run=False):
     # can be placed naturally inside the article. Every destination is fetched
     # and confined to Nirvana's exact public host before it is allowed.
     candidates=[SITE+'/',SITE+'/blog/']+[p.get('link','') for p in (pages+posts)[:12]]
-    candidates += [t.get('url','') for t in compact_tiles]
+    candidates += [t.get('url','') for t in relevant_catalogue_links(compact_tiles,proposal['topic'])]
     for u in candidates:
         if u and u not in base_urls:
             try:
@@ -1334,7 +1396,7 @@ def _generate_impl(dry_run=False):
     evidence_sources=sources+[{'url':p.get('link',''),'title':plain(title(p)),'text':plain(raw(p))[:3500]} for p in pages if p.get('link') in base_urls and plain(raw(p))][:12]
     # These exact public catalogue excerpts can support narrow product facts;
     # they do not imply stock, company capabilities, or general tile performance.
-    evidence_sources += [{'url':SITE+'/wp-json/nirvana/v1/tiles?per_page=50&page=1',
+    evidence_sources += [{'url':t['catalogue_source'],
                           'title':'Nirvana product catalogue: '+t['title'],
                           'text':t['description']}
                          for t in internal_products if t['description']]

@@ -374,7 +374,7 @@ class Tests(unittest.TestCase):
         answers=[proposal, {'selected_indices':[0,1],'primary_indices':[0]}, {'candidates':[{'source_index':0,'role':'manufacturer','identity_quote':'substantive source text substantive source text','relevance_quote':'substantive source text substantive source text'}]}, {'title':'Color and Style for Interiors'}]
         def fetch(url,limit=240000):
             if 'duckduckgo.com' in url: return url, '<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>', {}
-            if 'wp-json/nirvana/v1/tiles' in url:return url,'[]',{}
+            if 'wp-json/nirvana/v1/tiles' in url:return url,'[]',{'X-WP-Total':'0','X-WP-TotalPages':'1'}
             return url,'<p>'+('substantive source text '*30)+'</p>',{}
         with patch.object(e,'trusted_research_url',return_value=True),patch.object(e,'next_foundation',return_value=None),patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',return_value=[]),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(json.dumps(a),{}) for a in answers]) as model,patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
             with self.assertRaisesRegex(e.Stop,'drifted'): e.generate(dry_run=True)
@@ -386,7 +386,7 @@ class Tests(unittest.TestCase):
         def fetch(url,limit=240000):
             if 'duckduckgo.com' in url:
                 return url, '<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>', {}
-            if 'wp-json/nirvana/v1/tiles' in url: return url,'[]',{}
+            if 'wp-json/nirvana/v1/tiles' in url: return url,'[]',{'X-WP-Total':'0','X-WP-TotalPages':'1'}
             return url, '<p>'+('substantive source text '*30)+'</p>', {}
         def list_posts(kind,status='publish',author=None): return [held] if status=='draft' else []
         with patch.object(e,'trusted_research_url',return_value=True),patch.object(e,'next_foundation',return_value=None),patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=list_posts),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(__import__('json').dumps(a),{}) for a in answers]),patch.object(e,'audit_article_evidence'),patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
@@ -398,7 +398,8 @@ class Tests(unittest.TestCase):
         held=copy.deepcopy(POST);held['title']['raw']=e.HOLD+foundation['topic'];held['content']['raw']+='\n'+plan.topic_marker(foundation['id'])
         other=copy.deepcopy(POST);other['title']['raw']=e.HOLD+'Other topic'
         def fetch(url,limit=240000):
-            return (url,'[]' if 'wp-json/nirvana/v1/tiles' in url else '<p>Blog available</p>',{})
+            if 'wp-json/nirvana/v1/tiles' in url:return url,'[]',{'X-WP-Total':'0','X-WP-TotalPages':'1'}
+            return url,'<p>Blog available</p>',{}
         def posts(kind,status='publish',author=None):return [held,other] if status=='draft' else []
         with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=posts),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'reject_near_duplicate',side_effect=e.Stop('test stop')) as check,patch.object(e,'send') as send,patch('builtins.print'):
             with self.assertRaises(e.Stop):e.generate(dry_run=True)
