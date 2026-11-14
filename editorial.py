@@ -1484,10 +1484,10 @@ def repair_practical_claims(article,sources,context,urls):
         return article
     except Stop:
         print('Practical QA: removing risky numerical and product-specific claims.',flush=True)
-    prompt=(STYLE_RULES+" Rewrite the complete article to remove all numeric percentages, numerical standard codes, "
+    prompt=(STYLE_RULES+" Rewrite the complete article to remove all numerical percentages in any form, whether written as digits, symbols, or words (for example, neither '10%' nor 'ten percent'); numerical standard codes, "
             "numerical grout-joint or tolerance specifications, and all claims about specific products' "
             "performance, thickness, dimensions or suitability. Never infer structural support needs from thickness or format alone. Remove assertions that a more level substrate is generally required or that slabs have fixed uniform dimensions. Distinguish flatness from levelness. Do not add such claims in any form. "
-            "Do not provide speculative coverage or packaging for real tile sizes or products; any worked-example quantities must be explicitly hypothetical. Do not claim a product page has carton coverage unless the supplied data establishes it. "
+            "Do not provide speculative coverage or packaging for real tile sizes or products; any worked-example quantities must be explicitly hypothetical. A worked example can use hypothetical total area and coverage per carton and show the division and rounding, leaving the installer-selected waste factor as a variable. Do not claim a product page has carton coverage unless the supplied data establishes it. "
             "Do not assert that a tile size inherently produces less waste or that tiles are only sold by the carton. When calculating wall area, subtract openings that will not be tiled, then account separately for cuts and waste. "
             "Keep neutral links to relevant Nirvana pages. Use only exact allowed links, balanced p, h2, h3, ul, ol, li, "
             "strong, em and a tags, no other attributes except href. Keep at least 300 useful words, "
