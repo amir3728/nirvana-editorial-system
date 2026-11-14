@@ -96,6 +96,7 @@ class TopicPlanTests(unittest.TestCase):
         quantity_urls={u for u,_ in e.curated_candidates(plan.FOUNDATIONS[3]['topic'])}
         self.assertIn('https://www.keope.com/en/magazine/tile-calculation-guide-tips',quantity_urls)
         self.assertIn('https://www.lavishceramics.com/how-to-calculate-tiles-for-floorings',quantity_urls)
+        self.assertIn('https://spenzaceramics.com/tile-calculator-how-to-calculate-number-of-tiles/',quantity_urls)
         self.assertTrue(all(e.trusted_research_url(u) for u in quantity_urls))
 
     def test_free_generation_uses_specific_free_model_with_reasoning_disabled(self):

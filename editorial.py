@@ -1044,6 +1044,7 @@ def topic_excerpt(text, topic, limit=5500):
 CURATED_SOURCES=(
     ('https://www.keope.com/en/magazine/tile-calculation-guide-tips', 'Ceramiche Keope: calculating tile quantities', {'tile','quantity','area','wastage','carton'}, 'https://www.keope.com/en/company/about-us'),
     ('https://www.lavishceramics.com/how-to-calculate-tiles-for-floorings', 'Lavish Ceramics: calculating floor tile quantities', {'tile','quantity','area','wastage','carton'}, 'https://www.lavishceramics.com/company-profile'),
+    ('https://spenzaceramics.com/tile-calculator-how-to-calculate-number-of-tiles/', 'Spenza Ceramics: calculating tile quantities', {'tile','quantity','area','wastage','carton'}, 'https://spenzaceramics.com/about-us/'),
     ('https://www.crossville.com/residential-tile/porcelain-tile-panels/', 'Crossville: porcelain tile panel thicknesses', {'tile','thickness'}, 'https://www.crossville.com/company/our-story/'),
     ('https://www.tileletter.com/13826/', 'TileLetter: gauged tile thickness and standards', {'tile','thickness'}, ''),
     ('https://www.crossville.com/learn/tile-basics/sizes-uniformity/', 'Crossville: tile sizes and uniformity', {'size','format','dimension'}, 'https://www.crossville.com/company/our-story/'),
@@ -1056,7 +1057,7 @@ CURATED_SOURCES=(
 
 # Restrict external research to a small independently checked publisher list.
 # This establishes a publisher boundary, not accuracy or topic relevance.
-TRUSTED_RESEARCH_DOMAINS=('crossville.com','marazziusa.com','daltile.com','tcnatile.com','iso.org','tileletter.com','keope.com','lavishceramics.com')
+TRUSTED_RESEARCH_DOMAINS=('crossville.com','marazziusa.com','daltile.com','tcnatile.com','iso.org','tileletter.com','keope.com','lavishceramics.com','spenzaceramics.com')
 
 def trusted_research_url(url):
     try:
@@ -1341,7 +1342,9 @@ def _generate_impl(dry_run=False):
             excerpt=topic_excerpt(txt,proposal['topic'])
             sources.append({'url':final,'title':label[:160],'text':excerpt,'about_url':about}); domains.add(domain)
             if len(sources)>=3: break
-        except Stop: continue
+        except Stop:
+            print('Research candidate unavailable:',(urlparse(u).hostname or '')[:100],flush=True)
+            continue
     print('Accessible sources:', json.dumps([{'url':s['url'],'title':s['title']} for s in sources],ensure_ascii=False), flush=True)
     if len(sources)<2: raise Stop('Fewer than two accessible independent external research sources; draft not created')
     add_identity_context(list(range(min(4,len(sources)))),sources)
