@@ -53,6 +53,12 @@ class PracticalClaimGuardTests(unittest.TestCase):
             with self.subTest(phrase=phrase),self.assertRaises(e.Stop):
                 e.practical_claim_guard('<p>Allow '+phrase+' waste.</p>')
         e.practical_claim_guard('<p>Ask your installer which percentage is appropriate.</p>')
+    def test_blocks_observed_unsupported_generalizations(self):
+        for phrase in ('Smaller tiles generally produce less waste than large-format tiles.',
+                       'Tiles are sold in whole cartons, not by the piece.'):
+            with self.subTest(phrase=phrase),self.assertRaises(e.Stop):
+                e.practical_claim_guard('<p>'+phrase+'</p>')
+        e.practical_claim_guard('<p>Confirm the selling unit with your supplier.</p>')
 
 class PracticalRepairTests(unittest.TestCase):
     def test_one_revision_removes_sensitive_numerical_claims(self):
