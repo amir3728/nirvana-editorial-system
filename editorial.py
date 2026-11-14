@@ -1042,6 +1042,8 @@ def topic_excerpt(text, topic, limit=5500):
 # Optional, topic-matched starting points, not substitutes for relevance/identity checks.
 # Extend this small directory as more first-party technical sources are verified.
 CURATED_SOURCES=(
+    ('https://www.keope.com/en/magazine/tile-calculation-guide-tips', 'Ceramiche Keope: calculating tile quantities', {'tile','quantity','area','wastage','carton'}, 'https://www.keope.com/en/company/about-us'),
+    ('https://www.lavishceramics.com/how-to-calculate-tiles-for-floorings', 'Lavish Ceramics: calculating floor tile quantities', {'tile','quantity','area','wastage','carton'}, 'https://www.lavishceramics.com/company-profile'),
     ('https://www.crossville.com/residential-tile/porcelain-tile-panels/', 'Crossville: porcelain tile panel thicknesses', {'tile','thickness'}, 'https://www.crossville.com/company/our-story/'),
     ('https://www.tileletter.com/13826/', 'TileLetter: gauged tile thickness and standards', {'tile','thickness'}, ''),
     ('https://www.crossville.com/learn/tile-basics/sizes-uniformity/', 'Crossville: tile sizes and uniformity', {'size','format','dimension'}, 'https://www.crossville.com/company/our-story/'),
@@ -1054,7 +1056,7 @@ CURATED_SOURCES=(
 
 # Restrict external research to a small independently checked publisher list.
 # This establishes a publisher boundary, not accuracy or topic relevance.
-TRUSTED_RESEARCH_DOMAINS=('crossville.com','marazziusa.com','daltile.com','tcnatile.com','iso.org','tileletter.com')
+TRUSTED_RESEARCH_DOMAINS=('crossville.com','marazziusa.com','daltile.com','tcnatile.com','iso.org','tileletter.com','keope.com','lavishceramics.com')
 
 def trusted_research_url(url):
     try:

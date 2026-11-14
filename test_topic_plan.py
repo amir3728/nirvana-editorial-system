@@ -93,6 +93,10 @@ class TopicPlanTests(unittest.TestCase):
         size_urls={u for u,_ in e.curated_candidates(plan.FOUNDATIONS[1]['topic'])}
         self.assertIn('https://www.crossville.com/learn/tile-basics/sizes-uniformity/',size_urls)
         self.assertIn('https://www.tileletter.com/tolerances-for-tile/',size_urls)
+        quantity_urls={u for u,_ in e.curated_candidates(plan.FOUNDATIONS[3]['topic'])}
+        self.assertIn('https://www.keope.com/en/magazine/tile-calculation-guide-tips',quantity_urls)
+        self.assertIn('https://www.lavishceramics.com/how-to-calculate-tiles-for-floorings',quantity_urls)
+        self.assertTrue(all(e.trusted_research_url(u) for u in quantity_urls))
 
     def test_free_generation_uses_specific_free_model_with_reasoning_disabled(self):
         import os
