@@ -94,6 +94,7 @@ def candidates(data, pexels_primary_only=False):
             seen.add(url)
             out.append({'source_url':source['url'], 'source_title':str(source.get('title',''))[:160],
                         'image_url':url, 'description':description[:300] if isinstance(description,str) else '',
+                        'source_excerpt': str(source.get('content',''))[:1000],
                         'rights_status':'unverified', 'visual_status':'unreviewed'})
     return out
 
