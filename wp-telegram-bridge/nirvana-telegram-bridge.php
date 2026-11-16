@@ -48,7 +48,7 @@ function neb_dispatch_setup($r) {
     else update_option(NEB_GITHUB_TOKEN,$token,false);
     $saved=get_option(NEB_GITHUB_TOKEN,false);
     if (!is_string($saved) || !hash_equals($saved,$token)) return neb_error('setup_failed','Configuration not saved',503);
-    return neb_response(array('configured'=>true));
+    return neb_response(array('configured'=>true,'dispatch_accepted'=>neb_dispatch_wakeup()));
 }
 function neb_dispatch_wakeup() {
     $token=get_option(NEB_GITHUB_TOKEN,false);
