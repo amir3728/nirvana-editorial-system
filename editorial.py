@@ -1487,7 +1487,8 @@ def practical_claim_guard(article_html):
               r'\b(?:minimum|maximum)\s+(?:grout\s+)?(?:joint|grout)\s+(?:of\s+)?\d',
               r'\b(?:more|perfectly|fully)\s+level\s+(?:subfloor|substrate|surface)\b',
               r'\b(?:smaller|small|larger|large.format)\s+tiles?\s+(?:generally|always|typically|usually)\s+(?:produce|generate|cause)\s+(?:less|more)\s+waste\b',
-              r'\btiles?\s+are\s+sold\s+in\s+(?:whole\s+)?(?:cartons|boxes),?\s+not\s+by\s+the\s+piece\b',
+              r'\btiles?\s+are\s+(?:(?:typically|generally|usually)\s+)?sold\s+(?:in|by)\s+(?:the\s+|whole\s+)?(?:cartons?|boxes)\b',
+              r'\blarge[ -]format\s+tiles?\b[^.]{0,100}\b(?:increase|more|greater)\s+waste\b',
               r'\bunlike\s+(?:solid\s+)?slabs?\b[^.]{0,100}\b(?:fixed|uniform|identical)\b',
               # These site-specific capabilities/packaging claims have not
               # been established by the available catalogue excerpts.
@@ -1504,7 +1505,7 @@ def practical_claim_guard(article_html):
     for paragraph in re.findall(r'<(?:p|li)>[\s\S]*?</(?:p|li)>',article_html,re.I):
         if re.search(r'href=["\']https://nirvanaport\.com/tiles/',paragraph,re.I):
             t=plain(paragraph)
-            if re.search(r'\b(?:stiffness|stiffer|rigidity|lighter|heavier|wall applications?|floor applications?|suitable for|ideal for|designed for|structural support|flexing)\b',t,re.I):
+            if re.search(r'\b(?:stiffness|stiffer|rigidity|lighter|heavier|wall applications?|floor applications?|suitable for|ideal for|designed for|structural support|flexing|glossy|matte|matt|marble.look)\b',t,re.I):
                 raise Stop('Unverified product suitability or dimension claim; draft not created')
 
 
@@ -1518,7 +1519,7 @@ def repair_practical_claims(article,sources,context,urls):
             "numerical grout-joint or tolerance specifications, and all claims about specific products' "
             "performance, thickness, dimensions or suitability. Never infer structural support needs from thickness or format alone. Remove assertions that a more level substrate is generally required or that slabs have fixed uniform dimensions. Distinguish flatness from levelness. Do not add such claims in any form. "
             "Do not make assertions about Nirvana inventory, carton packaging, team services or calculator features. Do not state that product pages or specification sheets have carton coverage. Links may be included neutrally. Do not provide speculative coverage or packaging for real products; any worked-example quantities must be explicitly hypothetical, concrete and numerically calculated rather than vague. A worked example can use hypothetical total area and coverage per carton and show the division and rounding, leaving the installer-selected waste factor as a variable. "
-            "Do not assert that a tile size inherently produces less waste or that tiles are only sold by the carton. When calculating wall area, subtract openings that will not be tiled, then account separately for cuts and waste. "
+            "Do not claim any tile size inherently produces more or less waste. Do not claim how tiles are sold generally; describe carton calculation as conditional on carton sales. Do not claim finish, appearance, dimensions or packaging for any named product. When calculating wall area, subtract openings that will not be tiled, then account separately for cuts and waste. "
             "Keep neutral links to relevant Nirvana pages. Use only exact allowed links, balanced p, h2, h3, ul, ol, li, "
             "strong, em and a tags, no other attributes except href. Keep at least 300 useful words, "
             "but do not pad or repeat. Use only supplied source material; do not introduce facts. "

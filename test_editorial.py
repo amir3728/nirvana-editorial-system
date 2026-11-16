@@ -387,6 +387,10 @@ class Tests(unittest.TestCase):
             'Our team can provide a tailored estimate.',
             'Consult the product page for exact carton coverage.',
             'You need a certain number of cartons.',
+            'Tiles are sold in whole cartons.',
+            'Tiles are typically sold by the carton, not by the square metre.',
+            'Large-format tiles also increase waste.',
+            'Selecting a glossy marble-look option such as <a href="https://nirvanaport.com/tiles/afson-beige/">Afson Beige</a>.',
         ]
         for text in bad:
             with self.subTest(text=text), self.assertRaises(e.Stop):
