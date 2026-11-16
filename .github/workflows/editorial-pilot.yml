@@ -15,6 +15,10 @@ on:
           - check-image
           - research-image
           - resend-reviews
+      image_query:
+        description: Optional English image research query (research-image only)
+        type: string
+        required: false
   schedule:
     - cron: '25,55 * * * *'
     - cron: '17 6 * * *'
@@ -48,9 +52,15 @@ jobs:
         run: |
           php -l wp-telegram-bridge/nirvana-telegram-bridge.php
           php test_wp_bridge.php
-      - name: Generate draft or process decisions
+      - name: Research image candidates (read only)
+        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'research-image'
         env:
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          TAVILY_IMAGE_QUERY: ${{ inputs.image_query }}
+        run: python3 tavily_images.py
+      - name: Generate draft or process decisions
+        if: github.event_name != 'workflow_dispatch' || inputs.operation != 'research-image'
+        env:
           NIRVANA_SIMPLE_QA: "true"
           EVENT_NAME: ${{ github.event_name }}
           OPERATION: ${{ inputs.operation }}
@@ -63,4 +73,4 @@ jobs:
           else
             mode=poll
           fi
-          case "$mode" in generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; research-image) python3 tavily_images.py;; *) exit 1;; esac
+          case "$mode" in generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; *) exit 1;; esac
