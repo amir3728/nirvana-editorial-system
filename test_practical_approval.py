@@ -85,3 +85,5 @@ class PracticalRepairTests(unittest.TestCase):
 
 # Include Telegram edit safety tests in the existing explicit CI test list.
 from test_telegram_edits import EditTests
+
+from test_tavily_images import TavilyTests
