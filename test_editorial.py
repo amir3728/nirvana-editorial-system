@@ -380,6 +380,18 @@ class Tests(unittest.TestCase):
         for answer in ({'slug':'x'},{'article_html':''},{'article_html':None}):
             with patch.object(e,'gemini',return_value=(json.dumps(answer),{})),patch('builtins.print'):
                 with self.assertRaisesRegex(e.Stop,'omitted article_html'):e.revise_if_verbatim(article,[{'text':passage}],'context',[])
+    def test_practical_guard_blocks_unverified_site_and_vague_example_claims(self):
+        bad = [
+            'Most suppliers, including Nirvana, structure their inventory around whole cartons.',
+            'Use the Nirvana Calculator to automate this step with selected tile formats.',
+            'Our team can provide a tailored estimate.',
+            'Consult the product page for exact carton coverage.',
+            'You need a certain number of cartons.',
+        ]
+        for text in bad:
+            with self.subTest(text=text), self.assertRaises(e.Stop):
+                e.practical_claim_guard('<p>'+text+'</p>')
+        e.practical_claim_guard('<p>Contact Nirvana with project questions.</p>')
     def test_near_duplicate_topic_is_blocked(self):
         rows=[{'title':'Porcelain Tile Specifications: A Practical Buyer’s Guide'}]
         with self.assertRaises(e.Stop): e.reject_near_duplicate('Interpreting Porcelain Tile Technical Specifications',rows)

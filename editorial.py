@@ -1488,7 +1488,15 @@ def practical_claim_guard(article_html):
               r'\b(?:more|perfectly|fully)\s+level\s+(?:subfloor|substrate|surface)\b',
               r'\b(?:smaller|small|larger|large.format)\s+tiles?\s+(?:generally|always|typically|usually)\s+(?:produce|generate|cause)\s+(?:less|more)\s+waste\b',
               r'\btiles?\s+are\s+sold\s+in\s+(?:whole\s+)?(?:cartons|boxes),?\s+not\s+by\s+the\s+piece\b',
-              r'\bunlike\s+(?:solid\s+)?slabs?\b[^.]{0,100}\b(?:fixed|uniform|identical)\b')
+              r'\bunlike\s+(?:solid\s+)?slabs?\b[^.]{0,100}\b(?:fixed|uniform|identical)\b',
+              # These site-specific capabilities/packaging claims have not
+              # been established by the available catalogue excerpts.
+              r'\b(?:including|like|such as)\s+nirvana\b[^.]{0,100}\b(?:inventory|cartons?|boxes|packaging)\b',
+              r'\bnirvana\b[^.]{0,100}\b(?:cartons?|boxes|packaging|inventory)\b',
+              r'\b(?:nirvana\s+)?calculator\b[^.]{0,120}\b(?:automate|automates|automatically|selected tile|cartons?|coverage)\b',
+              r'\b(?:our team|nirvana)\s+(?:can|will|will be able to)\s+(?:provide|offer|give|calculate)\s+(?:a\s+)?(?:tailored|custom|personalized|project.specific)\b',
+              r'\b(?:product pages?|specification sheets?)\b[^.]{0,80}\b(?:exact|specific)\s+(?:carton|box)\s+coverage\b',
+              r'\b(?:a|the)\s+(?:certain|specific)\s+(?:number of cartons|area)\b')
     if any(re.search(p,text,re.I) for p in patterns):
         raise Stop('Unsupported numerical standard or installation specification; draft not created')
     # Product mentions may link to the catalogue but must not assert a product's
@@ -1509,7 +1517,7 @@ def repair_practical_claims(article,sources,context,urls):
     prompt=(STYLE_RULES+" Rewrite the complete article to remove all numerical percentages in any form, whether written as digits, symbols, or words (for example, neither '10%' nor 'ten percent'); numerical standard codes, "
             "numerical grout-joint or tolerance specifications, and all claims about specific products' "
             "performance, thickness, dimensions or suitability. Never infer structural support needs from thickness or format alone. Remove assertions that a more level substrate is generally required or that slabs have fixed uniform dimensions. Distinguish flatness from levelness. Do not add such claims in any form. "
-            "Do not provide speculative coverage or packaging for real tile sizes or products; any worked-example quantities must be explicitly hypothetical. A worked example can use hypothetical total area and coverage per carton and show the division and rounding, leaving the installer-selected waste factor as a variable. Do not claim a product page has carton coverage unless the supplied data establishes it. "
+            "Do not make assertions about Nirvana inventory, carton packaging, team services or calculator features. Do not state that product pages or specification sheets have carton coverage. Links may be included neutrally. Do not provide speculative coverage or packaging for real products; any worked-example quantities must be explicitly hypothetical, concrete and numerically calculated rather than vague. A worked example can use hypothetical total area and coverage per carton and show the division and rounding, leaving the installer-selected waste factor as a variable. "
             "Do not assert that a tile size inherently produces less waste or that tiles are only sold by the carton. When calculating wall area, subtract openings that will not be tiled, then account separately for cuts and waste. "
             "Keep neutral links to relevant Nirvana pages. Use only exact allowed links, balanced p, h2, h3, ul, ol, li, "
             "strong, em and a tags, no other attributes except href. Keep at least 300 useful words, "
