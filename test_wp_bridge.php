@@ -43,7 +43,7 @@ check(neb_activate_webhook(new Req())->data['ok'],'activation');
 check(neb_dispatch_permission(),'admin can configure'); $admin=false;check(!neb_dispatch_permission(),'non-admin cannot configure');$admin=true;
 check(neb_dispatch_setup(new Req(['token'=>'invalid'])) instanceof WP_Error,'invalid dispatch token');
 $gh='github_pat_'.str_repeat('T',60); $setup=neb_dispatch_setup(new Req(['token'=>$gh]));
-check($setup->data===['configured'=>true] && get_option(NEB_GITHUB_TOKEN)===$gh,'setup token without echo');
+check($setup->data===['configured'=>true,'dispatch_accepted'=>true] && get_option(NEB_GITHUB_TOKEN)===$gh,'setup token without echo');
 $before=count($remote); $msg=['update_id'=>20,'message'=>['from'=>['id'=>123],'chat'=>['id'=>123,'type'=>'private'],'text'=>'/status']];
 neb_webhook(new Req([],json_encode($msg),['x-telegram-bot-api-secret-token'=>$sec]));
 check(count($remote)===$before+1,'incoming message wakes GitHub');
