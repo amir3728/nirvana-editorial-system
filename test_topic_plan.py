@@ -1,4 +1,5 @@
 import unittest
+import json
 from unittest.mock import patch
 import editorial as e
 import topic_plan as plan
@@ -92,6 +93,11 @@ class TopicPlanTests(unittest.TestCase):
         size_urls={u for u,_ in e.curated_candidates(plan.FOUNDATIONS[1]['topic'])}
         self.assertIn('https://www.crossville.com/learn/tile-basics/sizes-uniformity/',size_urls)
         self.assertIn('https://www.tileletter.com/tolerances-for-tile/',size_urls)
+        quantity_urls={u for u,_ in e.curated_candidates(plan.FOUNDATIONS[3]['topic'])}
+        self.assertIn('https://www.keope.com/en/magazine/tile-calculation-guide-tips',quantity_urls)
+        self.assertIn('https://www.lavishceramics.com/how-to-calculate-tiles-for-floorings',quantity_urls)
+        self.assertIn('https://spenzaceramics.com/tile-calculator-how-to-calculate-number-of-tiles/',quantity_urls)
+        self.assertTrue(all(e.trusted_research_url(u) for u in quantity_urls))
 
     def test_free_generation_uses_specific_free_model_with_reasoning_disabled(self):
         import os
@@ -237,7 +243,7 @@ class TopicPlanTests(unittest.TestCase):
             if 'duckduckgo.com' in url:
                 return url,'<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>',{}
             if 'wp-json/nirvana/v1/tiles' in url:
-                return url,'[]',{}
+                return url,'[]',{'X-WP-Total':'0','X-WP-TotalPages':'1'}
             return url,'<p>'+('substantive source text '*30)+'</p>',{}
         with patch.object(e,'trusted_research_url',return_value=True),patch.object(e,'wp',return_value={'id':7}),patch.object(e,'wp_list',return_value=[]), \
              patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'curated_candidates',return_value=[]), \
@@ -260,17 +266,17 @@ class TopicPlanTests(unittest.TestCase):
                  'meta_description':'A comparison of tile finishes.','slug':'matte-vs-glossy',
                  'primary_keyword':'matte vs glossy','article_html':'<p>'+('freshword '*510)+'</p>'}
         assessment={'selected_indices':[0,1],'primary_indices':[0]}
-        tiles=[{'title':'Relevant tile','permalink':'https://nirvanaport.com/tiles/relevant/',
+        tiles=[{'id':1,'title':'Relevant tile','permalink':'https://nirvanaport.com/tiles/relevant/',
                 'description':'A matte tile description.'},
-               {'title':'Redirected tile','permalink':'https://nirvanaport.com/tiles/redirect/',
+               {'id':2,'title':'Redirected tile','permalink':'https://nirvanaport.com/tiles/redirect/',
                 'description':'Not available.'},
-               {'title':'External','permalink':'https://evil.example/track/','description':'Not allowed.'}]
+               {'id':3,'title':'External','permalink':'https://evil.example/track/','description':'Not allowed.'}]
         visited=[]
         def fetch(url,limit=240000):
             visited.append(url)
             if 'duckduckgo.com' in url:
                 return url,'<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>',{}
-            if 'wp-json/nirvana/v1/tiles' in url: return url,json.dumps(tiles),{}
+            if 'wp-json/nirvana/v1/tiles' in url: return url,json.dumps(tiles),{'X-WP-Total':str(len(tiles)),'X-WP-TotalPages':'1'}
             if url.endswith('/tiles/redirect/'): return 'https://evil.example/landing','',{}
             return url,'<p>'+('substantive source text '*30)+'</p>',{}
         with patch.object(e,'trusted_research_url',return_value=True),patch.object(e,'wp',return_value={'id':7}),patch.object(e,'wp_list',return_value=[]), \
@@ -315,5 +321,58 @@ class TopicPlanTests(unittest.TestCase):
             self.assertEqual(len(item['queries']),2)
             self.assertTrue(all(isinstance(q,str) and 3<=len(q)<=150 for q in item['queries']))
             self.assertIn(item['id'],plan.topic_marker(item['id']))
+
+class CatalogueContextTests(unittest.TestCase):
+    def test_complete_paginated_catalogue_and_attribution(self):
+        def fetch(url, limit=0):
+            page = int(url.rsplit('=', 1)[1])
+            ids = range(1, 51) if page == 1 else range(51, 54)
+            return url, json.dumps([{'id': i, 'title': 'Tile '+str(i)} for i in ids]), {
+                'X-WP-Total': '53', 'X-WP-TotalPages': '2'}
+        with patch.object(e, 'fetch_public', side_effect=fetch) as mocked:
+            records = e.catalogue_inventory()
+        self.assertEqual(len(records), 53)
+        self.assertEqual(mocked.call_count, 2)
+        compact = e.compact_catalogue(records)
+        self.assertEqual(compact[52]['title'], 'Tile 53')
+        self.assertTrue(compact[52]['catalogue_source'].endswith('page=2'))
+
+    def test_incomplete_inconsistent_and_duplicate_results_stop(self):
+        cases = [
+            ('[]', {}),
+            ('[]', {'X-WP-Total':'1','X-WP-TotalPages':'1'}),
+            ('not json', {'X-WP-Total':'0','X-WP-TotalPages':'1'}),
+            (json.dumps([{'id':1},{'id':1}]), {'X-WP-Total':'2','X-WP-TotalPages':'1'}),
+            (json.dumps([{'id':True}]), {'X-WP-Total':'1','X-WP-TotalPages':'1'}),
+            ('[]', {'X-WP-Total':'0','X-WP-TotalPages':'11'}),
+        ]
+        for body, headers in cases:
+            with self.subTest(body=body, headers=headers), patch.object(e,'fetch_public',side_effect=lambda url,limit:(url,body,headers)):
+                with self.assertRaises(e.Stop): e.catalogue_inventory()
+        with patch.object(e,'fetch_public',return_value=('https://other.example/', '[]', {'X-WP-Total':'0','X-WP-TotalPages':'1'})):
+            with self.assertRaisesRegex(e.Stop,'redirected'): e.catalogue_inventory()
+        def changing(url,limit=0):
+            page=int(url.rsplit('=',1)[1])
+            rows=[{'id':i} for i in range(1,51)] if page==1 else [{'id':51}]
+            return url,json.dumps(rows),{'X-WP-Total':'51' if page==1 else '52','X-WP-TotalPages':'2'}
+        with patch.object(e,'fetch_public',side_effect=changing):
+            with self.assertRaises(e.Stop): e.catalogue_inventory()
+
+    def test_all_product_terms_and_narrow_topic_selection(self):
+        records=[]
+        for i in range(1,10):
+            tile={'id':i,'title':'Tile '+str(i),'permalink':e.SITE+'/tiles/'+str(i)+'/',
+                  'description':'A selected design', 'factory':{'title':'Arya'},
+                  'taxonomies':{'finish':['Matte'] if i==9 else ['Glossy'], 'thickness':['9 mm']},
+                  'variants':[{'size':{'display_label':'60×120 cm'}}]}
+            records.append((tile,e.SITE+'/wp-json/nirvana/v1/tiles?per_page=50&page=1'))
+        compact=e.compact_catalogue(records)
+        self.assertEqual(len(compact),9)
+        self.assertEqual(compact[8]['sizes'],['60×120 cm'])
+        self.assertEqual(compact[8]['factory'],'Arya')
+        self.assertEqual(e.relevant_catalogue_links(compact,'Matte tile finish')[0]['title'],'Tile 9')
+        self.assertEqual(len(e.relevant_catalogue_links(compact,'Matte tile finish')),6)
+
+
 
 if __name__=='__main__': unittest.main()

@@ -13,3 +13,4 @@ except e.Stop as error: print('Probe failed:',str(error));raise
 _,body,_=e.fetch_public(e.SITE+"/wp-json/nirvana/v1/tiles?per_page=50&page=1")
 image=e.catalogue_image({"article_html":"<p>Illustrative example.</p>"},json.loads(body))
 print("Usable WebP catalogue media:",json.dumps({k:image[k] for k in ("id","name","width","height")},ensure_ascii=False))
+

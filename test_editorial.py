@@ -243,6 +243,26 @@ class Tests(unittest.TestCase):
         data={'candidates':[{'source_index':1,'role':'manufacturer','identity_quote':'A wholly fabricated publisher identity','relevance_quote':'A wholly fabricated product explanation'}, {'source_index':0,'role':'manufacturer','identity_quote':'A manufacturer produces tiles','relevance_quote':'tiles with reliably measured dimensions.'}]}
         with patch.object(e,'gemini',return_value=(json.dumps(data),{})),patch('builtins.print'):
             self.assertEqual(e.verify_primary_identity([0,1],sources),[0])
+    def test_sparse_primary_indices_are_locally_numbered_and_mapped_back(self):
+        json=__import__('json')
+        sources=[{'text':'Unselected retailer description unrelated to the topic.'},
+                 {'text':'The first manufacturer produces ceramic tiles with measured dimensions.'},
+                 {'text':'The second manufacturer makes porcelain tiles with calibrated dimensions.'}]
+        rows=[{'source_index':0,'role':'manufacturer','identity_quote':'The first manufacturer produces ceramic tiles','relevance_quote':'with measured dimensions.'},
+              {'source_index':1,'role':'manufacturer','identity_quote':'The second manufacturer makes porcelain tiles','relevance_quote':'with calibrated dimensions.'}]
+        with patch.object(e,'gemini',return_value=(json.dumps({'candidates':rows}),{})) as model,patch('builtins.print'):
+            self.assertEqual(e.verify_primary_identity([1,2],sources),[1,2])
+            data=json.loads(model.call_args.args[0].split('DATA:\n',1)[1])
+            self.assertEqual(data['candidate_indices'],[0,1])
+            self.assertEqual([s['source_index'] for s in data['sources']],[0,1])
+            self.assertEqual(data['sources'][0]['text'],sources[1]['text'])
+        # A genuine quote from another candidate is not evidence for this one.
+        rows[0]['identity_quote']=rows[1]['identity_quote']
+        with patch.object(e,'gemini',return_value=(json.dumps({'candidates':[rows[0]]}),{})),patch('builtins.print'):
+            with self.assertRaises(e.Stop):e.verify_primary_identity([1,2],sources)
+    def test_invalid_primary_indices_fail_closed(self):
+        for indices in ([],[True],[1],[0,0],[-1]):
+            with self.assertRaises(e.Stop):e.verify_primary_identity(indices,[{'text':'source'}])
     def test_primary_candidates_add_only_selected_first_party_context(self):
         sources=[{'identity_text':'first-party context'}, {'identity_text':'unselected context'}, {'text':'other selected'}]
         self.assertEqual(e.primary_candidates([2],[0,2],sources),[0,2])
@@ -320,6 +340,15 @@ class Tests(unittest.TestCase):
             with self.assertRaises(e.Stop): e.revise_if_verbatim(article,[{'text':passage}],'context',[])
             self.assertIn('one two three four five six seven eight nine ten eleven twelve thirteen fourteen',model.call_args.args[0])
             self.assertEqual(model.call_count,2)
+    def test_originality_rewrite_excludes_source_context(self):
+        import json
+        passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
+        article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*510)+'</p>'}
+        revised={'article_html':'<p>'+('originalword '*510)+'</p>'}
+        with patch.object(e,'gemini',return_value=(json.dumps(revised),{})) as model, patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), patch('builtins.print'):
+            e.revise_if_verbatim(article,[{'text':passage}],'SECRET_SOURCE_CONTEXT_SENTINEL',[])
+            self.assertNotIn('SECRET_SOURCE_CONTEXT_SENTINEL',model.call_args.args[0])
+            self.assertIn('at least 300 substantive words',model.call_args.args[0])
     def test_rewrite_feedback_includes_wording_when_source_overlap_also_exists(self):
         json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen'
         article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+' This guarantees success. '+('word '*510)+'</p>'}
@@ -374,7 +403,7 @@ class Tests(unittest.TestCase):
         answers=[proposal, {'selected_indices':[0,1],'primary_indices':[0]}, {'candidates':[{'source_index':0,'role':'manufacturer','identity_quote':'substantive source text substantive source text','relevance_quote':'substantive source text substantive source text'}]}, {'title':'Color and Style for Interiors'}]
         def fetch(url,limit=240000):
             if 'duckduckgo.com' in url: return url, '<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>', {}
-            if 'wp-json/nirvana/v1/tiles' in url:return url,'[]',{}
+            if 'wp-json/nirvana/v1/tiles' in url:return url,'[]',{'X-WP-Total':'0','X-WP-TotalPages':'1'}
             return url,'<p>'+('substantive source text '*30)+'</p>',{}
         with patch.object(e,'trusted_research_url',return_value=True),patch.object(e,'next_foundation',return_value=None),patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',return_value=[]),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(json.dumps(a),{}) for a in answers]) as model,patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
             with self.assertRaisesRegex(e.Stop,'drifted'): e.generate(dry_run=True)
@@ -386,7 +415,7 @@ class Tests(unittest.TestCase):
         def fetch(url,limit=240000):
             if 'duckduckgo.com' in url:
                 return url, '<a class="result-link" href="https://one.example/a">one</a><a class="result-link" href="https://two.example/b">two</a>', {}
-            if 'wp-json/nirvana/v1/tiles' in url: return url,'[]',{}
+            if 'wp-json/nirvana/v1/tiles' in url: return url,'[]',{'X-WP-Total':'0','X-WP-TotalPages':'1'}
             return url, '<p>'+('substantive source text '*30)+'</p>', {}
         def list_posts(kind,status='publish',author=None): return [held] if status=='draft' else []
         with patch.object(e,'trusted_research_url',return_value=True),patch.object(e,'next_foundation',return_value=None),patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=list_posts),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(__import__('json').dumps(a),{}) for a in answers]),patch.object(e,'audit_article_evidence'),patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
@@ -398,7 +427,8 @@ class Tests(unittest.TestCase):
         held=copy.deepcopy(POST);held['title']['raw']=e.HOLD+foundation['topic'];held['content']['raw']+='\n'+plan.topic_marker(foundation['id'])
         other=copy.deepcopy(POST);other['title']['raw']=e.HOLD+'Other topic'
         def fetch(url,limit=240000):
-            return (url,'[]' if 'wp-json/nirvana/v1/tiles' in url else '<p>Blog available</p>',{})
+            if 'wp-json/nirvana/v1/tiles' in url:return url,'[]',{'X-WP-Total':'0','X-WP-TotalPages':'1'}
+            return url,'<p>Blog available</p>',{}
         def posts(kind,status='publish',author=None):return [held,other] if status=='draft' else []
         with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=posts),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'reject_near_duplicate',side_effect=e.Stop('test stop')) as check,patch.object(e,'send') as send,patch('builtins.print'):
             with self.assertRaises(e.Stop):e.generate(dry_run=True)
@@ -407,6 +437,27 @@ class Tests(unittest.TestCase):
             wp.assert_called_once_with('/users/me?context=edit');send.assert_not_called()
         with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',return_value=[held,other,copy.deepcopy(other)]),patch.object(e,'send') as send,patch.object(e,'fetch_public') as fetch,patch('builtins.print'):
             e.generate(dry_run=False);send.assert_called_once();fetch.assert_not_called();wp.assert_called_once()
+
+    def test_readonly_dry_run_skips_review_ready_foundation_drafts(self):
+        import topic_plan as plan
+        published=copy.deepcopy(POST)
+        published['status']='publish'; published['title']['raw']=plan.FOUNDATIONS[0]['topic']
+        pending=copy.deepcopy(POST)
+        pending['title']['raw']=plan.FOUNDATIONS[1]['topic']
+        pending['content']['raw']+=plan.topic_marker(plan.FOUNDATIONS[1]['id'])
+        def fetch(url,limit=240000):
+            if 'wp-json/nirvana/v1/tiles' in url:return url,'[]',{'X-WP-Total':'0','X-WP-TotalPages':'1'}
+            return url,'<p>Blog available</p>',{}
+        def posts(kind,status='publish',author=None):
+            return [pending] if status=='draft' else ([published] if kind=='posts' else [])
+        with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=posts), \
+             patch.object(e,'fetch_public',side_effect=fetch), \
+             patch.object(e,'reject_near_duplicate',side_effect=e.Stop('test stop')) as check, \
+             patch.object(e,'send') as send,patch('builtins.print'):
+            with self.assertRaises(e.Stop):e.generate(dry_run=True)
+            self.assertEqual(check.call_args.args[0],plan.FOUNDATIONS[2]['topic'])
+            wp.assert_called_once_with('/users/me?context=edit')
+            send.assert_not_called()
 
     def test_unsupported_article_revision_requires_full_reaudit(self):
         json=__import__('json'); article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','article_html':'<p>'+('oldword '*510)+'</p>'}
