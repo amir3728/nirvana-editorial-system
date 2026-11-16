@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 from urllib.parse import urlparse, urlencode, parse_qs, urljoin
 from urllib.request import Request, urlopen
 from safe_fetch import fetch as fetch_pinned, FetchError
+from tavily_images import search as tavily_search, SearchError as TavilyError
 from urllib.error import HTTPError
 
 SITE = 'https://nirvanaport.com'
@@ -1330,6 +1331,16 @@ def _generate_impl(dry_run=False):
     queries=queries[:2]+[anchor+' technical manufacturer']
     print('Research queries:', json.dumps(queries,ensure_ascii=False), flush=True)
     groups=[curated_candidates(proposal['topic'])]
+    # One basic Tavily web search supplements the existing engines. Search
+    # snippets are never treated as evidence: each result still passes the
+    # existing URL, direct-source, relevance and editorial checks below.
+    if os.environ.get('TAVILY_API_KEY'):
+        try:
+            links=tavily_search(queries[0],os.environ['TAVILY_API_KEY'],web_only=True)
+            groups.append(links)
+            print('Tavily web research candidates:',len(links),flush=True)
+        except TavilyError:
+            print('Tavily unavailable; continuing with existing research sources.',flush=True)
     class SearchLinks(HTMLParser):
         def __init__(self): super().__init__(); self.links=[]; self.capture=False; self.href=''; self.label=[]
         def handle_starttag(self,tag,attrs):

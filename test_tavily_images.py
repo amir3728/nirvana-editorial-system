@@ -17,6 +17,12 @@ class TavilyTests(unittest.TestCase):
         self.assertTrue(all(r['rights_status']=='unverified' for r in rows)); self.assertTrue(c.closed)
         self.assertEqual(c.sent[0],('POST','/search'));self.assertEqual(c.sent[1]['headers']['Authorization'],'Bearer private-key')
         payload=json.loads(c.sent[1]['body']);self.assertEqual(payload['search_depth'],'basic');self.assertTrue(payload['include_images'])
+    def test_web_research_has_no_image_or_unsafe_links(self):
+        body={'results':[{'url':'https://valid.test/a','title':'Useful'},{'url':'file:///bad','title':'Bad'}]}
+        c=Conn(body=json.dumps(body).encode())
+        rows=search('tile research','key',lambda h,timeout:c,web_only=True)
+        self.assertEqual(rows,[('https://valid.test/a','Useful')])
+        payload=json.loads(c.sent[1]['body']);self.assertNotIn('include_images',payload)
     def test_stock_search_restricts_domains(self):
         c=Conn(body=b'{"results":[]}')
         search('tile interior','key',lambda h,timeout:c,stock_only=True)

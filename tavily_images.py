@@ -29,7 +29,7 @@ def _https_url(value):
 
 STOCK_DOMAINS = ('pexels.com', 'unsplash.com', 'pixabay.com')
 
-def search(query, key, connection_factory=http.client.HTTPSConnection, stock_only=False):
+def search(query, key, connection_factory=http.client.HTTPSConnection, stock_only=False, web_only=False):
     """One bounded fixed-host request; never follow redirects or expose secrets."""
     if not isinstance(key, str) or not key.strip() or '\n' in key or '\r' in key:
         raise SearchError('Tavily key is missing or invalid')
@@ -37,7 +37,9 @@ def search(query, key, connection_factory=http.client.HTTPSConnection, stock_onl
         raise SearchError('Invalid image query')
     payload = json.dumps({'query': query.strip(), 'search_depth':'basic', 'max_results':5,
                           'include_images':True, 'include_image_descriptions':True}).encode('utf-8')
-    if stock_only:
+    if web_only:
+        payload = json.dumps({'query':query.strip(), 'search_depth':'basic', 'max_results':5}).encode('utf-8')
+    if stock_only and not web_only:
         payload = json.dumps({'query':query.strip(), 'search_depth':'basic', 'max_results':5,
                               'include_images':True, 'include_image_descriptions':True,
                               'include_domains':list(STOCK_DOMAINS)}).encode('utf-8')
@@ -53,6 +55,11 @@ def search(query, key, connection_factory=http.client.HTTPSConnection, stock_onl
         if len(raw)>MAX_BYTES: raise SearchError('Tavily response too large')
         try: data=json.loads(raw)
         except (ValueError, UnicodeDecodeError): raise SearchError('Tavily returned invalid JSON') from None
+        if web_only:
+            if not isinstance(data,dict) or not isinstance(data.get('results'),list):
+                raise SearchError('Tavily response missing results')
+            return [(item['url'],str(item.get('title',''))[:160]) for item in data['results'][:5]
+                    if isinstance(item,dict) and _https_url(item.get('url'))]
         return candidates(data, pexels_primary_only=stock_only)
     except SearchError:
         raise
