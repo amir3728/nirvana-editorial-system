@@ -62,6 +62,7 @@ jobs:
       - name: Generate draft or process decisions
         if: github.event_name != 'workflow_dispatch' || inputs.operation != 'research-image'
         env:
+          TAVILY_API_KEY: ${{ ((github.event_name == 'schedule' && github.event.schedule == '17 6 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.operation == 'generate' || inputs.operation == 'dry-run'))) && secrets.TAVILY_API_KEY || '' }}
           NIRVANA_SIMPLE_QA: "true"
           EVENT_NAME: ${{ github.event_name }}
           OPERATION: ${{ inputs.operation }}
