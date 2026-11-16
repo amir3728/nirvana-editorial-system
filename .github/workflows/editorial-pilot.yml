@@ -13,6 +13,7 @@ on:
           - setup-bridge
           - activate-bridge
           - check-image
+          - research-image
           - resend-reviews
   schedule:
     - cron: '25,55 * * * *'
@@ -49,6 +50,7 @@ jobs:
           php test_wp_bridge.php
       - name: Generate draft or process decisions
         env:
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           NIRVANA_SIMPLE_QA: "true"
           EVENT_NAME: ${{ github.event_name }}
           OPERATION: ${{ inputs.operation }}
@@ -61,4 +63,4 @@ jobs:
           else
             mode=poll
           fi
-          case "$mode" in generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; *) exit 1;; esac
+          case "$mode" in generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; research-image) python3 tavily_images.py;; *) exit 1;; esac
