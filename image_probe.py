@@ -14,9 +14,3 @@ _,body,_=e.fetch_public(e.SITE+"/wp-json/nirvana/v1/tiles?per_page=50&page=1")
 image=e.catalogue_image({"article_html":"<p>Illustrative example.</p>"},json.loads(body))
 print("Usable WebP catalogue media:",json.dumps({k:image[k] for k in ("id","name","width","height")},ensure_ascii=False))
 
-# Report only the current state of the two previously-reviewed pilot drafts.
-for pid in (282,286):
- try:
-  p=e.current_post(pid)
-  print('REVIEW TARGET:',json.dumps({'id':pid,'title':e.title(p),'status':p.get('status'),'author':p.get('author'),'ours':e.is_ours(p,me.get('id')),'signature':e.fingerprint(p),'featured_media':p.get('featured_media'),'image_figures':__import__('re').findall(r'<figure\b[^>]*>.*?</figure>',e.raw(p),__import__('re').S),'source_note':e.SOURCE_NOTE in e.raw(p)},ensure_ascii=False))
- except e.Stop as error: print('REVIEW TARGET ERROR:',pid,str(error))
