@@ -17,6 +17,11 @@ class TavilyTests(unittest.TestCase):
         self.assertTrue(all(r['rights_status']=='unverified' for r in rows)); self.assertTrue(c.closed)
         self.assertEqual(c.sent[0],('POST','/search'));self.assertEqual(c.sent[1]['headers']['Authorization'],'Bearer private-key')
         payload=json.loads(c.sent[1]['body']);self.assertEqual(payload['search_depth'],'basic');self.assertTrue(payload['include_images'])
+    def test_stock_search_restricts_domains(self):
+        c=Conn(body=b'{"results":[]}')
+        search('tile interior','key',lambda h,timeout:c,stock_only=True)
+        payload=json.loads(c.sent[1]['body'])
+        self.assertEqual(payload['include_domains'],['pexels.com','unsplash.com','pixabay.com'])
     def test_unlinked_unsafe_and_duplicate_images_dropped(self):
         d={'images':['https://unlinked.test/x'],'results':[{'url':'https://host.test/a','images':['http://bad.test/x','https://x:secret@bad.test/x','https://ok.test/x','https://ok.test/x']},{'url':'file:///no','images':['https://ok.test/y']} ]}
         self.assertEqual([x['image_url'] for x in candidates(d)],['https://ok.test/x'])

@@ -26,7 +26,9 @@ def _https_url(value):
     except ValueError:
         return False
 
-def search(query, key, connection_factory=http.client.HTTPSConnection):
+STOCK_DOMAINS = ('pexels.com', 'unsplash.com', 'pixabay.com')
+
+def search(query, key, connection_factory=http.client.HTTPSConnection, stock_only=False):
     """One bounded fixed-host request; never follow redirects or expose secrets."""
     if not isinstance(key, str) or not key.strip() or '\n' in key or '\r' in key:
         raise SearchError('Tavily key is missing or invalid')
@@ -34,6 +36,10 @@ def search(query, key, connection_factory=http.client.HTTPSConnection):
         raise SearchError('Invalid image query')
     payload = json.dumps({'query': query.strip(), 'search_depth':'basic', 'max_results':5,
                           'include_images':True, 'include_image_descriptions':True}).encode('utf-8')
+    if stock_only:
+        payload = json.dumps({'query':query.strip(), 'search_depth':'basic', 'max_results':5,
+                              'include_images':True, 'include_image_descriptions':True,
+                              'include_domains':list(STOCK_DOMAINS)}).encode('utf-8')
     conn = connection_factory(HOST, timeout=35)
     try:
         conn.request('POST', '/search', body=payload,
@@ -81,8 +87,9 @@ def candidates(data):
 
 if __name__=='__main__':
     try:
-        rows=search('modern ceramic tile interior design bathroom natural light',os.environ.get('TAVILY_API_KEY',''))
-        print('Tavily connected. Source-linked image candidates:',len(rows))
+        query=os.environ.get('TAVILY_IMAGE_QUERY') or 'modern ceramic tile interior design bathroom natural light'
+        rows=search(query,os.environ.get('TAVILY_API_KEY',''),stock_only=True)
+        print('Tavily connected. Stock-site source-linked image candidates:',len(rows))
         for row in rows[:10]: print(json.dumps(row,ensure_ascii=False))
         if not rows: print('No source-linked images returned; no image selected.')
         print('Discovery only: no image rights, relevance, or visual quality verified; no post changed.')
