@@ -22,6 +22,19 @@ class TavilyTests(unittest.TestCase):
         search('tile interior','key',lambda h,timeout:c,stock_only=True)
         payload=json.loads(c.sent[1]['body'])
         self.assertEqual(payload['include_domains'],['pexels.com','unsplash.com','pixabay.com'])
+    def test_pexels_does_not_attribute_related_or_other_host_images_to_page(self):
+        page='https://www.pexels.com/photo/modern-bathroom-12345/'
+        result={'results':[{'url':page,'images':[
+            'https://images.pexels.com/photos/99999/photo.jpg',
+            'https://evil.test/photos/12345/photo.jpg',
+            'https://images.pexels.com/photos/12345/photo.jpg',
+            'https://images.pexels.com/photos/12345/photo.jpg?crop=1']},
+            {'url':'https://fake-pexels.com/photo/modern-12345','images':['https://images.pexels.com/photos/12345/other.jpg']}]}
+        rows=candidates(result,pexels_primary_only=True)
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]['source_url'],page)
+        self.assertEqual(rows[0]['image_url'],'https://images.pexels.com/photos/12345/photo.jpg')
+        self.assertEqual(rows[0]['rights_status'],'unverified')
     def test_unlinked_unsafe_and_duplicate_images_dropped(self):
         d={'images':['https://unlinked.test/x'],'results':[{'url':'https://host.test/a','images':['http://bad.test/x','https://x:secret@bad.test/x','https://ok.test/x','https://ok.test/x']},{'url':'file:///no','images':['https://ok.test/y']} ]}
         self.assertEqual([x['image_url'] for x in candidates(d)],['https://ok.test/x'])

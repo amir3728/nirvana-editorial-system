@@ -8,6 +8,7 @@ visual quality before any later publishing workflow uses it.
 import http.client
 import json
 import os
+import re
 import sys
 from urllib.parse import urlsplit
 
@@ -52,7 +53,7 @@ def search(query, key, connection_factory=http.client.HTTPSConnection, stock_onl
         if len(raw)>MAX_BYTES: raise SearchError('Tavily response too large')
         try: data=json.loads(raw)
         except (ValueError, UnicodeDecodeError): raise SearchError('Tavily returned invalid JSON') from None
-        return candidates(data)
+        return candidates(data, pexels_primary_only=stock_only)
     except SearchError:
         raise
     except Exception:
@@ -60,7 +61,16 @@ def search(query, key, connection_factory=http.client.HTTPSConnection, stock_onl
     finally:
         conn.close()
 
-def candidates(data):
+def _pexels_primary_match(source_url, image_url):
+    """Match Pexels photo-page ID to its CDN image ID; not a rights check."""
+    page=urlsplit(source_url); image=urlsplit(image_url)
+    if page.hostname not in ('pexels.com','www.pexels.com') or image.hostname != 'images.pexels.com':
+        return False
+    match=re.fullmatch(r'/photo/(?:[^/]+-)?(\d+)/?', page.path)
+    cdn=re.match(r'^/photos/(\d+)/', image.path)
+    return bool(match and cdn and match.group(1)==cdn.group(1))
+
+def candidates(data, pexels_primary_only=False):
     """Keep only photos explicitly associated with a returned source page.
 
     Returned metadata is untrusted and does not establish ownership, license,
@@ -79,6 +89,8 @@ def candidates(data):
                 url=image.get('url'); description=image.get('description','')
             else: continue
             if not _https_url(url) or url in seen: continue
+            if pexels_primary_only and not _pexels_primary_match(source['url'],url): continue
+            if pexels_primary_only and any(row['source_url']==source['url'] for row in out): continue
             seen.add(url)
             out.append({'source_url':source['url'], 'source_title':str(source.get('title',''))[:160],
                         'image_url':url, 'description':description[:300] if isinstance(description,str) else '',
@@ -89,9 +101,9 @@ if __name__=='__main__':
     try:
         query=os.environ.get('TAVILY_IMAGE_QUERY') or 'modern ceramic tile interior design bathroom natural light'
         rows=search(query,os.environ.get('TAVILY_API_KEY',''),stock_only=True)
-        print('Tavily connected. Stock-site source-linked image candidates:',len(rows))
+        print('Tavily connected. Pexels primary-image matches (rights unverified):',len(rows))
         for row in rows[:10]: print(json.dumps(row,ensure_ascii=False))
-        if not rows: print('No source-linked images returned; no image selected.')
+        if not rows: print('No matching Pexels photo pages returned; no image selected.')
         print('Discovery only: no image rights, relevance, or visual quality verified; no post changed.')
     except SearchError as error:
         print('SAFE STOP:',error,file=sys.stderr); sys.exit(1)
