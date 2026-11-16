@@ -14,6 +14,7 @@ on:
           - activate-bridge
           - check-image
           - research-image
+          - prepare-photo-reviews
           - resend-reviews
       image_query:
         description: Optional English image research query (research-image only)
@@ -47,7 +48,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run safety tests
-        run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_practical_approval.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py test_bot_menu.py test_topic_plan.py test_wp_bridge_poll.py test_catalogue_images.py
+        run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_practical_approval.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py test_bot_menu.py test_topic_plan.py test_wp_bridge_poll.py test_catalogue_images.py test_photo_reviews.py
       - name: Test bridge security
         run: |
           php -l wp-telegram-bridge/nirvana-telegram-bridge.php
@@ -73,4 +74,4 @@ jobs:
           else
             mode=poll
           fi
-          case "$mode" in generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; *) exit 1;; esac
+          case "$mode" in generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; prepare-photo-reviews) python3 prepare_photo_reviews.py;; *) exit 1;; esac
