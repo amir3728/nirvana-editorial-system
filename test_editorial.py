@@ -340,6 +340,15 @@ class Tests(unittest.TestCase):
             with self.assertRaises(e.Stop): e.revise_if_verbatim(article,[{'text':passage}],'context',[])
             self.assertIn('one two three four five six seven eight nine ten eleven twelve thirteen fourteen',model.call_args.args[0])
             self.assertEqual(model.call_count,2)
+    def test_originality_rewrite_excludes_source_context(self):
+        import json
+        passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'
+        article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+(' word'*510)+'</p>'}
+        revised={'article_html':'<p>'+('originalword '*510)+'</p>'}
+        with patch.object(e,'gemini',return_value=(json.dumps(revised),{})) as model, patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), patch('builtins.print'):
+            e.revise_if_verbatim(article,[{'text':passage}],'SECRET_SOURCE_CONTEXT_SENTINEL',[])
+            self.assertNotIn('SECRET_SOURCE_CONTEXT_SENTINEL',model.call_args.args[0])
+            self.assertIn('at least 300 substantive words',model.call_args.args[0])
     def test_rewrite_feedback_includes_wording_when_source_overlap_also_exists(self):
         json=__import__('json'); passage='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen'
         article={'title':'t','seo_title':'s','meta_description':'m','slug':'slug','primary_keyword':'k','article_html':'<p>'+passage+' This guarantees success. '+('word '*510)+'</p>'}
