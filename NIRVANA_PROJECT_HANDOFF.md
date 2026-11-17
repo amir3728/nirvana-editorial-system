@@ -1,3 +1,12 @@
+## 2026-11-17 — Magazine layout and Telegram edit requests
+
+- The user approved the two current photo choices and requested a more professional editorial reading experience. Scoped article styling is live in WordPress Customizer → Additional CSS; a copy is in `blog-editorial.css`. The repo copy is not automatically deployed; keep both in sync. Previous Additional CSS was empty. Desktop and 390px mobile preview were visually checked; that does not guarantee compatibility with every article/theme change. Reverting requires removing this scoped CSS in the Customizer, not deleting the repository copy.
+- Main has a version-bound “✏️ درخواست اصلاح” button. It opens a Telegram ForceReply prompt tied to the reviewed draft and fingerprint. The user writes one requested text-block edit in Persian or English; existing free-only Groq/OpenRouter routes are used without adding a paid API, subject to availability/limits. Images, references, main post title and Rank Math fields are not editable via this flow. If unclear/stale/unsupported, it fails closed; edits stay drafts and receive fresh review buttons. Concurrent WP writes are not atomically locked.
+- Tests: 195 main-compatible Python tests passed locally including edit cases; the Actions workflow now runs the edit tests. Run #113 succeeded and reported two review messages sent: https://github.com/amir3728/nirvana-editorial-system/actions/runs/44075609851 . A real user click and edit request has not yet been verified end-to-end; do not fabricate user actions or claim all paths tested.
+- Automatic article generation remains disabled. Approval of the two manually selected photos is not proof that automated future image sourcing is implemented or licensed; address that before enabling generation. No automatic publication without explicit user approval.
+
+---
+
 ## 2026-11-17 — Telegram bridge event-driven wake-up (production)
 
 - With user approval after explaining residual risk, active WordPress bridge was updated from 1.1.0 to 1.2.0; the saved file matches main commit f97cef1 (SHA-256 626dba56ab70c17f88644d425043f453e672c904110b319d515b5964b69ef278). Tests are in main commit 4c80d6b.
