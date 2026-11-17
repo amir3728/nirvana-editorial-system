@@ -1,3 +1,10 @@
+## 2026-11-17 — Blog design aligned with site identity
+
+- The user rejected the light, serif article design as inconsistent with Nirvana. The live WordPress Customizer → Additional CSS was updated to the dark navy panel, subtle gold borders and accents, and Plus Jakarta Sans used throughout the site. The matching `blog-editorial.css` is a reference copy, not an automatic deployment. Keep both synchronized. Rules remain scoped to single posts, and the floating navigation is kept at the side of the reading area.
+- Checked the existing published porcelain article and the tile-size draft at desktop and 390px mobile; images and attribution were retained, no horizontal overflow was seen, and the navigation opened and closed. Article text and bot logic were not changed. Other layouts and future theme changes still require verification.
+
+---
+
 ## 2026-11-17 — Magazine layout and Telegram edit requests
 
 - The user approved the two current photo choices and requested a more professional editorial reading experience. Scoped article styling is live in WordPress Customizer → Additional CSS; a copy is in `blog-editorial.css`. The repo copy is not automatically deployed; keep both in sync. Previous Additional CSS was empty. Desktop and 390px mobile preview were visually checked; that does not guarantee compatibility with every article/theme change. Reverting requires removing this scoped CSS in the Customizer, not deleting the repository copy.
