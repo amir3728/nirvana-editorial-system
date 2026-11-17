@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Nirvana Editorial Telegram Bridge
  * Description: Private, authenticated queue for editorial bot updates.
- * Version: 1.1.0
+ * Version: 1.2.0
  */
 if (!defined('ABSPATH')) { exit; }
 const NEB_BOOTSTRAP_HASH = '74758a113187b80bae4df636eb28d076d1b4c55924643540aebddf9935fc2100';
@@ -35,6 +35,30 @@ function neb_telegram($method, $payload, $c) {
     if (is_wp_error($response)) return false;
     $data=json_decode(wp_remote_retrieve_body($response), true);
     return wp_remote_retrieve_response_code($response)===200 && is_array($data) && !empty($data['ok']);
+}
+// Optional event-driven wakeup. The narrowly scoped token is stored as a
+// non-autoloaded WordPress option and is never returned by an endpoint.
+const NEB_GITHUB_TOKEN = 'nirvana_editorial_dispatch_token';
+function neb_dispatch_permission() { return is_user_logged_in() && current_user_can('manage_options'); }
+function neb_dispatch_setup($r) {
+    $token=$r->get_param('token');
+    if (!is_string($token) || !preg_match('/^github_pat_[A-Za-z0-9_]{40,200}$/D',$token))
+        return neb_error('bad_request','Invalid token',400);
+    if (get_option(NEB_GITHUB_TOKEN,false)===false) add_option(NEB_GITHUB_TOKEN,$token,'',false);
+    else update_option(NEB_GITHUB_TOKEN,$token,false);
+    $saved=get_option(NEB_GITHUB_TOKEN,false);
+    if (!is_string($saved) || !hash_equals($saved,$token)) return neb_error('setup_failed','Configuration not saved',503);
+    return neb_response(array('configured'=>true,'dispatch_accepted'=>neb_dispatch_wakeup()));
+}
+function neb_dispatch_wakeup() {
+    $token=get_option(NEB_GITHUB_TOKEN,false);
+    if (!is_string($token) || !preg_match('/^github_pat_[A-Za-z0-9_]{40,200}$/D',$token)) return false;
+    $r=wp_remote_post('https://api.github.com/repos/amir3728/nirvana-editorial-system/actions/workflows/editorial-pilot.yml/dispatches', array(
+        'timeout'=>5,'redirection'=>0,
+        'headers'=>array('Accept'=>'application/vnd.github+json','Authorization'=>'Bearer '.$token,
+                         'Content-Type'=>'application/json','X-GitHub-Api-Version'=>'2022-11-28','User-Agent'=>'Nirvana-Editorial-Bridge'),
+        'body'=>wp_json_encode(array('ref'=>'main','inputs'=>array('operation'=>'poll')))));
+    return !is_wp_error($r) && wp_remote_retrieve_response_code($r)===204;
 }
 function neb_decision_key($data) { return NEB_DECISION_PREFIX.hash('sha256',$data); }
 // Atomic compare-and-swap: cancellation and processing cannot both win.
@@ -118,11 +142,16 @@ function neb_webhook($r) {
     if (is_array($cb) && is_string($cb['id'] ?? null)) {
         neb_telegram('answerCallbackQuery',array('callback_query_id'=>$cb['id'],'text'=>'فرمان دریافت شد.'),$c);
         if (preg_match('/^p:([1-9][0-9]*):([0-9a-f]{16})$/D',$data,$m)) {
-            neb_telegram('sendMessage',array('chat_id'=>$c['chat'],'text'=>'✅ فرمان دریافت شد. پردازش معمولاً حدود ۳۰ دقیقه طول می‌کشد، اما ممکن است گیت‌هاب تأخیر داشته باشد. تا قبل از شروع پردازش می‌توانی لغو کنی؛ نتیجه جداگانه اعلام می‌شود.',
+            neb_telegram('sendMessage',array('chat_id'=>$c['chat'],'text'=>'✅ فرمان دریافت شد. درخواست برای پردازش ثبت شد؛ زمان پردازش ممکن است به دلیل گیت‌هاب متفاوت باشد. تا قبل از شروع پردازش می‌توانی لغو کنی؛ نتیجه جداگانه اعلام می‌شود.',
              'reply_markup'=>array('inline_keyboard'=>array(array(array('text'=>'↩️ لغو فرمان انتشار','callback_data'=>'c:'.$m[1].':'.$m[2].':'.$update['update_id']))))),$c);
         } elseif (preg_match('/^x:[1-9][0-9]*:[0-9a-f]{16}$/D',$data)) {
             neb_telegram('sendMessage',array('chat_id'=>$c['chat'],'text'=>'✅ فرمان رد دریافت شد. نتیجه پس از پردازش اعلام می‌شود.'),$c);
         }
+    }
+    // The durable queue and GitHub schedule remain the fallback if dispatch fails.
+    // Never include the token or HTTP response in logs or messages.
+    if (get_option(NEB_GITHUB_TOKEN,false)!==false && !neb_dispatch_wakeup()) {
+        neb_telegram('sendMessage',array('chat_id'=>$c['chat'],'text'=>'⚠️ اجرای فوری برقرار نشد؛ فرمان در صف مانده و با زمان‌بندی پشتیبان پردازش می‌شود.'),$c);
     }
     return neb_response(array('ok'=>true));
 }
@@ -149,6 +178,7 @@ function neb_activate_webhook($r) {
     return $ok ? neb_response(array('ok'=>true)) : neb_error('telegram_error','Webhook activation failed',502);
 }
 add_action('rest_api_init',function() {
+    register_rest_route('nirvana-bot/v1','/dispatch-setup',array('methods'=>'POST','permission_callback'=>'neb_dispatch_permission','callback'=>'neb_dispatch_setup'));
     register_rest_route('nirvana-bot/v1','/setup',array('methods'=>'POST','permission_callback'=>'neb_admin_permission','callback'=>'neb_setup'));
     register_rest_route('nirvana-bot/v1','/telegram',array('methods'=>'POST','permission_callback'=>'__return_true','callback'=>'neb_webhook'));
     register_rest_route('nirvana-bot/v1','/claim',array('methods'=>'POST','permission_callback'=>'neb_queue_permission','callback'=>'neb_claim'));
