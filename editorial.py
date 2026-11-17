@@ -398,11 +398,12 @@ def wait_for_review(post, extra=''):
     msg=('📝 مقاله آماده بررسی است\n\n'+plain(title(post))+
          '\n\nپیش‌نمایش کامل (نیازمند ورود به وردپرس):\n'+preview+'\n\n'+extra+
          '\n\nمنابع در انتهای مقاله آمده‌اند؛ بررسی با هوش مصنوعی است و ممکن است خطا داشته باشد. '
-         'برای درخواست اصلاح متن، به همین پیام ریپلای کن و بنویس کدام جمله یا بخش چگونه تغییر کند. '
+         'برای اصلاح متن، دکمه درخواست اصلاح را بزن و بگو کدام بخش چگونه تغییر کند. '
          'از زدن تأیید تا اعلام نتیجه هم‌زمان در وردپرس ویرایش نکن؛ کنترل هم‌زمانی قطعی نیست. '
          'فیلدهای جداگانه Rank Math در بررسی تغییرات دکمه نیستند.')
     keyboard=[[{'text':'✅ تأیید و انتشار','callback_data':f'p:{pid}:{sig}'},
-               {'text':'❌ رد','callback_data':f'x:{pid}:{sig}'}]]+menu_keyboard()
+               {'text':'❌ رد','callback_data':f'x:{pid}:{sig}'}],
+              [{'text':'✏️ درخواست اصلاح','callback_data':f'e:{pid}:{sig}'}]]+menu_keyboard()
     send(msg,keyboard)
 
 def menu_keyboard():
@@ -425,7 +426,7 @@ def menu_reply(action, uid):
     if action=='calendar':
         send('🗓 تقویم پیشنهادی تحریریه\n\n'
              'آماده‌سازی: هر روز ساعت ۰۹:۴۷ به وقت تهران؛ حداکثر سه مقاله در صف بررسی.\n'
-             'دریافت فرمان‌های تلگرام: حدود هر ۳۰ دقیقه، با احتمال تأخیر گیت‌هاب.\n\n'
+             'فرمان‌های تلگرام پس از دریافت برای اجرا فرستاده می‌شوند؛ زمان پردازش به گیت‌هاب بستگی دارد.\n\n'
              'مقاله ابتدا برای بررسی به تلگرام فرستاده می‌شود و فقط با تأیید تو منتشر می‌شود.',
              menu_keyboard())
         return
@@ -436,7 +437,7 @@ def menu_reply(action, uid):
              '/checklist — چک‌لیست بررسی محتوا و سئو\n'
              '/calendar — برنامه پیشنهادی تحریریه\n\n'
              'این گزینه‌های منو اطلاعات را نشان می‌دهند؛ دکمه تأیید هر مقاله جداگانه ارسال می‌شود. '
-             'برای اصلاح متن، به پیام بررسی همان مقاله ریپلای کن و جمله و تغییر موردنظر را بنویس؛ هر بار یک بخش. '
+             'برای اصلاح متن، دکمه درخواست اصلاح در پیام مقاله را بزن؛ سپس نام بخش و تغییر موردنظر را بنویس. هر بار یک بخش. '
              'پاسخ‌ها فقط هنگام اجرای پردازش پیام‌های ربات ارسال می‌شوند.',
              menu_keyboard())
         return
@@ -498,6 +499,13 @@ def reply_edit_request(msg, uid):
             if isinstance(button,dict) and isinstance(button.get('callback_data'),str):
                 m=re.fullmatch(r'p:([1-9][0-9]*):([0-9a-f]{16})',button['callback_data'])
                 if m: matches.append(m.groups())
+    # A ForceReply prompt carries the exact version, so users need not reply
+    # to the original review or depend on Telegram retaining its inline keyboard.
+    if not matches and reply.get('from',{}).get('is_bot') is True:
+        prompt_text=reply.get('text','')
+        if isinstance(prompt_text,str):
+            marker=re.search(r'(?:^|\n)NE-EDIT:([1-9][0-9]*):([0-9a-f]{16})$',prompt_text)
+            if marker: matches.append(marker.groups())
     if len(matches)!=1: return False
     pid,sig=matches[0]; pid=int(pid); text=msg.get('text','').strip()
     if not text or len(text)>1200 or text.startswith('/'): return False
@@ -1465,6 +1473,22 @@ def callback(cb, uid):
         menu_reply(data.split(':',1)[1],uid)
         try: telegram('answerCallbackQuery',{'callback_query_id':cb['id']})
         except Stop: pass
+        return
+    edit=re.fullmatch(r'e:([1-9][0-9]*):([0-9a-f]{16})',data)
+    if edit:
+        pid,sig=edit.groups(); pid=int(pid)
+        try: telegram('answerCallbackQuery',{'callback_query_id':cb['id']})
+        except Stop: pass
+        post=current_post(pid)
+        if (not is_ours(post,uid) or post.get('status')!='draft' or
+            title(post).startswith((HOLD,REJECTED)) or SOURCE_NOTE not in raw(post) or fingerprint(post)!=sig):
+            send('⚠️ نسخه مقاله تغییر کرده یا آماده بررسی نیست؛ /review را بفرست. هیچ ویرایشی انجام نشد.',menu_keyboard()); return
+        telegram('sendMessage',{'chat_id':chat_id(),
+            'text':'✏️ درخواست اصلاح برای «'+plain(title(post))[:180]+'»\n\n'
+                   'در پاسخ به همین پیام بنویس کدام جمله یا بخش چگونه تغییر کند؛ هر بار یک بخش. '
+                   'اصلاح تصویر، منابع و عنوان اصلی در این بخش پشتیبانی نمی‌شود. انتشار فقط با تأیید توست.\n'
+                   f'NE-EDIT:{pid}:{sig}',
+            'reply_markup':{'force_reply':True,'input_field_placeholder':'مثلاً پاراگراف اول را ساده‌تر کن'}})
         return
     decision=re.fullmatch(r'([px]):([1-9][0-9]*):([0-9a-f]{16})',data)
     if decision:
