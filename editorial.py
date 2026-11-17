@@ -425,7 +425,7 @@ def menu_reply(action, uid):
     """Offer useful review information without changing WordPress or publishing."""
     if action=='calendar':
         send('🗓 تقویم پیشنهادی تحریریه\n\n'
-             'آماده‌سازی: هر روز ساعت ۰۹:۴۷ به وقت تهران؛ حداکثر سه مقاله در صف بررسی.\n'
+             'برنامه پیشنهادی آماده‌سازی: هر روز ۰۹:۴۷ تهران؛ تولید زمان‌بندی‌شده ممکن است غیرفعال باشد.\n'
              'فرمان‌های تلگرام پس از دریافت برای اجرا فرستاده می‌شوند؛ زمان پردازش به گیت‌هاب بستگی دارد.\n\n'
              'مقاله ابتدا برای بررسی به تلگرام فرستاده می‌شود و فقط با تأیید تو منتشر می‌شود.',
              menu_keyboard())
@@ -508,7 +508,9 @@ def reply_edit_request(msg, uid):
             if marker: matches.append(marker.groups())
     if len(matches)!=1: return False
     pid,sig=matches[0]; pid=int(pid); text=msg.get('text','').strip()
-    if not text or len(text)>1200 or text.startswith('/'): return False
+    if not text or text.startswith('/'): return False
+    if len(text)>1200:
+        send('⚠️ درخواست طولانی است؛ حداکثر ۱۲۰۰ نویسه و هر بار یک بخش بفرست.',menu_keyboard()); return True
     post=current_post(pid)
     def eligible(p):
         return (is_ours(p,uid) and p.get('status')=='draft' and
@@ -1575,7 +1577,7 @@ def main():
         uid=wp('/users/me?context=edit')['id']; count=0
         for post in own_drafts(uid):
             if not title(post).startswith((HOLD,REJECTED)) and SOURCE_NOTE in raw(post):
-                wait_for_review(post,'نسخه به‌روز برای بررسی دوباره ارسال شد؛ دکمه‌های قدیمی دیگر معتبر نیستند.')
+                wait_for_review(post,'نسخه فعلی برای بررسی دوباره ارسال شد؛ لطفاً از دکمه‌های همین پیام استفاده کن.')
                 count+=1
         print('Updated drafts sent for review:',count,flush=True)
 if __name__=='__main__':
