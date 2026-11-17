@@ -1,3 +1,13 @@
+## 2026-11-17 — Telegram bridge event-driven wake-up (production)
+
+- With user approval after explaining residual risk, active WordPress bridge was updated from 1.1.0 to 1.2.0; the saved file matches main commit f97cef1 (SHA-256 626dba56ab70c17f88644d425043f453e672c904110b319d515b5964b69ef278). Tests are in main commit 4c80d6b.
+- A fine-grained GitHub PAT for only amir3728/nirvana-editorial-system has Actions read/write and Metadata read-only, expires 2027-02-15, and is stored in a non-autoloaded WordPress option. It is plaintext in the database, accessible to database/hosting administrators or sufficiently privileged plugins; do not print or commit it. Rotate it by the admin-only dispatch setup endpoint; revoke via GitHub when no longer needed. Actions write can do more than dispatch.
+- Setup dispatch was accepted and main workflow run #112 completed successfully. Site homepage returned HTTP 200. Authenticated Telegram callbacks trigger a poll; the existing delayed scheduled poll is a fallback. A genuine user Telegram action has not yet verified the end-to-end webhook path in production. Cancellation is possible only until a worker claims the command, which may now happen quickly.
+- Isolated WordPress 7.1.4 / PHP 8.3 integration tests passed, with mocked GitHub/Telegram requests; no test can guarantee zero production risk. Prior plugin version exists in Git history for recovery.
+- Automated article generation remains disabled. Image discovery is not connected to generation and remains unresolved; do not use the rejected catalogue renders or enable unattended generation without addressing image licensing/quality and article accuracy. Drafts remain subject to the user's approval; do not fabricate an approval.
+
+---
+
 # پروندهٔ کامل تحویل و ادامهٔ پروژه Nirvana Editorial System
 
 **آخرین به‌روزرسانی عملیاتی: 2026-11-11، حدود 12:50 UTC.** مخزن عملیاتی `amir3728/nirvana-editorial-system` است؛ تولید و ارسال دستی کار کرده، اما اجرای زمان‌بندی‌شده و انتشار خودکار هنوز تأیید نشده و تصاویر فعلی خواستهٔ جدید کاربر را برآورده نمی‌کنند.
