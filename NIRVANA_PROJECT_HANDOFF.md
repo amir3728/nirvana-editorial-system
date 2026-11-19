@@ -1,6 +1,8 @@
-## 2026-11-17 — Image strategy requested (implementation pending)
+## 2026-11-19 — Optional images and context-aware image request
 
-- The user does not want every blog post to require an image or alt text. Some articles can include decorative photos occasionally and at random, but the priority is context-aware imagery: when a section discusses something that an appropriate, relevant image would help explain, find and place an image near that section. Alt text applies when an image is actually used, not as an image mandate. Preserve licensing/attribution and the existing approval flow. Do not imply these changes are implemented until verified.
+- The user does not want every blog post to require an image or alt text. Some articles can include decorative photos occasionally and at random, but the priority is context-aware imagery: when a section discusses something that an appropriate, relevant image would help explain, find and place an image near that section. Meaningful images need descriptive alt text; purely decorative images use empty alt text.
+- The generation path now saves a reviewable draft without a featured or body image; it no longer blocks a draft for missing catalogue media or inserts the rejected catalogue renders. User approval remains required for publication. Local Python suite passed 196 tests. No real draft was generated for this change.
+- Context-aware photo discovery, license and visual assessment, placement and occasional decorative selection are NOT implemented. Do not claim they work or turn on automatic generation without resolving them. Existing `catalogue_image` and its probe remain only as legacy diagnostic helpers and are not called by generation. Continue to respect rights, attribution and free usage limits.
 
 ---
 
