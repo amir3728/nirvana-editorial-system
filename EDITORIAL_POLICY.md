@@ -51,9 +51,15 @@
 - No externally hotlinked images in published articles.
 - Images are optional. Publish no image rather than an irrelevant, misleading,
   visibly flawed or unreviewed image.
-- The current pilot does not generate or attach images; its HTML validator
-  rejects image tags. The following are requirements for a future image stage,
-  not implemented image checks.
+- The current generation path saves image-free drafts: it does not force a
+  catalogue rendering or require alt text when there is no image. It does not
+  yet automatically discover, verify, or place external images.
+- Prioritize a relevant explanatory image beside the section it helps explain;
+  occasionally an appropriate decorative photo may be used. Do not insert
+  images merely to satisfy a quota. For meaningful images, supply descriptive
+  alt text; use empty alt text for purely decorative images.
+- The following are requirements for a future image stage, not implemented
+  image checks.
 - Prefer suitable company-owned images with confirmed usage rights.
 - Generated images must be relevant and must not masquerade as real Nirvana
   products, factories or completed projects.
