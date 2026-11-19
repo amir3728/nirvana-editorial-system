@@ -1366,7 +1366,7 @@ def _generate_impl(dry_run=False):
         print('Dry run finished; no post created or message sent.')
         return
     if os.environ.get('NIRVANA_SIMPLE_QA') == 'true':
-        create_review_draft(polished,content,uid,tile_data)
+        create_review_draft(polished,content,uid)
     else:
         create_quality_hold(polished,content,uid)
         print('Draft created on hold for independent editorial review; approval not sent.')
@@ -1448,18 +1448,18 @@ def insert_catalogue_image(content, image):
     if at<0: raise Stop('Article missing introduction; image not inserted')
     return content[:at+4]+'\n'+figure+'\n'+content[at+4:]
 
-def create_review_draft(polished,content,uid,tile_data):
+def create_review_draft(polished,content,uid):
     """Save a draft only, then send its actual saved version for approval."""
     if SOURCE_NOTE not in content or MARKER not in content: raise Stop('Missing required review marker')
-    image=catalogue_image(polished,tile_data)
-    content=insert_catalogue_image(content,image)
+    # There is currently no vetted automatic external photo pipeline. Never force
+    # an unrelated catalogue render; a complete draft can be reviewed without one.
     post=wp('/posts',{'title':polished['title'],'content':content,'excerpt':polished['meta_description'],
-                      'slug':polished['slug'],'featured_media':image['id'],'status':'draft'},'POST')
+                      'slug':polished['slug'],'featured_media':0,'status':'draft'},'POST')
     post=current_post(post['id'])
     if not is_ours(post,uid) or post.get('status')!='draft' or title(post).startswith((HOLD,REJECTED)):
         raise Stop('Saved draft could not be verified; inspect WordPress')
     if SOURCE_NOTE not in raw(post): raise Stop('Saved draft lost source note; inspect WordPress')
-    if post.get('featured_media') != image['id'] or image['url'] not in raw(post): raise Stop('Saved draft lost its image; inspect WordPress')
+    if post.get('featured_media') != 0: raise Stop('Saved draft unexpectedly has featured media; inspect WordPress')
     for item in re.findall(r'<!--\s*NIRVANA_TOPIC:([a-z0-9]+(?:-[a-z0-9]+)*)\s*-->',content):
         if topic_marker(item) not in raw(post): raise Stop('Saved draft lost topic marker; inspect WordPress')
     wait_for_review(post)
