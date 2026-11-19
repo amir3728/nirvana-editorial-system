@@ -1,3 +1,9 @@
+## 2026-11-17 — Image strategy requested (implementation pending)
+
+- The user does not want every blog post to require an image or alt text. Some articles can include decorative photos occasionally and at random, but the priority is context-aware imagery: when a section discusses something that an appropriate, relevant image would help explain, find and place an image near that section. Alt text applies when an image is actually used, not as an image mandate. Preserve licensing/attribution and the existing approval flow. Do not imply these changes are implemented until verified.
+
+---
+
 ## 2026-11-17 — Blog design aligned with site identity
 
 - The user rejected the light, serif article design as inconsistent with Nirvana. The live WordPress Customizer → Additional CSS was updated to the dark navy panel, subtle gold borders and accents, and Plus Jakarta Sans used throughout the site. The matching `blog-editorial.css` is a reference copy, not an automatic deployment. Keep both synchronized. Rules remain scoped to single posts, and the floating navigation is kept at the side of the reading area.
