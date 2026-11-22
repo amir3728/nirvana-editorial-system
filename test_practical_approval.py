@@ -57,11 +57,20 @@ class PracticalRepairTests(unittest.TestCase):
         with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',return_value=(json.dumps(fixed),{})) as model:
             result=e.repair_practical_claims(base,[],'context',[])
             self.assertEqual(result['article_html'],fixed['article_html']);model.assert_called_once()
+    def test_one_guarded_retry_after_failed_revision(self):
+        import json
+        base={'title':'t','seo_title':'s','meta_description':'m','slug':'s','primary_keyword':'s','article_html':'<p>ANSI A137.1 '+('word '*310)+'</p>'}
+        fixed={'article_html':'<p>'+('word '*310)+'</p>'}
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',side_effect=[(json.dumps({'article_html':base['article_html']}),{}),(json.dumps(fixed),{})]) as model:
+            self.assertEqual(e.repair_practical_claims(base,[],'context',[])['article_html'],fixed['article_html'])
+            self.assertEqual(model.call_count,2)
+            self.assertIn('still failed',model.call_args.args[0])
     def test_bad_revision_fails_closed(self):
         import json
         base={'title':'t','seo_title':'s','meta_description':'m','slug':'s','primary_keyword':'s','article_html':'<p>±5% '+('word '*310)+'</p>'}
-        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',return_value=(json.dumps({'article_html':base['article_html']}),{})):
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',return_value=(json.dumps({'article_html':base['article_html']}),{})) as model:
             with self.assertRaises(e.Stop):e.repair_practical_claims(base,[],'context',[])
+            self.assertEqual(model.call_count,2)
 
 # Include Telegram edit safety tests in the existing explicit CI test list.
 from test_telegram_edits import EditTests
