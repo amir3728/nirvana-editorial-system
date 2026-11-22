@@ -122,7 +122,6 @@ class ContextualImageTests(unittest.TestCase):
         self.assertNotIn('<script>',out)
         with self.assertRaises(ValueError): im.figure(candidate,'https://other.example/tile.webp')
 
-if __name__=='__main__': unittest.main()
 
 
 class ImageAttachmentTests(unittest.TestCase):
@@ -179,3 +178,35 @@ class ImageAttachmentTests(unittest.TestCase):
     def test_disabled_or_failed_vision_never_uploads(self):
         with patch.dict(e.os.environ,{'GROQ_API_KEY':''}), patch.object(e,'upload_context_image',side_effect=AssertionError('must not upload')):
             self.assertEqual(e.choose_context_image(self.content)['status'],'unknown')
+
+
+class ImageHoldTests(unittest.TestCase):
+    def test_image_draft_is_held_until_placement_succeeds(self):
+        content='<p>Text.</p><p>'+e.SOURCE_NOTE+'</p><!-- '+e.MARKER+' -->'
+        polished={'title':'Tile guide','meta_description':'Summary','slug':'tile-guide'}
+        held={'id':5,'author':4,'status':'draft','title':{'raw':e.HOLD+'Tile guide'},
+              'content':{'raw':content},'featured_media':0,'slug':'tile-guide'}
+        with patch.object(e,'wp',return_value={'id':5}) as wp, \
+             patch.object(e,'current_post',return_value=held), \
+             patch.object(e,'attach_context_image',side_effect=e.Stop('placement failed')), \
+             patch.object(e,'wait_for_review') as review:
+            with self.assertRaises(e.Stop): e.create_review_draft(polished,content,4,{'example':True})
+        self.assertTrue(wp.call_args.args[1]['title'].startswith(e.HOLD))
+        review.assert_not_called()
+
+    def test_image_draft_released_only_after_verified_placement(self):
+        content='<p>Text.</p><p>'+e.SOURCE_NOTE+'</p><!-- '+e.MARKER+' -->'
+        polished={'title':'Tile guide','meta_description':'Summary','slug':'tile-guide'}
+        held={'id':5,'author':4,'status':'draft','title':{'raw':e.HOLD+'Tile guide'},
+              'content':{'raw':content},'featured_media':0,'slug':'tile-guide'}
+        placed={**held,'content':{'raw':content+'<figure>image</figure>'}}
+        released={**placed,'title':{'raw':'Tile guide'}}
+        with patch.object(e,'wp',return_value={'id':5}) as wp, \
+             patch.object(e,'current_post',side_effect=[held,placed,released]), \
+             patch.object(e,'attach_context_image',return_value=placed), \
+             patch.object(e,'wait_for_review') as review:
+            e.create_review_draft(polished,content,4,{'example':True})
+        self.assertEqual(wp.call_args_list[-1].args[1],{'title':'Tile guide'})
+        review.assert_called_once_with(released)
+
+if __name__=='__main__': unittest.main()
