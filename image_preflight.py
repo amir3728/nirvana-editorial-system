@@ -23,14 +23,17 @@ def main():
         print('No explanatory image needed',flush=True);return
     print('Target heading:',target['heading'],'query:',target['query'],flush=True)
     print('Visual requirement:',target['visual'],flush=True)
-    candidates=images.discover(target['query'])
-    print('Search candidates:',[c['title'] for c in candidates],flush=True)
+    discover=images.discover
+    def logged_discover(query):
+        candidates=discover(query)
+        print('Search query:',query,'candidates:',[c['title'] for c in candidates],flush=True)
+        return candidates
     def assess(target,candidate,data):
         verdict=images.assess_with_groq(target,candidate,data,api=e.api,required=e.required,
                   system_rules=e.SYSTEM_RULES,plain=e.plain,consume_request=consume)
         print('Candidate visual verdict:',candidate['title'],verdict.get('accept'),flush=True)
         return verdict
-    with patch.object(images,'plan',return_value=target),patch.object(images,'discover',return_value=candidates):
+    with patch.object(images,'plan',return_value=target),patch.object(images,'discover',side_effect=logged_discover):
         result=images.choose(article,e.plain,None,assess)
     print('End-to-end contextual image status:',result['status'],flush=True)
     if result.get('image'):
