@@ -153,6 +153,7 @@ class ImageAttachmentTests(unittest.TestCase):
                         'page':'https://commons.wikimedia.org/wiki/File:Tile.jpg',
                         'license_name':'CC0','license_url':im.CC0}}
         self.media={'id':99,'source_url':'https://nirvanaport.com/wp-content/uploads/2026/11/tile.webp'}
+        self.checked_media={**self.media,'post':5,'mime_type':'image/webp','alt_text':self.candidate['alt']}
 
     def test_invalid_placement_never_uploads(self):
         self.candidate['target']['insert_at']=0
@@ -169,12 +170,30 @@ class ImageAttachmentTests(unittest.TestCase):
         saved={**self.post,'content':{'raw':content}}
         with patch.object(e,'upload_context_image',return_value=self.media), \
              patch.object(e,'current_post',side_effect=[self.post,self.post,saved]), \
-             patch.object(e,'wp',return_value={}) as wp:
+             patch.object(e,'wp',side_effect=[{},self.checked_media,{}]) as wp:
             result=e.attach_context_image(self.post,self.content,4,self.candidate)
         self.assertEqual(e.raw(result),content)
         self.assertLess(content.index('<figure'),content.index('<h2>References'))
         self.assertTrue(any(args.args[0]=='/media/99' and args.args[1]['alt_text']==self.candidate['alt'] for args in wp.call_args_list))
         self.assertTrue(any(args.args[0]=='/posts/5' and args.args[1]['content']==content for args in wp.call_args_list))
+        self.assertTrue(any(args.args[0]=='/media/99?context=edit' for args in wp.call_args_list))
+
+    def test_unverified_media_never_enters_post_and_is_cleaned(self):
+        for field,value in [('post',6),('alt_text','wrong'),('mime_type','image/jpeg'),('source_url','https://evil.example/x')]:
+            with self.subTest(field=field),patch.object(e,'upload_context_image',return_value=self.media), \
+                 patch.object(e,'current_post',side_effect=[self.post,self.post,self.post]), \
+                 patch.object(e,'wp',side_effect=[{},{**self.checked_media,field:value},{}]) as wp:
+                with self.assertRaises(e.Stop): e.attach_context_image(self.post,self.content,4,self.candidate)
+                self.assertFalse(any(call.args[0]=='/posts/5' for call in wp.call_args_list))
+                self.assertEqual(wp.call_args_list[-1].args[0],'/media/99?force=true')
+
+    def test_changed_noncontent_field_prevents_media_cleanup(self):
+        changed={**self.post,'featured_media':99}
+        with patch.object(e,'upload_context_image',return_value=self.media), \
+             patch.object(e,'current_post',side_effect=[self.post,self.post,changed]), \
+             patch.object(e,'wp',side_effect=[e.Stop('failure')]) as wp:
+            with self.assertRaises(e.Stop): e.attach_context_image(self.post,self.content,4,self.candidate)
+        self.assertFalse(any('force=true' in call.args[0] for call in wp.call_args_list))
 
     def test_draft_changed_before_upload_never_creates_media(self):
         changed={**self.post,'content':{'raw':self.content+' changed'}}
