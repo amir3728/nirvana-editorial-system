@@ -27,6 +27,19 @@ def main():
         except e.Stop as exc:
             print('Vision unavailable:',str(exc),flush=True)
             raise
+    import io
+    from PIL import Image, ImageDraw, ImageFont
+    picture=Image.open(io.BytesIO(data)).convert('RGB')
+    draw=ImageDraw.Draw(picture)
+    font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 90)
+    draw.text((100, 400), 'SAMPLE WATERMARK', fill=(255,0,0), font=font, stroke_width=3, stroke_fill=(255,255,255))
+    buffer=io.BytesIO();picture.save(buffer,format='WEBP',quality=75)
+    target={'heading':'Grout colour contrast','text':'Contrasting grout changes the look of blue tiles.',
+            'visual':'A comparison of grout colour around blue tiles'}
+    result=images.assess_with_groq(target=target, **{**common,'webp':buffer.getvalue()})
+    print('Vision preflight: watermark accepted=',result.get('accept'),flush=True)
+    if result.get('accept') is True:
+        raise RuntimeError('Vision falsely accepted a watermarked image')
     print('Diagnostic complete: no post, media, or message created.',flush=True)
 
 if __name__ == '__main__': main()
