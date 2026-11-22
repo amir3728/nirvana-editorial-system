@@ -49,7 +49,7 @@ jobs:
         if: (github.event_name == 'workflow_dispatch' && (inputs.operation == 'generate' || inputs.operation == 'dry-run' || inputs.operation == 'context-image-test')) || (github.event_name == 'schedule' && github.event.schedule == '17 6 * * *')
         run: |
           python3 -m pip install -r requirements-images.txt
-          python3 -m unittest -q test_editorial_images.py
+          python3 -m unittest -q test_editorial_images.py test_image_http_integration.py
       - name: Test bridge security
         run: |
           php -l wp-telegram-bridge/nirvana-telegram-bridge.php
