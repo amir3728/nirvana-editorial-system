@@ -113,7 +113,7 @@ def api(url, payload=None, headers=None, method=None):
         with urlopen(Request(url, data=data, headers=hs, method=method), timeout=45) as r:
             return json.load(r), r.headers
     except HTTPError as e:
-        target = ('WordPress ' + urlparse(url).path) if url.startswith(WP) else ('Gemini' if urlparse(url).hostname == 'generativelanguage.googleapis.com' else ('OpenRouter' if urlparse(url).hostname == 'openrouter.ai' else 'Telegram'))
+        target = ('WordPress ' + urlparse(url).path) if url.startswith(WP) else ('Gemini' if urlparse(url).hostname == 'generativelanguage.googleapis.com' else ('OpenRouter' if urlparse(url).hostname == 'openrouter.ai' else ('Groq' if urlparse(url).hostname == 'api.groq.com' else 'Telegram')))
         category=openrouter_error_type(e) if urlparse(url).hostname=='openrouter.ai' else ''
         raise Stop(target + ' returned HTTP ' + str(e.code) + ((' (type: '+category+')') if category else '')) from None
     except Exception:

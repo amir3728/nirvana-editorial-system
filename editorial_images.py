@@ -198,15 +198,19 @@ def choose(article_html, plain, call_model, assess_image):
     for candidate in discover(target['query']):
         try:
             data, width, height = prepare(download_thumbnail(candidate['thumb']))
-            verdict = assess_image(target, candidate, data)
-            if not isinstance(verdict, dict) or verdict.get('accept') is not True:
-                continue
-            alt = verdict.get('alt')
-            if not isinstance(alt, str) or not 12 <= len(alt.strip()) <= 160 or re.search(r'[<>\n\r]', alt):
-                continue
-            return {'target':target, 'candidate':candidate, 'webp':data, 'width':width, 'height':height, 'alt':alt.strip()}
         except Exception:
             continue
+        try:
+            verdict = assess_image(target, candidate, data)
+        except Exception:
+            # Provider failure or rate limit: do not retry every candidate.
+            return None
+        if not isinstance(verdict, dict) or verdict.get('accept') is not True:
+            continue
+        alt = verdict.get('alt')
+        if not isinstance(alt, str) or not 12 <= len(alt.strip()) <= 160 or re.search(r'[<>\n\r]', alt):
+            continue
+        return {'target':target, 'candidate':candidate, 'webp':data, 'width':width, 'height':height, 'alt':alt.strip()}
     return None
 
 

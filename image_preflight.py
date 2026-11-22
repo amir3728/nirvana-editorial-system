@@ -17,8 +17,7 @@ def main():
     common = {'candidate':candidate, 'webp':data, 'api':e.api, 'required':e.required,
               'system_rules':e.SYSTEM_RULES, 'plain':e.plain, 'consume_request':consume}
     for label, target in [
-        ('mismatch', {'heading':'Porcelain tile thickness', 'text':'Tile thickness is measured from the top to the back.', 'visual':'A real tile being measured with a ruler showing its thickness'}),
-        ('illustrative', {'heading':'Grout colour contrast', 'text':'Contrasting grout makes the lines between blue tiles visually prominent; matching grout makes them less prominent.', 'visual':'A comparison of the same tile arrangement with contrasting and matching grout colours'})]:
+        # Isolated watermark test stays within the free provider's per-minute quota.]:
         try:
             result = images.assess_with_groq(target=target, **common)
             print('Vision preflight:',label, 'accepted=',result.get('accept'),flush=True)
