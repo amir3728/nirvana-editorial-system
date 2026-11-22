@@ -1,34 +1,25 @@
-"""One-off read-only vision diagnostic: no WordPress uploads or Telegram actions."""
+"""Read-only model, search and vision experiment; no uploads or Telegram actions."""
 import editorial as e
-import editorial_images as images
-
-
-def consume():
-    if e._model_requests >= e.MAX_MODEL_REQUESTS:
-        raise e.Stop('Model request cap reached')
-    e._model_requests += 1
-
 
 def main():
-    candidates = images.discover('tile grout')
-    candidate = next(c for c in candidates if c['title'] == 'File:Effect of Grout Color.png')
-    data, width, height = images.prepare(images.download_thumbnail(candidate['thumb']))
-    print('Candidate prepared locally:', width, 'x', height, 'bytes:', len(data), flush=True)
-    common = {'candidate':candidate, 'webp':data, 'api':e.api, 'required':e.required,
-              'system_rules':e.SYSTEM_RULES, 'plain':e.plain, 'consume_request':consume}
-    import io
-    from PIL import Image, ImageDraw, ImageFont
-    picture=Image.open(io.BytesIO(data)).convert('RGB')
-    draw=ImageDraw.Draw(picture)
-    font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 90)
-    draw.text((100, 400), 'SAMPLE WATERMARK', fill=(255,0,0), font=font, stroke_width=3, stroke_fill=(255,255,255))
-    buffer=io.BytesIO();picture.save(buffer,format='WEBP',quality=75)
-    target={'heading':'Grout colour contrast','text':'Contrasting grout changes the look of blue tiles.',
-            'visual':'A comparison of grout colour around blue tiles'}
-    result=images.assess_with_groq(target=target, **{**common,'webp':buffer.getvalue()})
-    print('Vision preflight: watermark accepted=',result.get('accept'),flush=True)
-    if result.get('accept') is True:
-        raise RuntimeError('Vision falsely accepted a watermarked image')
-    print('Diagnostic complete: no post, media, or message created.',flush=True)
+    article = ('<p>Grout colour can change how a tiled surface looks.</p>'
+       '<h2>Matching and contrasting grout colours</h2>'
+       '<p>Grout fills the joints between tiles. When grout is close in colour to the tile, '
+       'the individual joints may appear less prominent; a contrasting grout colour makes '
+       'the grid of joints more visually apparent. A side-by-side example helps readers '
+       'see how the same tile layout appears with different grout colours.</p>'
+       '<h2>Practical choices</h2><p>Choose the colour in light of the design and the '
+       'actual tile. Compare samples before making a final decision, and check product '
+       'instructions for the installation.</p>')
+    e._generation_free_only=True
+    result=e.choose_context_image(article)
+    print('End-to-end contextual image status:',result['status'],flush=True)
+    if result.get('image'):
+        image=result['image']
+        print('Selected section:',image['target']['heading'],flush=True)
+        print('Selected source:',image['candidate']['page'],flush=True)
+        print('Image dimensions:',image['width'],'x',image['height'],'bytes:',len(image['webp']),flush=True)
+        print('Proposed alt:',image['alt'],flush=True)
+    print('No post, media, or message created.',flush=True)
 
-if __name__ == '__main__': main()
+if __name__=='__main__': main()

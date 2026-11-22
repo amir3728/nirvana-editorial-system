@@ -945,7 +945,7 @@ def revise_unsupported_and_audit(article,sources,evidence_sources,data_context,u
         audit_article_evidence(revised['article_html'],evidence_sources)
         return revised
 
-def create_quality_hold(polished,content,uid):
+def create_quality_hold(polished,content,uid,reason='source'):
     # Until the full pilot has passed human QA, never expose an approval button
     # solely because an AI audit passed. Removing HOLD requires an editor.
     post=wp('/posts',{'title':HOLD+polished['title'],'content':content,'excerpt':polished['meta_description'],'slug':polished['slug'],'status':'draft'},'POST')
@@ -955,7 +955,8 @@ def create_quality_hold(polished,content,uid):
     expected_topics=re.findall(r'<!--\s*NIRVANA_TOPIC:([a-z0-9]+(?:-[a-z0-9]+)*)\s*-->',content)
     if expected_topics and any(topic_marker(item) not in raw(post) for item in expected_topics):
         raise Stop('Created draft lost its topic marker; inspect WordPress before retrying')
-    send('🟡 پیش‌نویس آزمایشی ساخته شد، اما هنوز برای تأیید آماده نیست. بررسی منابع و محتوای آن لازم است. هیچ چیزی منتشر نشده است.\n'+SITE+'/?p='+str(post['id'])+'&preview=true')
+    message=('تصویر موردنیاز پیدا یا بررسی نشد' if reason=='image' else 'بررسی منابع و محتوای آن لازم است')
+    send('🟡 پیش‌نویس آزمایشی ساخته شد، اما هنوز برای تأیید آماده نیست. '+message+'. هیچ چیزی منتشر نشده است.\n'+SITE+'/?p='+str(post['id'])+'&preview=true')
     return post
 
 TOPIC_STOP_WORDS={'a','an','and','as','at','by','for','from','in','into','is','of','on','or','the','to','using','with','guide','guides','practical','understanding','interpreting','technical','buyer','buyers','introduction'}
@@ -1361,12 +1362,17 @@ def _generate_impl(dry_run=False):
     content=polished['article_html']+'\n<h2>References</h2><ul>'+refs+'</ul>\n<p>'+html.escape(SOURCE_NOTE)+'</p>\n<!-- '+MARKER+' -->'
     if foundation:
         content+='\n'+topic_marker(foundation['id'])
+    image_result = choose_context_image(polished['article_html']) if os.environ.get('NIRVANA_CONTEXT_IMAGES_ENABLED') == 'true' else {'status':'disabled'}
     if dry_run:
         print('DRY RUN OUTPUT:',json.dumps({'article':polished,'sources':sources},ensure_ascii=False),flush=True)
+        print('Context image status:', image_result['status'], '(nothing uploaded)', flush=True)
         print('Dry run finished; no post created or message sent.')
         return
-    if os.environ.get('NIRVANA_SIMPLE_QA') == 'true':
-        create_review_draft(polished,content,uid)
+    if image_result['status'] in ('needed_unavailable','unknown'):
+        create_quality_hold(polished,content,uid,reason='image')
+        print('Draft held: image requirement could not be met or checked.',flush=True)
+    elif os.environ.get('NIRVANA_SIMPLE_QA') == 'true':
+        create_review_draft(polished,content,uid,image_result.get('image'))
     else:
         create_quality_hold(polished,content,uid)
         print('Draft created on hold for independent editorial review; approval not sent.')
@@ -1448,7 +1454,92 @@ def insert_catalogue_image(content, image):
     if at<0: raise Stop('Article missing introduction; image not inserted')
     return content[:at+4]+'\n'+figure+'\n'+content[at+4:]
 
-def create_review_draft(polished,content,uid):
+def choose_context_image(article_html):
+    """Optional conservative selector: every failure means no upload."""
+    if not os.environ.get('GROQ_API_KEY'):
+        print('Context image omitted: vision provider is not configured.', flush=True)
+        return {'status':'unknown'}
+    try:
+        import editorial_images as images
+        def plan_model(prompt):
+            return json_response(gemini(prompt,json_mode=True)[0], 'image plan')
+        def consume():
+            global _model_requests
+            if _model_requests >= MAX_MODEL_REQUESTS:
+                raise Stop('Per-run model request limit reached')
+            _model_requests += 1
+        def assess(target,candidate,data):
+            return images.assess_with_groq(target,candidate,data,api=api,required=required,
+                     system_rules=SYSTEM_RULES,plain=plain,consume_request=consume)
+        result=images.choose(article_html,plain,plan_model,assess)
+        print('Context image:',result['status'],flush=True)
+        return result
+    except Exception:
+        print('Context image unavailable; review required.', flush=True)
+        return {'status':'unknown'}
+
+
+def upload_context_image(candidate, post_id):
+    """One upload attempt only; an ambiguous failure needs manual inspection."""
+    blob=candidate['webp']
+    if not isinstance(blob,bytes) or not 0 < len(blob) <= 150000:
+        raise Stop('Invalid image; no upload attempted')
+    filename='nirvana-editorial-'+hashlib.sha256(blob).hexdigest()[:16]+'.webp'
+    auth=base64.b64encode((required('WORDPRESS_USERNAME')+':'+required('WORDPRESS_APP_PASSWORD')).encode()).decode()
+    req=Request(WP+'/media?'+urlencode({'post':post_id}),data=blob,method='POST',headers={
+        'Authorization':'Basic '+auth,'User-Agent':USER_AGENT,'Content-Type':'image/webp',
+        'Content-Disposition':'attachment; filename="'+filename+'"'})
+    try:
+        with urlopen(req,timeout=45) as response:
+            media=json.load(response)
+    except Exception:
+        raise Stop('Image upload outcome uncertain; inspect media library before retrying') from None
+    if not isinstance(media,dict) or type(media.get('id')) is not int or media['id'] <= 0:
+        raise Stop('Image upload response incomplete; inspect media library before retrying')
+    return media
+
+
+def attach_context_image(post, original_content, uid, candidate):
+    """Upload only after vetting, attach to the exact draft, verify, and handle rollback."""
+    import editorial_images as images
+    pid=post['id']
+    if raw(post) != original_content:
+        raise Stop('Draft changed before image upload; review not sent')
+    target=candidate.get('target',{})
+    at=target.get('insert_at')
+    if type(at) is not int or at < 4 or at > len(original_content) or original_content[at-4:at].lower() != '</p>':
+        raise Stop('Image placement not verified; review not sent')
+    media=upload_context_image(candidate,pid)
+    mid=media['id']
+    try:
+        figure=images.figure(candidate,media.get('source_url',''))
+        current=current_post(pid)
+        if not is_ours(current,uid) or current.get('status')!='draft' or fingerprint(current)!=fingerprint(post):
+            raise Stop('Draft changed before image placement')
+        # Attachment alt text is set in the media library as well as in HTML.
+        wp('/media/'+str(mid),{'alt_text':candidate['alt']},'POST')
+        new_content=original_content[:at]+'\n'+figure+'\n'+original_content[at:]
+        wp('/posts/'+str(pid),{'content':new_content},'POST')
+        saved=current_post(pid)
+        if (not is_ours(saved,uid) or saved.get('status')!='draft' or raw(saved)!=new_content
+                or saved.get('featured_media') != 0):
+            raise Stop('Image draft readback mismatch; inspect before review')
+        return saved
+    except Exception:
+        # Only remove this run's attachment if the draft is demonstrably untouched.
+        try:
+            current=current_post(pid)
+            if is_ours(current,uid) and current.get('status')=='draft' and raw(current)==original_content:
+                wp('/media/'+str(mid)+'?force=true',method='DELETE')
+                print('Unused uploaded media removed after image placement failed.',flush=True)
+            else:
+                print('Image placement outcome uncertain; inspect draft and media.',flush=True)
+        except Exception:
+            print('Image cleanup not confirmed; inspect draft and media.',flush=True)
+        raise Stop('Image placement failed; no review message sent') from None
+
+
+def create_review_draft(polished,content,uid,image_candidate=None):
     """Save a draft only, then send its actual saved version for approval."""
     if SOURCE_NOTE not in content or MARKER not in content: raise Stop('Missing required review marker')
     # There is currently no vetted automatic external photo pipeline. Never force
@@ -1462,6 +1553,8 @@ def create_review_draft(polished,content,uid):
     if post.get('featured_media') != 0: raise Stop('Saved draft unexpectedly has featured media; inspect WordPress')
     for item in re.findall(r'<!--\s*NIRVANA_TOPIC:([a-z0-9]+(?:-[a-z0-9]+)*)\s*-->',content):
         if topic_marker(item) not in raw(post): raise Stop('Saved draft lost topic marker; inspect WordPress')
+    if image_candidate is not None:
+        post=attach_context_image(post,content,uid,image_candidate)
     wait_for_review(post)
     print('Draft sent for explicit Telegram review; not published.')
 

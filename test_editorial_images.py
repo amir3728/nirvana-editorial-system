@@ -38,13 +38,13 @@ class ContextualImageTests(unittest.TestCase):
 
     def test_no_need_means_no_search(self):
         with patch.object(im,'discover',side_effect=AssertionError('must not search')):
-            self.assertIsNone(im.choose(self.ARTICLE,e.plain,lambda _: {'needed':False},lambda *_:None))
+            self.assertEqual(im.choose(self.ARTICLE,e.plain,lambda _: {'needed':False},lambda *_:None)['status'],'not_needed')
 
     def test_untrusted_plan_invalid_ids_queries_rejected(self):
         for result in ({'needed':True,'section_id':True,'visual':'clear tile grout joint','query':'tile grout joint'},
                        {'needed':True,'section_id':0,'visual':'clear tile grout joint','query':'https://bad.example/'},
-                       {'needed':'true','section_id':0,'visual':'clear tile grout joint','query':'tile grout joint'}):
-            self.assertIsNone(im.plan(self.ARTICLE,e.plain,lambda _,r=result:r))
+                       {'needed':True,'section_id':0,'visual':'clear tile grout joint','query':'one'}):
+            with self.assertRaises(ValueError): im.plan(self.ARTICLE,e.plain,lambda _,r=result:r)
 
     def test_cc0_own_work_and_fixed_cdn_only(self):
         good=self.discovery(self.metadata())
@@ -78,10 +78,10 @@ class ContextualImageTests(unittest.TestCase):
         candidate={'title':'File:Tile.jpg','description':'tiles','thumb':'x','artist':'Jane','page':'https://commons.wikimedia.org/wiki/File:Tile.jpg','license_name':'CC0','license_url':im.CC0}
         with patch.object(im,'plan',return_value=plan),patch.object(im,'discover',return_value=[candidate]), \
              patch.object(im,'download_thumbnail',return_value=b'raw'),patch.object(im,'prepare',return_value=(b'webp',1200,800)):
-            self.assertIsNone(im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':False}))
-            self.assertIsNone(im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':True,'alt':'x'}))
+            self.assertEqual(im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':False})['status'],'needed_unavailable')
+            self.assertEqual(im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':True,'alt':'x'})['status'],'needed_unavailable')
             out=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':True,'alt':'A close view of a tile joint'})
-            self.assertEqual(out['alt'],'A close view of a tile joint')
+            self.assertEqual(out['image']['alt'],'A close view of a tile joint')
 
     def test_groq_requires_every_visual_check(self):
         candidate={'title':'File:Tile.jpg','description':'A tile'}
@@ -108,3 +108,59 @@ class ContextualImageTests(unittest.TestCase):
         with self.assertRaises(ValueError): im.figure(candidate,'https://other.example/tile.webp')
 
 if __name__=='__main__': unittest.main()
+
+
+class ImageAttachmentTests(unittest.TestCase):
+    def setUp(self):
+        self.content = '<p>Intro.</p><h2>Joint</h2><p>A grout joint visibly separates two tile edges.</p><h2>References</h2><p>'+e.SOURCE_NOTE+'</p><!-- '+e.MARKER+' -->'
+        self.pos = self.content.index('</p>', self.content.index('<h2>Joint</h2>')) + 4
+        self.post = {'id':5, 'author':4, 'status':'draft', 'title':{'raw':'Example'},
+                     'content':{'raw':self.content}, 'slug':'example', 'featured_media':0,
+                     'excerpt':{'raw':''}, 'categories':[], 'tags':[]}
+        self.candidate={'target':{'insert_at':self.pos},'webp':b'webp bytes','width':1200,'height':800,
+                        'alt':'Grout between adjacent tiles','candidate':{'artist':'A Photographer',
+                        'page':'https://commons.wikimedia.org/wiki/File:Tile.jpg',
+                        'license_name':'CC0','license_url':im.CC0}}
+        self.media={'id':99,'source_url':'https://nirvanaport.com/wp-content/uploads/2026/11/tile.webp'}
+
+    def test_invalid_placement_never_uploads(self):
+        self.candidate['target']['insert_at']=0
+        with patch.object(e,'upload_context_image',side_effect=AssertionError('must not upload')):
+            with self.assertRaises(e.Stop): e.attach_context_image(self.post,self.content,4,self.candidate)
+
+    def test_changed_saved_draft_never_uploads(self):
+        with patch.object(e,'upload_context_image',side_effect=AssertionError('must not upload')):
+            with self.assertRaises(e.Stop): e.attach_context_image(self.post,self.content+'changed',4,self.candidate)
+
+    def test_accepted_image_is_placed_in_section_and_read_back(self):
+        fig=im.figure(self.candidate,self.media['source_url'])
+        content=self.content[:self.pos]+'\n'+fig+'\n'+self.content[self.pos:]
+        saved={**self.post,'content':{'raw':content}}
+        with patch.object(e,'upload_context_image',return_value=self.media), \
+             patch.object(e,'current_post',side_effect=[self.post,saved]), \
+             patch.object(e,'wp',return_value={}) as wp:
+            result=e.attach_context_image(self.post,self.content,4,self.candidate)
+        self.assertEqual(e.raw(result),content)
+        self.assertLess(content.index('<figure'),content.index('<h2>References'))
+        self.assertTrue(any(args.args[0]=='/media/99' and args.args[1]['alt_text']==self.candidate['alt'] for args in wp.call_args_list))
+        self.assertTrue(any(args.args[0]=='/posts/5' and args.args[1]['content']==content for args in wp.call_args_list))
+
+    def test_failed_placement_deletes_only_new_unused_media(self):
+        with patch.object(e,'upload_context_image',return_value=self.media), \
+             patch.object(e,'current_post',side_effect=[self.post,self.post]), \
+             patch.object(e,'wp',side_effect=[e.Stop('failure'),{}]) as wp:
+            with self.assertRaises(e.Stop): e.attach_context_image(self.post,self.content,4,self.candidate)
+        self.assertEqual(wp.call_args_list[-1].args[0],'/media/99?force=true')
+        self.assertEqual(wp.call_args_list[-1].kwargs['method'],'DELETE')
+
+    def test_ambiguous_post_update_never_deletes_media(self):
+        changed={**self.post,'content':{'raw':self.content+' changed'}}
+        with patch.object(e,'upload_context_image',return_value=self.media), \
+             patch.object(e,'current_post',side_effect=[changed,changed]), \
+             patch.object(e,'wp') as wp:
+            with self.assertRaises(e.Stop): e.attach_context_image(self.post,self.content,4,self.candidate)
+        wp.assert_not_called()
+
+    def test_disabled_or_failed_vision_never_uploads(self):
+        with patch.dict(e.os.environ,{'GROQ_API_KEY':''}), patch.object(e,'upload_context_image',side_effect=AssertionError('must not upload')):
+            self.assertEqual(e.choose_context_image(self.content)['status'],'unknown')
