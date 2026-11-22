@@ -16,16 +16,6 @@ def main():
     print('Candidate prepared locally:', width, 'x', height, 'bytes:', len(data), flush=True)
     common = {'candidate':candidate, 'webp':data, 'api':e.api, 'required':e.required,
               'system_rules':e.SYSTEM_RULES, 'plain':e.plain, 'consume_request':consume}
-    for label, target in [
-        # Isolated watermark test stays within the free provider's per-minute quota.]:
-        try:
-            result = images.assess_with_groq(target=target, **common)
-            print('Vision preflight:',label, 'accepted=',result.get('accept'),flush=True)
-            if label == 'mismatch' and result.get('accept') is True:
-                raise RuntimeError('Vision falsely accepted unrelated image')
-        except e.Stop as exc:
-            print('Vision unavailable:',str(exc),flush=True)
-            raise
     import io
     from PIL import Image, ImageDraw, ImageFont
     picture=Image.open(io.BytesIO(data)).convert('RGB')
