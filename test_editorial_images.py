@@ -46,6 +46,21 @@ class ContextualImageTests(unittest.TestCase):
                        {'needed':True,'section_id':0,'visual':'clear tile grout joint','query':'one'}):
             with self.assertRaises(ValueError): im.plan(self.ARTICLE,e.plain,lambda _,r=result:r)
 
+    def test_query_safely_compacts_model_search(self):
+        result={'needed':True,'section_id':0,'visual':'side by side color grout joint comparison',
+                'query':'tile grout colour comparison'}
+        self.assertEqual(im.plan(self.ARTICLE,e.plain,lambda _:result)['query'],'grout color')
+
+    def test_one_broader_search_never_bypasses_visual_check(self):
+        target={'id':0,'heading':'Joint','text':'x'*100,'insert_at':100,'visual':'visible tile joint','query':'tile grout color'}
+        calls=[]
+        def discover(query):
+            calls.append(query)
+            return []
+        with patch.object(im,'plan',return_value=target),patch.object(im,'discover',side_effect=discover):
+            self.assertEqual(im.choose(self.ARTICLE,e.plain,None,None)['status'],'needed_unavailable')
+        self.assertEqual(calls,['tile grout color','grout color'])
+
     def test_cc0_own_work_and_fixed_cdn_only(self):
         good=self.discovery(self.metadata())
         self.assertEqual(len(good),1)

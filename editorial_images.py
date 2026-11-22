@@ -59,9 +59,17 @@ def plan(article_html, plain, call_model):
         raise ValueError('Invalid image section')
     if not isinstance(visual, str) or not 10 <= len(visual.strip()) <= 180:
         raise ValueError('Invalid visual description')
-    if not isinstance(query, str) or not re.fullmatch(r'[A-Za-z0-9 -]{4,100}', query.strip()) or not 2 <= len(query.split()) <= 3:
+    if not isinstance(query, str) or not re.fullmatch(r'[A-Za-z0-9 -]{4,100}', query.strip()) or not 2 <= len(query.split()) <= 7:
         raise ValueError('Invalid image query')
-    return {**entries[sid], 'visual': visual.strip(), 'query': query.strip()}
+    words = [w.lower().replace('colour', 'color') for w in query.split()]
+    generic = {'photo','photos','photograph','picture','image','diagram','comparison','compare',
+               'matching','contrasting','contrast','layout','example','examples'}
+    compact = list(dict.fromkeys(w for w in words if w not in generic and w != 'tile'))
+    if len(compact) < 2:
+        compact = list(dict.fromkeys(w for w in words if w not in generic))
+    if not 2 <= len(compact) <= 3:
+        raise ValueError('Image query cannot be safely narrowed')
+    return {**entries[sid], 'visual': visual.strip(), 'query': ' '.join(compact)}
 
 
 def _meta(item, name):
