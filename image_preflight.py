@@ -18,7 +18,11 @@ def main():
        'actual tile. Compare samples before making a final decision, and check product '
        'instructions for the installation.</p>')
     e._generation_free_only=True
-    target=images.plan(article,e.plain,lambda p:e.json_response(e.gemini(p,json_mode=True)[0]))
+    def plan_model(prompt):
+        result=e.json_response(e.gemini(prompt,json_mode=True)[0])
+        print('Synthetic plan:',result,flush=True)
+        return result
+    target=images.plan(article,e.plain,plan_model)
     if not target:
         print('No explanatory image needed',flush=True);return
     print('Target heading:',target['heading'],'query:',target['query'],flush=True)
