@@ -9,7 +9,7 @@ import io
 import json
 import re
 import ssl
-from urllib.parse import urlencode, urlsplit, urlunsplit
+from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qs
 
 from safe_fetch import fetch, _target, _PinnedHTTPSConnection, FetchError
 
@@ -120,8 +120,12 @@ def discover(query):
     pages = parsed.get('query', {}).get('pages', [])
     if not isinstance(pages, list):
         return []
+    return _commons_candidates(sorted(pages, key=lambda x: x.get('index', 999999)))
+
+
+def _commons_candidates(pages):
     candidates = []
-    for page in sorted(pages, key=lambda x: x.get('index', 999999)):
+    for page in pages:
         info = page.get('imageinfo', [])
         if not info or not isinstance(info[0], dict):
             continue
@@ -158,6 +162,48 @@ def discover(query):
                            'artist': str(_meta(item, 'Artist'))[:600], 'license_name': license_name,
                            'license_url': canonical_license, 'description': str(_meta(item, 'ImageDescription'))[:1200]})
     return candidates[:4]
+
+
+def discover_openverse(query):
+    """Use Openverse only as a search index; re-fetch every record from Commons."""
+    params={'q':query, 'source':'wikimedia', 'license_type':'commercial', 'page_size':'10', 'mature':'false'}
+    final, body, _ = fetch('https://api.openverse.org/v1/images/?'+urlencode(params), limit=400000, timeout=15)
+    p=urlsplit(final)
+    if p.scheme!='https' or p.hostname!='api.openverse.org' or p.path!='/v1/images/':
+        return []
+    records=json.loads(body).get('results',[])
+    if not isinstance(records,list):
+        return []
+    ids=[]
+    for record in records[:10]:
+        if not isinstance(record,dict) or record.get('source')!='wikimedia':
+            continue
+        try:
+            landing=urlsplit(record.get('foreign_landing_url',''))
+            params=parse_qs(landing.query,strict_parsing=True)
+            if (landing.scheme!='https' or landing.hostname!='commons.wikimedia.org'
+                    or landing.port not in (None,443) or landing.username or landing.password
+                    or landing.path!='/w/index.php' or landing.fragment or set(params)!={'curid'}
+                    or len(params['curid'])!=1 or not re.fullmatch(r'[1-9][0-9]{0,11}',params['curid'][0])):
+                continue
+            pageid=params['curid'][0]
+            if pageid not in ids: ids.append(pageid)
+        except (ValueError,TypeError):
+            continue
+        if len(ids)>=8: break
+    if not ids:
+        return []
+    params={'action':'query','pageids':'|'.join(ids),'prop':'imageinfo','iiprop':'url|size|mime|extmetadata',
+            'iiurlwidth':'1280','format':'json','formatversion':'2'}
+    final, body, _ = fetch(API+'?'+urlencode(params),limit=900000,timeout=15)
+    if not _commons_url(final.split('?',1)[0],'commons.wikimedia.org'):
+        return []
+    pages=json.loads(body).get('query',{}).get('pages',[])
+    if not isinstance(pages,list):
+        return []
+    order={pageid:index for index,pageid in enumerate(ids)}
+    valid=[page for page in pages if isinstance(page,dict) and str(page.get('pageid','')) in order and not page.get('missing')]
+    return _commons_candidates(sorted(valid,key=lambda page:order[str(page['pageid'])]))
 
 
 def download_thumbnail(url):
@@ -206,13 +252,24 @@ def choose(article_html, plain, call_model, assess_image):
     if not target:
         return {'status':'not_needed'}
     assessed=0
-    candidates=discover(target['query'])
-    # Search providers can be over-specific; broaden once, never dilute the
-    # visual criteria used for the actual assessment.
+    candidates=[]
+    # Openverse supplies only page IDs; authoritative Commons metadata is
+    # re-fetched before any candidate is considered. Fall back on its own search.
+    try:
+        candidates=discover_openverse(target['query'])
+    except Exception:
+        pass
+    try:
+        direct=discover(target['query'])
+        seen={c['page'] for c in candidates}
+        candidates += [c for c in direct if c['page'] not in seen]
+    except Exception:
+        if not candidates:
+            raise
     words=target['query'].split()
     if not candidates and len(words)==3:
         candidates=discover(' '.join(words[-2:]))
-    for candidate in candidates:
+    for candidate in candidates[:8]:
         try:
             data, width, height = prepare(download_thumbnail(candidate['thumb']))
         except Exception:

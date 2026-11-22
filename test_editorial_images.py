@@ -57,7 +57,7 @@ class ContextualImageTests(unittest.TestCase):
         def discover(query):
             calls.append(query)
             return []
-        with patch.object(im,'plan',return_value=target),patch.object(im,'discover',side_effect=discover):
+        with patch.object(im,'plan',return_value=target),patch.object(im,'discover',side_effect=discover), patch.object(im,'discover_openverse',return_value=[]):
             self.assertEqual(im.choose(self.ARTICLE,e.plain,None,None)['status'],'needed_unavailable')
         self.assertEqual(calls,['tile grout color','grout color'])
 
@@ -79,6 +79,23 @@ class ContextualImageTests(unittest.TestCase):
         item=self.metadata();item['extmetadata']['Restrictions']={'value':'Some restrictions'}
         self.assertEqual(self.discovery(item),[])
 
+    def test_openverse_is_only_an_index_and_metadata_is_verified(self):
+        records={'results':[{'source':'wikimedia','foreign_landing_url':'https://commons.wikimedia.org/w/index.php?curid=123'},
+                            {'source':'wikimedia','foreign_landing_url':'https://commons.wikimedia.org.evil.test/w/index.php?curid=124'},
+                            {'source':'flickr','foreign_landing_url':'https://commons.wikimedia.org/w/index.php?curid=125'}]}
+        page={'pageid':123,'title':'File:Tile.jpg','imageinfo':[self.metadata()]}
+        commons={'query':{'pages':[page,{'pageid':124,'missing':True}]}}
+        with patch.object(im,'fetch',side_effect=[('https://api.openverse.org/v1/images/?x=y',json.dumps(records),{}),
+                                                  (im.API+'?x=y',json.dumps(commons),{})]) as fetch:
+            rows=im.discover_openverse('tile grout')
+        self.assertEqual(len(rows),1)
+        self.assertIn('pageids=123',fetch.call_args_list[1].args[0])
+        self.assertNotIn('124',fetch.call_args_list[1].args[0])
+        page['imageinfo'][0]['extmetadata']['LicenseShortName']={'value':'All rights reserved'}
+        with patch.object(im,'fetch',side_effect=[('https://api.openverse.org/v1/images/?x=y',json.dumps(records),{}),
+                                                  (im.API+'?x=y',json.dumps(commons),{})]):
+            self.assertEqual(im.discover_openverse('tile grout'),[])
+
     def test_webp_processing_and_bad_image_rejection(self):
         source=io.BytesIO(); Image.new('RGB',(1600,1000),'#a98c6a').save(source,'JPEG')
         data,w,h=im.prepare(source.getvalue())
@@ -92,7 +109,7 @@ class ContextualImageTests(unittest.TestCase):
         plan={'id':0,'heading':'Joint','text':'x'*100,'insert_at':100,'visual':'visible tile joint','query':'tile grout joint'}
         candidate={'title':'File:Tile.jpg','description':'tiles','thumb':'x','artist':'Jane','page':'https://commons.wikimedia.org/wiki/File:Tile.jpg','license_name':'CC0','license_url':im.CC0}
         with patch.object(im,'plan',return_value=plan),patch.object(im,'discover',return_value=[candidate]), \
-             patch.object(im,'download_thumbnail',return_value=b'raw'),patch.object(im,'prepare',return_value=(b'webp',1200,800)):
+             patch.object(im,'discover_openverse',return_value=[]),patch.object(im,'download_thumbnail',return_value=b'raw'),patch.object(im,'prepare',return_value=(b'webp',1200,800)):
             self.assertEqual(im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':False})['status'],'needed_unavailable')
             self.assertEqual(im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':True,'alt':'x'})['status'],'needed_unavailable')
             out=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':True,'alt':'A close view of a tile joint'})
