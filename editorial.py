@@ -1215,12 +1215,12 @@ def _generate_impl(dry_run=False):
                               'description':plain(str(tile.get('description','')))[:200],
                               'finish':tax.get('finish',[]),'thickness':tax.get('thickness',[])})
     site={'pages':compact_pages,'tiles':compact_tiles,'blog_text':plain(blog)[:400]}
-    # In a read-only dry run, do not let the exact held draft of the same
-    # foundation block testing that topic. Other drafts and all published
-    # posts still participate in duplicate checks; no draft body is sent out.
+    # In a read-only dry run, exclude our non-rejected draft with the exact
+    # foundation marker. Other drafts and all published posts still participate
+    # in duplicate checks; no draft body is sent out. Generation is unchanged.
     foundation=next_foundation(posts+([] if dry_run else pending), include_drafts=not dry_run)
     private_titles=[{'title':plain(title(p)), 'status':'draft'} for p in drafts if is_ours(p,uid)
-                    and not (dry_run and foundation and title(p).startswith(HOLD)
+                    and not (dry_run and foundation and not title(p).startswith(REJECTED)
                              and topic_marker(foundation['id']) in raw(p))]
     inventory=[{'title':plain(title(p)),'url':p.get('link',''),'status':p.get('status','publish')} for p in posts]+private_titles
     context=bounded_context({'site':site,'inventory':inventory},110000,'Topic selection')

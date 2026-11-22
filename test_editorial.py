@@ -392,18 +392,20 @@ class Tests(unittest.TestCase):
         with patch.object(e,'trusted_research_url',return_value=True),patch.object(e,'next_foundation',return_value=None),patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=list_posts),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'gemini',side_effect=[(__import__('json').dumps(a),{}) for a in answers]),patch.object(e,'audit_article_evidence'),patch.object(e,'create_quality_hold') as create,patch.object(e,'send') as send,patch('builtins.print'):
             e.generate(dry_run=True)
             create.assert_not_called(); send.assert_not_called(); wp.assert_called_once_with('/users/me?context=edit')
-    def test_readonly_dry_run_only_excludes_same_marked_held_topic(self):
+    def test_readonly_dry_run_only_excludes_same_marked_nonrejected_topic(self):
         import topic_plan as plan
         foundation=plan.FOUNDATIONS[0]
         held=copy.deepcopy(POST);held['title']['raw']=e.HOLD+foundation['topic'];held['content']['raw']+='\n'+plan.topic_marker(foundation['id'])
+        review=copy.deepcopy(held);review['title']['raw']=foundation['topic']
+        rejected=copy.deepcopy(held);rejected['title']['raw']=e.REJECTED+foundation['topic']
         other=copy.deepcopy(POST);other['title']['raw']=e.HOLD+'Other topic'
         def fetch(url,limit=240000):
             return (url,'[]' if 'wp-json/nirvana/v1/tiles' in url else '<p>Blog available</p>',{})
-        def posts(kind,status='publish',author=None):return [held,other] if status=='draft' else []
+        def posts(kind,status='publish',author=None):return [held,review,rejected,other] if status=='draft' else []
         with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',side_effect=posts),patch.object(e,'fetch_public',side_effect=fetch),patch.object(e,'reject_near_duplicate',side_effect=e.Stop('test stop')) as check,patch.object(e,'send') as send,patch('builtins.print'):
             with self.assertRaises(e.Stop):e.generate(dry_run=True)
             inventory=check.call_args.args[1]
-            self.assertEqual([x['title'] for x in inventory],[e.HOLD+'Other topic'])
+            self.assertEqual([x['title'] for x in inventory],[e.REJECTED+foundation['topic'],e.HOLD+'Other topic'])
             wp.assert_called_once_with('/users/me?context=edit');send.assert_not_called()
         with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',return_value=[held,other,copy.deepcopy(other)]),patch.object(e,'send') as send,patch.object(e,'fetch_public') as fetch,patch('builtins.print'):
             e.generate(dry_run=False);send.assert_called_once();fetch.assert_not_called();wp.assert_called_once()
