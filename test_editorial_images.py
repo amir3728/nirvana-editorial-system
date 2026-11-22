@@ -56,6 +56,8 @@ class ContextualImageTests(unittest.TestCase):
         result={'needed':True,'section_id':0,'visual':'side by side color grout joint comparison',
                 'query':'tile grout colour comparison'}
         self.assertEqual(im.plan(self.ARTICLE,e.plain,lambda _:result)['query'],'grout color')
+        result['query']='large format installation'
+        self.assertEqual(im.plan(self.ARTICLE,e.plain,lambda _:result)['query'],'large format tile')
 
     def test_one_broader_search_never_bypasses_visual_check(self):
         target={'id':0,'heading':'Joint','text':'x'*100,'insert_at':100,'visual':'visible tile joint','query':'tile grout color'}
