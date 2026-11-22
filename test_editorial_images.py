@@ -40,6 +40,12 @@ class ContextualImageTests(unittest.TestCase):
         with patch.object(im,'discover',side_effect=AssertionError('must not search')):
             self.assertEqual(im.choose(self.ARTICLE,e.plain,lambda _: {'needed':False},lambda *_:None)['status'],'not_needed')
 
+    def test_planner_requests_neutral_specific_concept_not_named_product(self):
+        prompts=[]
+        self.assertIsNone(im.plan(self.ARTICLE,e.plain,lambda prompt:prompts.append(prompt) or {'needed':False}))
+        self.assertIn('neutral, unbranded example',prompts[0])
+        self.assertIn('never imply a generic image depicts a named product',prompts[0])
+
     def test_untrusted_plan_invalid_ids_queries_rejected(self):
         for result in ({'needed':True,'section_id':True,'visual':'clear tile grout joint','query':'tile grout joint'},
                        {'needed':True,'section_id':0,'visual':'clear tile grout joint','query':'https://bad.example/'},
