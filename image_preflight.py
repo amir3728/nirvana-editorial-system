@@ -1,5 +1,11 @@
 """Read-only model, search and vision experiment; no uploads or Telegram actions."""
 import editorial as e
+import editorial_images as images
+from unittest.mock import patch
+
+def consume():
+    if e._model_requests >= e.MAX_MODEL_REQUESTS: raise e.Stop('Request cap reached')
+    e._model_requests += 1
 
 def main():
     article = ('<p>Grout colour can change how a tiled surface looks.</p>'
@@ -12,14 +18,24 @@ def main():
        'actual tile. Compare samples before making a final decision, and check product '
        'instructions for the installation.</p>')
     e._generation_free_only=True
-    result=e.choose_context_image(article)
+    target=images.plan(article,e.plain,lambda p:e.json_response(e.gemini(p,json_mode=True)[0]))
+    if not target:
+        print('No explanatory image needed',flush=True);return
+    print('Target heading:',target['heading'],'query:',target['query'],flush=True)
+    print('Visual requirement:',target['visual'],flush=True)
+    candidates=images.discover(target['query'])
+    print('Search candidates:',[c['title'] for c in candidates],flush=True)
+    def assess(target,candidate,data):
+        verdict=images.assess_with_groq(target,candidate,data,api=e.api,required=e.required,
+                  system_rules=e.SYSTEM_RULES,plain=e.plain,consume_request=consume)
+        print('Candidate visual verdict:',candidate['title'],verdict.get('accept'),flush=True)
+        return verdict
+    with patch.object(images,'plan',return_value=target),patch.object(images,'discover',return_value=candidates):
+        result=images.choose(article,e.plain,None,assess)
     print('End-to-end contextual image status:',result['status'],flush=True)
     if result.get('image'):
-        image=result['image']
-        print('Selected section:',image['target']['heading'],flush=True)
-        print('Selected source:',image['candidate']['page'],flush=True)
-        print('Image dimensions:',image['width'],'x',image['height'],'bytes:',len(image['webp']),flush=True)
-        print('Proposed alt:',image['alt'],flush=True)
+        image=result['image'];print('Selected source:',image['candidate']['page'],flush=True)
+        print('Proliminary alt:',image['alt'],flush=True)
     print('No post, media, or message created.',flush=True)
 
 if __name__=='__main__': main()
