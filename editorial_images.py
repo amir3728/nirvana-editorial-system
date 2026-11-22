@@ -246,6 +246,27 @@ def prepare(raw):
     raise ValueError('Image cannot fit size limit')
 
 
+def rank_candidates(candidates, target):
+    """Prioritize metadata overlap, then require the independent visual check anyway."""
+    ignored={'tile','tiles','photo','image','images','picture','pictures','diagram','the','and',
+             'with','from','showing','shows','show','that','where','what','visible','section',
+             'comparison','compare','example','examples','between','close','view','side','two'}
+    def tokens(value):
+        text=html.unescape(re.sub(r'<[^>]*>',' ',str(value))).casefold()
+        return {w for w in re.findall(r'[a-z0-9]+',text) if len(w)>2 and w not in ignored}
+    query=tokens(target.get('query',''))
+    detail=tokens(target.get('visual','')) | tokens(target.get('heading',''))
+    unique=[]; seen=set()
+    for candidate in candidates:
+        if not isinstance(candidate,dict) or candidate.get('page') in seen: continue
+        seen.add(candidate.get('page'))
+        title=tokens(candidate.get('title',''))
+        description=tokens(candidate.get('description',''))
+        score=5*len(query & title)+3*len(query & description)+2*len(detail & title)+len(detail & description)
+        unique.append((score,candidate))
+    return [candidate for _,candidate in sorted(unique,key=lambda pair:pair[0],reverse=True)]
+
+
 def choose(article_html, plain, call_model, assess_image):
     """Return a vetted candidate, or None. No candidate is uploaded here."""
     target = plan(article_html, plain, call_model)
@@ -269,7 +290,7 @@ def choose(article_html, plain, call_model, assess_image):
     words=target['query'].split()
     if not candidates and len(words)==3:
         candidates=discover(' '.join(words[-2:]))
-    for candidate in candidates[:8]:
+    for candidate in rank_candidates(candidates,target)[:8]:
         try:
             data, width, height = prepare(download_thumbnail(candidate['thumb']))
         except Exception:

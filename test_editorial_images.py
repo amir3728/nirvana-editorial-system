@@ -105,6 +105,18 @@ class ContextualImageTests(unittest.TestCase):
         small=io.BytesIO();Image.new('RGB',(20,20)).save(small,'PNG')
         with self.assertRaises(Exception): im.prepare(small.getvalue())
 
+    def test_metadata_ranking_prioritizes_detail_and_deduplicates_without_accepting(self):
+        target={'query':'grout color','visual':'contrasting grout joints in a tile grid','heading':'Grout color'}
+        generic={'title':'File:Blue sky.jpg','description':'sky','thumb':'x','page':'https://commons.wikimedia.org/wiki/File:Sky.jpg'}
+        relevant={'title':'File:Grout color.jpg','description':'Contrasting grout between tiles','thumb':'x','page':'https://commons.wikimedia.org/wiki/File:Grout.jpg'}
+        self.assertEqual(im.rank_candidates([generic,relevant,relevant],target),[relevant,generic])
+        with patch.object(im,'plan',return_value=target),patch.object(im,'discover',return_value=[generic,relevant]), \
+             patch.object(im,'discover_openverse',return_value=[]),patch.object(im,'download_thumbnail',return_value=b'raw'), \
+             patch.object(im,'prepare',return_value=(b'webp',1200,800)):
+            seen=[]
+            result=im.choose(self.ARTICLE,e.plain,None,lambda t,c,d:seen.append(c['page']) or {'accept':False})
+        self.assertEqual(seen[0],relevant['page']);self.assertEqual(result['status'],'needed_unavailable')
+
     def test_candidate_must_pass_vision_before_selection(self):
         plan={'id':0,'heading':'Joint','text':'x'*100,'insert_at':100,'visual':'visible tile joint','query':'tile grout joint'}
         candidate={'title':'File:Tile.jpg','description':'tiles','thumb':'x','artist':'Jane','page':'https://commons.wikimedia.org/wiki/File:Tile.jpg','license_name':'CC0','license_url':im.CC0}
