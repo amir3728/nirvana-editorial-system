@@ -1509,6 +1509,9 @@ def attach_context_image(post, original_content, uid, candidate):
     at=target.get('insert_at')
     if type(at) is not int or at < 4 or at > len(original_content) or original_content[at-4:at].lower() != '</p>':
         raise Stop('Image placement not verified; review not sent')
+    current=current_post(pid)
+    if not is_ours(current,uid) or current.get('status')!='draft' or fingerprint(current)!=fingerprint(post):
+        raise Stop('Draft changed before image upload; review not sent')
     media=upload_context_image(candidate,pid)
     mid=media['id']
     try:

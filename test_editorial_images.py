@@ -151,7 +151,7 @@ class ImageAttachmentTests(unittest.TestCase):
         content=self.content[:self.pos]+'\n'+fig+'\n'+self.content[self.pos:]
         saved={**self.post,'content':{'raw':content}}
         with patch.object(e,'upload_context_image',return_value=self.media), \
-             patch.object(e,'current_post',side_effect=[self.post,saved]), \
+             patch.object(e,'current_post',side_effect=[self.post,self.post,saved]), \
              patch.object(e,'wp',return_value={}) as wp:
             result=e.attach_context_image(self.post,self.content,4,self.candidate)
         self.assertEqual(e.raw(result),content)
@@ -159,9 +159,15 @@ class ImageAttachmentTests(unittest.TestCase):
         self.assertTrue(any(args.args[0]=='/media/99' and args.args[1]['alt_text']==self.candidate['alt'] for args in wp.call_args_list))
         self.assertTrue(any(args.args[0]=='/posts/5' and args.args[1]['content']==content for args in wp.call_args_list))
 
+    def test_draft_changed_before_upload_never_creates_media(self):
+        changed={**self.post,'content':{'raw':self.content+' changed'}}
+        with patch.object(e,'current_post',return_value=changed), \
+             patch.object(e,'upload_context_image',side_effect=AssertionError('must not upload')):
+            with self.assertRaises(e.Stop): e.attach_context_image(self.post,self.content,4,self.candidate)
+
     def test_failed_placement_deletes_only_new_unused_media(self):
         with patch.object(e,'upload_context_image',return_value=self.media), \
-             patch.object(e,'current_post',side_effect=[self.post,self.post]), \
+             patch.object(e,'current_post',side_effect=[self.post,self.post,self.post]), \
              patch.object(e,'wp',side_effect=[e.Stop('failure'),{}]) as wp:
             with self.assertRaises(e.Stop): e.attach_context_image(self.post,self.content,4,self.candidate)
         self.assertEqual(wp.call_args_list[-1].args[0],'/media/99?force=true')
@@ -170,7 +176,7 @@ class ImageAttachmentTests(unittest.TestCase):
     def test_ambiguous_post_update_never_deletes_media(self):
         changed={**self.post,'content':{'raw':self.content+' changed'}}
         with patch.object(e,'upload_context_image',return_value=self.media), \
-             patch.object(e,'current_post',side_effect=[changed,changed]), \
+             patch.object(e,'current_post',side_effect=[self.post,changed,changed]), \
              patch.object(e,'wp') as wp:
             with self.assertRaises(e.Stop): e.attach_context_image(self.post,self.content,4,self.candidate)
         wp.assert_not_called()
