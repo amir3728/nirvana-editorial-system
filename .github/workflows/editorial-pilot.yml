@@ -15,6 +15,7 @@ on:
           - activate-bridge
           - check-image
           - context-image-test
+          - held-image-diagnostic
           - resend-reviews
   schedule:
     - cron: '25,55 * * * *'
@@ -47,7 +48,7 @@ jobs:
       - name: Run safety tests
         run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_practical_approval.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py test_bot_menu.py test_topic_plan.py test_wp_bridge_poll.py test_catalogue_images.py test_telegram_edits.py test_edit_button.py
       - name: Test contextual image handling
-        if: (github.event_name == 'workflow_dispatch' && (inputs.operation == 'generate' || inputs.operation == 'dry-run' || inputs.operation == 'dry-run-audit' || inputs.operation == 'context-image-test')) || (github.event_name == 'schedule' && github.event.schedule == '17 6 * * *')
+        if: (github.event_name == 'workflow_dispatch' && (inputs.operation == 'generate' || inputs.operation == 'dry-run' || inputs.operation == 'dry-run-audit' || inputs.operation == 'context-image-test' || inputs.operation == 'held-image-diagnostic')) || (github.event_name == 'schedule' && github.event.schedule == '17 6 * * *')
         run: |
           python3 -m pip install -r requirements-images.txt
           python3 -m unittest -q test_editorial_images.py test_image_http_integration.py
@@ -69,4 +70,14 @@ jobs:
           else
             mode=poll
           fi
-          case "$mode" in dry-run-audit) NIRVANA_SIMPLE_QA=false python3 editorial.py dry-run;; generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; context-image-test) python3 image_preflight.py;; *) exit 1;; esac
+          case "$mode" in dry-run-audit) NIRVANA_SIMPLE_QA=false python3 editorial.py dry-run;; generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; context-image-test) python3 image_preflight.py;; held-image-diagnostic) PYTHONPATH=. python3 integration/held_image_diagnostic.py;; *) exit 1;; esac
+      - name: Save private diagnostic files briefly
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'held-image-diagnostic'
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-held-draft-diagnostic
+          path: |
+            held-draft.html
+            held-candidate.webp
+          if-no-files-found: ignore
+          retention-days: 1
