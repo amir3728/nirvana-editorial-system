@@ -45,6 +45,8 @@ class ContextualImageTests(unittest.TestCase):
         self.assertIsNone(im.plan(self.ARTICLE,e.plain,lambda prompt:prompts.append(prompt) or {'needed':False}))
         self.assertIn('neutral, unbranded example',prompts[0])
         self.assertIn('never imply a generic image depicts a named product',prompts[0])
+        self.assertIn('either a clear diagram or a photograph',prompts[0])
+        self.assertIn('specific colors or other incidental details',prompts[0])
 
     def test_untrusted_plan_invalid_ids_queries_rejected(self):
         for result in ({'needed':True,'section_id':True,'visual':'clear tile grout joint','query':'tile grout joint'},

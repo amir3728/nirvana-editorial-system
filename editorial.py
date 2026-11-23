@@ -1390,10 +1390,7 @@ def _generate_impl(dry_run=False):
         create_quality_hold(polished,content,uid)
         print('Draft created on hold for independent editorial review; approval not sent.')
 
-def practical_claim_guard(article_html, product_names=()):
-    """Avoid fragile numerical claims under the lightweight review mode."""
-    text=plain(article_html)
-    patterns=(r'\bANSI\s*[A-Z]?\s*\d',r'\bISO\s*\d',r'(?:[±+−-]\s*)?\d+(?:[.,]\d+)?\s*%',
+PRACTICAL_FRAGILE_PATTERNS=(r'\bANSI\s*[A-Z]?\s*\d',r'\bISO\s*\d',r'(?:[±+−-]\s*)?\d+(?:[.,]\d+)?\s*%',
               r'\b\d+\s*/\s*\d+\s*(?:inch|in\b|mm)',
               r'\b(?:minimum|maximum)\s+(?:grout\s+)?(?:joint|grout)\s+(?:of\s+)?\d',
               r'\b(?:more|perfectly|fully)\s+level\s+(?:subfloor|substrate|surface)\b',
@@ -1402,8 +1399,13 @@ def practical_claim_guard(article_html, product_names=()):
               r'\b(?:order|dimensions|measurements)\b[^.]{0,60}\balways\b',
               r'\blarge[ -]format\b[^.]{0,80}\b(?:any|typical small)\b',
               r'\bseamless\s+walls?\b',
-              r'\b(?:flatter|level)\s+(?:subfloor|substrate|surface)\b')
-    if any(re.search(p,text,re.I) for p in patterns):
+              r'\b(?:flatter|level)\s+(?:subfloor|substrate|surface)\b',
+              r'\b(?:grout|joint)\b[^.]{0,70}\b\d+(?:[.,]\d+)?\s*(?:mm|millimet(?:er|re)s?)\b')
+
+def practical_claim_guard(article_html, product_names=()):
+    """Avoid fragile numerical claims under the lightweight review mode."""
+    text=plain(article_html)
+    if any(re.search(p,text,re.I) for p in PRACTICAL_FRAGILE_PATTERNS):
         raise Stop('Unsupported numerical standard or installation specification; draft not created')
     # Product names in separate unlinked paragraphs may otherwise evade the link guard.
     # Permit neutral linked names only, not free-standing claims about named products.
@@ -1454,7 +1456,14 @@ def repair_practical_claims(article,sources,context,urls):
                   'do not merely rephrase them. Never use perfect, perfectly, guarantee or impossible, even in negative statements. '
                   'Use original wording, only permitted HTML tags and links, and close every tag in order. '
                   'The check reported: '+failure if attempt else '')
-        result=json_response(gemini(prompt+feedback+'\nARTICLE:\n'+current,json_mode=True)[0],'practical QA revision')
+        # Give the model concrete, bounded matches without logging article text.
+        current_text=plain(current)
+        matches=[]
+        for pattern in PRACTICAL_FRAGILE_PATTERNS:
+            matches.extend(m.group(0)[:160] for m in re.finditer(pattern,current_text,re.I))
+        diagnostic=('\nRemove these detected risky fragments in context, not merely the numbers: '+
+                    json.dumps(matches[:12],ensure_ascii=False) if matches else '')
+        result=json_response(gemini(prompt+feedback+diagnostic+'\nARTICLE:\n'+current,json_mode=True)[0],'practical QA revision')
         if not isinstance(result.get('article_html'),str): raise Stop('Practical QA revision missing')
         revised=remove_unapproved_simple_links({**article,'article_html':result['article_html']},urls)
         try:

@@ -53,6 +53,7 @@ class PracticalClaimGuardTests(unittest.TestCase):
                   '<p>These are designed for seamless walls.</p>',
                   '<p>Large tiles require a flatter substrate.</p>',
                   '<p>Check if you need a level substrate.</p>',
+                  '<p>Check the recommended grout joint; some suggest 3 mm.</p>',
                   '<p>Arena is a square tile with a moderate thickness.</p>']
         for body in examples:
             with self.subTest(body=body),self.assertRaises(e.Stop): e.practical_claim_guard(body,['Arena'])
@@ -87,6 +88,7 @@ class PracticalRepairTests(unittest.TestCase):
         with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',return_value=(json.dumps(fixed),{})) as model:
             result=e.repair_practical_claims(base,[],'context',[])
             self.assertEqual(result['article_html'],fixed['article_html']);model.assert_called_once()
+            self.assertIn('ANSI A137', model.call_args.args[0])
     def test_one_guarded_retry_after_failed_revision(self):
         import json
         base={'title':'t','seo_title':'s','meta_description':'m','slug':'s','primary_keyword':'s','article_html':'<p>ANSI A137.1 '+('word '*310)+'</p>'}
