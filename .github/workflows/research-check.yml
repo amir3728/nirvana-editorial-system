@@ -49,3 +49,19 @@ jobs:
           persist-credentials: false
       - name: Check bounded three-word image search without uploads
         run: PYTHONPATH=. python3 integration/context_image_recall_test.py
+  slip-source-access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify research source accessibility without writes
+        run: |
+          python3 - <<'PY'
+          import editorial as e
+          urls=['https://www.gruppobardelli.com/en/pages/academy-antiscivolo','https://www.gruppobardelli.com/en/pages/about-us','https://www.ukslipresistance.org.uk/publication/meeting-standard-requirements/']
+          for url in urls:
+              final,body,_=e.fetch_public(url)
+              text=e.plain(body)
+              print('SOURCE',final,'characters',len(text))
+              if len(text)<500: raise SystemExit('Source not substantively readable')
+          PY

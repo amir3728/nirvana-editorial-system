@@ -1,6 +1,14 @@
 # Nirvana editorial rules
 
 ## Writing
+- Use a natural, precise editorial voice rather than chatbot-style filler.
+  Cut generic openers and conclusions, padded transitions and repetitive lists;
+  vary rhythm naturally. Keep necessary caveats and do not invent experience,
+  an expert reviewer, testimonials or facts to make the text sound human.
+- See the style examples at https://styleguide.dynatrace.com/docs/best-practices/remove-ai-writing-patterns-from-content/
+  and Google's people-first guidance at https://developers.google.com/search/docs/fundamentals/creating-helpful-content.
+  These patterns are editorial clues, not proof of AI authorship. SEO results are
+  not guaranteed, and a human must check the facts.
 - Write in English with full technical depth when useful.
 - Serve a beginner in the opening paragraph: explain practical usefulness and the
   relevant distinction, or the practical question the article answers.

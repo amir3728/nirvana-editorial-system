@@ -16,6 +16,45 @@ class TopicPlanTests(unittest.TestCase):
         env.start(); self.addCleanup(env.stop)
         e._model_requests=0; e._unavailable_providers.clear()
 
+    def test_alternative_topic_when_sources_are_insufficient(self):
+        first={'topic':'First tile question','queries':['one query']}
+        alt={'topic':'Different tile question','queries':['different query']}
+        sources=[{'url':'https://one.example'},{'url':'https://two.example'}]
+        inventory=[{'title':'Existing topic'}]
+        with patch.object(e,'fetch_topic_sources',side_effect=[[],sources]) as find, \
+             patch.object(e,'choose_topic',return_value=alt) as choose,patch('builtins.print'):
+            proposal,foundation,found=e.research_with_alternative(first,{'id':'first'},inventory,'{}')
+        self.assertEqual(proposal,alt)
+        self.assertIsNone(foundation)
+        self.assertEqual(found,sources)
+        self.assertEqual(find.call_count,2)
+        self.assertIn('First tile question',choose.call_args.args[1][-1]['title'])
+
+    def test_no_alternative_if_sources_sufficient_and_no_unverified_fallback(self):
+        first={'topic':'First tile question','queries':['one query']}
+        sources=[{'url':'https://one.example'},{'url':'https://two.example'}]
+        with patch.object(e,'fetch_topic_sources',return_value=sources),patch.object(e,'choose_topic') as choose:
+            proposal,foundation,found=e.research_with_alternative(first,{'id':'first'},[],'{}')
+        self.assertEqual((proposal,foundation,found),(first,{'id':'first'},sources))
+        choose.assert_not_called()
+        with patch.object(e,'fetch_topic_sources',return_value=[]), \
+             patch.object(e,'choose_topic',return_value={'topic':'Different tile question','queries':['query']}), \
+             patch('builtins.print'),self.assertRaisesRegex(e.Stop,'either topic'):
+            e.research_with_alternative(first,None,[],'{}')
+
+    def test_only_empty_stock_openers_are_removed(self):
+        article={'article_html':"<p>In conclusion, check the box label.</p>"
+            "<p>It is important to note that results depend on the test.</p>"
+            "<p>In today's fast-paced world, compare the reports.</p>"
+            '<p>A result may not apply to a different finish.</p>'
+            '<p><a href=\"https://example.com/\">In conclusion</a> remains linked.</p>'}
+        out=e.remove_stock_openers(article)['article_html']
+        self.assertIn('<p>Check the box label.</p>',out)
+        self.assertIn('<p>Results depend on the test.</p>',out)
+        self.assertIn('<p>Compare the reports.</p>',out)
+        self.assertIn('<p>A result may not apply to a different finish.</p>',out)
+        self.assertIn('<a href=\"https://example.com/\">In conclusion</a>',out)
+
     def test_groq_only_used_on_generation_with_its_configured_key(self):
         import os
         with patch.dict(os.environ,{'GROQ_API_KEY':'placeholder','OPENROUTER_API_KEY':'placeholder'}), \
@@ -101,6 +140,11 @@ class TopicPlanTests(unittest.TestCase):
         self.assertIn('https://www.uvceramic.com/packing-details',packing_urls)
         self.assertIn('https://www.valenzaceramic.com/packing-details.html',packing_urls)
         self.assertTrue(all(e.trusted_research_url(u) for u in packing_urls))
+        slip_urls={u for u,_ in e.curated_candidates('Interpreting Tile Slip-Resistance Ratings (R-Value)')}
+        self.assertIn('https://www.gruppobardelli.com/en/pages/academy-antiscivolo',slip_urls)
+        self.assertIn('https://www.ukslipresistance.org.uk/publication/meeting-standard-requirements/',slip_urls)
+        self.assertTrue(all(e.trusted_research_url(u) for u in slip_urls))
+        self.assertFalse(e.trusted_research_url('https://gruppobardelli.com.evil.example/'))
         size_urls={u for u,_ in e.curated_candidates(plan.FOUNDATIONS[1]['topic'])}
         self.assertIn('https://www.crossville.com/learn/tile-basics/sizes-uniformity/',size_urls)
         self.assertIn('https://www.tileletter.com/tolerances-for-tile/',size_urls)
@@ -265,6 +309,8 @@ class TopicPlanTests(unittest.TestCase):
             content=create.call_args.args[1]
             self.assertEqual(content.count(e.SOURCE_NOTE),1)
             self.assertGreater(content.index(e.SOURCE_NOTE),content.index('<h2>References</h2>'))
+            self.assertIn('<!-- '+e.SOURCE_NOTE+' -->',content)
+            self.assertNotIn('<p>'+e.SOURCE_NOTE+'</p>',content)
 
     def test_product_links_are_verified_and_contextual_before_drafting(self):
         import json
