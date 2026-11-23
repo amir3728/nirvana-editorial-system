@@ -49,3 +49,33 @@ jobs:
           persist-credentials: false
       - name: Check bounded three-word image search without uploads
         run: PYTHONPATH=. python3 integration/context_image_recall_test.py
+  quantity-source-access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check candidate quantity guides (read-only)
+        run: |
+          python3 - <<'PY'
+          from editorial import fetch_public, plain, topic_excerpt, Stop
+          urls = [
+              'https://www.fireclaytile.com/blogs/fireclay-tile-blog/tile-school-doing-the-math',
+              'https://www.fireclaytile.com/pages/made-in-america',
+              'https://www.keope.com/en/magazine/tile-calculation-guide-tips',
+              'https://www.keope.com/en/company/about-us',
+              'https://www.tileamerica.com/trade/installers-builders/tile-pro-blog/don-t-come-up-short-pro-tile-ordering-guidelines-for-large-tiles',
+              'https://www.daltile.com/how-to/faqs',
+              'https://axolitiles.in/blog/how-many-tiles-do-i-need',
+              'https://www.ceramictileimports.com.au/blog/how-many-tiles-do-i-need',
+          ]
+          for url in urls:
+              try:
+                  final, body, _ = fetch_public(url)
+                  text = plain(body)
+                  excerpt = topic_excerpt(text, 'How to Calculate Tile Quantities: Area, Wastage and Cartons')
+                  print('OK',final,'chars',len(text),'excerpt',excerpt[:250].replace('\n',' '))
+              except Exception as exc:
+                  print('UNAVAILABLE',url,type(exc).__name__,str(exc)[:180])
+          PY
