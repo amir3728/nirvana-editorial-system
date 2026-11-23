@@ -68,6 +68,7 @@ jobs:
               'https://www.tileamerica.com/trade/installers-builders/tile-pro-blog/don-t-come-up-short-pro-tile-ordering-guidelines-for-large-tiles',
               'https://www.daltile.com/how-to/faqs',
               'https://axolitiles.in/blog/how-many-tiles-do-i-need',
+              'https://axolitiles.in/blog/morbi-tile-industry',
               'https://www.ceramictileimports.com.au/blog/how-many-tiles-do-i-need',
           ]
           for url in urls:
@@ -76,6 +77,8 @@ jobs:
                   text = plain(body)
                   excerpt = topic_excerpt(text, 'How to Calculate Tile Quantities: Area, Wastage and Cartons')
                   print('OK',final,'chars',len(text),'excerpt',excerpt[:250].replace('\n',' '))
+                  if 'morbi-tile-industry' in final:
+                      print('IDENTITY IN FIRST 3500:', 'We are Axoli Tiles, a ceramic wall tile maker' in text[:3500])
               except Exception as exc:
                   print('UNAVAILABLE',url,type(exc).__name__,str(exc)[:180])
           PY

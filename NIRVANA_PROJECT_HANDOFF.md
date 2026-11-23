@@ -1,3 +1,12 @@
+## 2026-11-23 — Production activated; research coverage repair
+
+- Latest user direction: generation should remain enabled and proceed, but nothing may be published without explicit user approval. Main was fast-forwarded to `9ff5659`; GitHub variables `NIRVANA_AUTOMATION_ENABLED`, `NIRVANA_CONTEXT_IMAGES_ENABLED`, `NIRVANA_POLLING_ENABLED`, and `NIRVANA_USE_WP_BRIDGE` are true. No automatic publication is authorized.
+- Real generation run https://github.com/amir3728/nirvana-editorial-system/actions/runs/45152311941 stopped before making a draft because it could not find two accessible relevant trusted sources for tile quantities. The image path was not reached. Do not report this run as a successful draft.
+- Read-only connectivity run https://github.com/amir3728/nirvana-editorial-system/actions/runs/45152818703 found that search had zero links. Three quantity guides from Axoli (manufacturer), Ceramic Tile Imports, and Tile America yielded substantive HTML on the runner. The latter two are retailers and must not be called manufacturers or professional bodies. Fireclay and Keope yielded almost no readable text on that runner. Independent relevance, manufacturer identity, and quote checks remain in force. Manufacturer-specific example percentages and product packaging must not be presented as universal.
+- Added targeted quantity guides to the topic-matched candidate directory, not a substitute for validation; changed no publication gate. Identity is checked using the manufacturer's first-party industry page. Verify its accessibility, run tests, deploy only tested code, and check a new real draft run. Existing AI review is fallible; human review remains necessary.
+
+---
+
 ## 2026-11-23 — User requests active draft automation; approval still mandatory
 
 - The user explicitly wants the automation running to make progress rather than remaining disabled, and explicitly requires that nothing be published without their approval. Their latest instructions supersede older handoff suggestions to leave automation off. Publication remains solely behind their versioned Telegram approval; schedule generation creates drafts, never auto-publishes. Pending drafts with an unavailable necessary image remain held for review. Do not claim AI checks guarantee accuracy or visual quality.

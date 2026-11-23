@@ -89,6 +89,12 @@ class TopicPlanTests(unittest.TestCase):
                     'https://crossville.com@evil.example/test'):
             self.assertFalse(e.trusted_research_url(url),url)
         self.assertGreaterEqual(len(e.curated_candidates(plan.FOUNDATIONS[0]['topic'])),2)
+        quantity_urls={u for u,_ in e.curated_candidates(plan.FOUNDATIONS[3]['topic'])}
+        self.assertIn('https://axolitiles.in/blog/how-many-tiles-do-i-need', quantity_urls)
+        self.assertIn('https://www.ceramictileimports.com.au/blog/how-many-tiles-do-i-need/', quantity_urls)
+        self.assertIn('https://www.tileamerica.com/trade/installers-builders/tile-pro-blog/don-t-come-up-short-pro-tile-ordering-guidelines-for-large-tiles', quantity_urls)
+        self.assertTrue(all(e.trusted_research_url(u) for u in quantity_urls))
+        self.assertFalse(e.trusted_research_url('https://axolitiles.in.evil.example/blog'))
         size_urls={u for u,_ in e.curated_candidates(plan.FOUNDATIONS[1]['topic'])}
         self.assertIn('https://www.crossville.com/learn/tile-basics/sizes-uniformity/',size_urls)
         self.assertIn('https://www.tileletter.com/tolerances-for-tile/',size_urls)
