@@ -88,7 +88,7 @@ class PracticalRepairTests(unittest.TestCase):
         fixed={'article_html':'<p>'+('word '*310)+'</p>'}
         with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',side_effect=[(json.dumps(bad),{}),(json.dumps(fixed),{})]) as model:
             self.assertEqual(e.repair_practical_claims(base,[],'context',[])['article_html'],fixed['article_html'])
-            self.assertEqual(model.call_count,2);self.assertIn('Never use perfect',model.call_args.args[0])
+            self.assertEqual(model.call_count,2);self.assertIn('Never use perfect',model.call_args.args[0]);self.assertIn('The check reported:',model.call_args.args[0])
 
     def test_bad_revision_fails_closed(self):
         import json

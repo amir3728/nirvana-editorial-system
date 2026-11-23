@@ -232,6 +232,16 @@ class Tests(unittest.TestCase):
             with self.assertRaises(e.Stop):e.verify_primary_identity([0],sources)
         with patch.object(e,'gemini',return_value=('{"candidates":[]}',{})):
             with self.assertRaises(e.Stop):e.verify_primary_identity([0],sources)
+    def test_relevance_quote_rejects_numeric_navigation_list(self):
+        import json
+        source={'text':'Popular Sizes 12 x 12 12 x 24 16 x 16 18 x 18',
+                'identity_text':'We are a manufacturer of ceramic tile.'}
+        row={'source_index':0,'role':'manufacturer',
+             'identity_quote':'We are a manufacturer of ceramic tile.',
+             'relevance_quote':'Popular Sizes 12 x 12 12 x 24 16 x 16 18 x 18'}
+        with patch.object(e,'gemini',return_value=(json.dumps({'candidates':[row]}),{})),patch('builtins.print'):
+            with self.assertRaises(e.Stop): e.verify_primary_identity([0],[source],'Tile size')
+
     def test_identity_verification_receives_actual_topic(self):
         json=__import__('json');source={'text':'A manufacturer produces tiles with reliably measured dimensions.'}
         row={'source_index':0,'role':'manufacturer','identity_quote':'A manufacturer produces tiles','relevance_quote':'tiles with reliably measured dimensions.'}
