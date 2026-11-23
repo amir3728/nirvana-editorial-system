@@ -1,3 +1,11 @@
+## 2026-11-23 — Real packaging draft; image still unavailable
+
+- Branch run https://github.com/amir3728/nirvana-editorial-system/actions/runs/45157612586 passed its checks and actually researched and generated the planned packaging article despite the existing backlog. It found the three curated manufacturer sources, and then created the draft on hold because a required image was unavailable or could not be checked. No approval button was sent for that draft and it was not published. The run's success status does not mean that the image or editorial quality passed; human review and image resolution are still needed.
+- The current feature branch includes the original L-shaped floor schematic, narrowly relevant research additions, and the removal of the three-pending-draft cap. The earlier draft 300 was corrected and sent for explicit approval separately. Scheduled drafting can continue, but images, source discovery and free-model rate limits may still stop or hold individual drafts; held drafts are not automatically retried by this change. Nothing should be published without explicit version-bound user approval.
+- Verify main deployment and live settings separately. Automated editorial/visual checks are imperfect, and WordPress REST writes do not guarantee atomic compare-and-swap. Older handoff notes below document historical states and do not override the latest user instruction to run draft generation.
+
+---
+
 ## 2026-11-23 — Review backlog no longer blocks drafting
 
 - After draft 300 was sent for review, real run https://github.com/amir3728/nirvana-editorial-system/actions/runs/45157255988 reached the three-pending-drafts limit and did not attempt the packaging topic. This was a queue limit, not successful production of another article. The user wants generation to proceed while still requiring explicit approval for every publication.
