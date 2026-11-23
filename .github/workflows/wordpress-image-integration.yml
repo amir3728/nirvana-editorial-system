@@ -1,0 +1,47 @@
+name: Isolated WordPress image integration
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  isolated-wp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: local-test-only
+          MYSQL_DATABASE: wp_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -plocal-test-only"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install isolated WordPress
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar -o "$RUNNER_TEMP/wp-cli.phar"
+          echo 'ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c  '"$RUNNER_TEMP/wp-cli.phar" | sha256sum -c -
+          wp() { php "$RUNNER_TEMP/wp-cli.phar" --path="$RUNNER_TEMP/wordpress" "$@"; }
+          wp core download --version=7.1.5 --quiet
+          wp core verify-checksums --quiet
+          wp config create --dbname=wp_test --dbuser=root --dbpass=local-test-only --dbhost=127.0.0.1:3306 --quiet
+          wp core install --url=http://127.0.0.1:8888 --title='Local Test' --admin_user=lab_admin --admin_password='local-test-only-password' --admin_email=lab@example.invalid --skip-email --quiet
+          wp option update siteurl 'http://127.0.0.1:8888' --quiet
+          wp option update home 'http://127.0.0.1:8888' --quiet
+          wp option update permalink_structure '/%postname%/' --quiet
+          mkdir -p "$RUNNER_TEMP/wordpress/wp-content/mu-plugins"
+          printf '%s\n' '<?php add_filter("wp_is_application_passwords_available", "__return_true");' > "$RUNNER_TEMP/wordpress/wp-content/mu-plugins/local-app-password.php"
+          app_password="$(wp user application-password create lab_admin isolated-test --porcelain)"
+          echo "::add-mask::$app_password"
+          printf '%s' "$app_password" > "$RUNNER_TEMP/wp-test-password"
+          chmod 600 "$RUNNER_TEMP/wp-test-password"
+          wp server --host=127.0.0.1 --port=8888 > "$RUNNER_TEMP/wp-server.log" 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8888/wp-json/ >/dev/null && break; sleep 1; done
+          python3 -m pip install -q -r requirements-images.txt
+          python3 integration/wordpress_image_test.py
