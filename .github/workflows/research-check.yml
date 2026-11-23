@@ -70,6 +70,11 @@ jobs:
               'https://axolitiles.in/blog/how-many-tiles-do-i-need',
               'https://axolitiles.in/blog/morbi-tile-industry',
               'https://www.ceramictileimports.com.au/blog/how-many-tiles-do-i-need',
+              'https://contigoceramics.com/tile-container-loading-checklist',
+              'https://contigoceramics.com/foshan-tile-factory',
+              'https://www.uvceramic.com/packing-details',
+              'https://www.uvceramic.com/',
+              'https://www.valenzaceramic.com/packing-details.html',
           ]
           for url in urls:
               try:
