@@ -1414,20 +1414,20 @@ def repair_practical_claims(article,sources,context,urls):
     for attempt in range(2):
         feedback=('\nThe previous revision still failed a safety or markup check. '
                   'Remove risky statements completely, including numbered ANSI/ISO names and percentages; '
-                  'do not merely rephrase them. Use only the permitted HTML tags and links, '
-                  'and ensure every opening tag is closed in the correct order.' if attempt else '')
+                  'do not merely rephrase them. Never use perfect, perfectly, guarantee or impossible, even in negative statements. '
+                  'Use original wording, only permitted HTML tags and links, and close every tag in order.' if attempt else '')
         result=json_response(gemini(prompt+feedback+'\nARTICLE:\n'+current,json_mode=True)[0],'practical QA revision')
         if not isinstance(result.get('article_html'),str): raise Stop('Practical QA revision missing')
         revised=remove_unapproved_simple_links({**article,'article_html':result['article_html']},urls)
         try:
             validate_article(revised,urls)
             practical_claim_guard(revised['article_html'])
+            originality_check(revised['article_html'],sources)
+            risky_wording_check(revised['article_html'])
         except Stop:
             if attempt: raise
             current=revised['article_html']
             continue
-        originality_check(revised['article_html'],sources)
-        risky_wording_check(revised['article_html'])
         return revised
 
 
