@@ -52,6 +52,18 @@ class ContextualImageTests(unittest.TestCase):
                        {'needed':True,'section_id':0,'visual':'clear tile grout joint','query':'one'}):
             with self.assertRaises(ValueError): im.plan(self.ARTICLE,e.plain,lambda _,r=result:r)
 
+    def test_invalid_plan_gets_only_one_format_retry(self):
+        responses=[{'needed':True,'section_id':0,'visual':'x'*181,'query':'tile grout'},
+                   {'needed':True,'section_id':0,'visual':'visible tile grout joints','query':'tile grout'}]
+        prompts=[]
+        out=im.plan(self.ARTICLE,e.plain,lambda prompt:prompts.append(prompt) or responses.pop(0))
+        self.assertEqual(out['id'],0);self.assertEqual(len(prompts),2)
+        self.assertIn('last plan failed',prompts[1])
+        calls=[]
+        with self.assertRaises(ValueError):
+            im.plan(self.ARTICLE,e.plain,lambda prompt:calls.append(prompt) or {'needed':True,'section_id':0,'visual':'x'*181,'query':'tile grout'})
+        self.assertEqual(len(calls),2)
+
     def test_query_safely_compacts_model_search(self):
         result={'needed':True,'section_id':0,'visual':'side by side color grout joint comparison',
                 'query':'tile grout colour comparison'}
