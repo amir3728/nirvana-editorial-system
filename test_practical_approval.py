@@ -94,13 +94,37 @@ class PracticalRepairTests(unittest.TestCase):
     def test_product_link_risk_is_in_repair_feedback(self):
         import json
         link='https://nirvanaport.com/tiles/arena/'
-        risky='<p>Explore <a href="'+link+'">Arena</a> in 60 cm format.</p>'
+        risky='<p>Explore <a href="'+link+'">Arena</a> in 60 cm format. Check the details.</p>'
         base={'title':'t','seo_title':'s','meta_description':'m','slug':'s','primary_keyword':'s',
               'article_html':risky+'<p>'+('word '*310)+'</p>'}
         fixed={'article_html':'<p>Explore <a href="'+link+'">Arena</a>.</p><p>'+('word '*310)+'</p>'}
         with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',return_value=(json.dumps(fixed),{})) as model:
             e.repair_practical_claims(base,[],json.dumps({'verified_internal_products':[{'title':'Arena'}]}),[link])
-            self.assertIn('Explore Arena in 60 cm format.',model.call_args.args[0])
+            self.assertIn('Explore Arena in 60 cm format. Check the details.',model.call_args.args[0])
+
+    def test_simple_product_claim_is_removed_without_model_but_all_gates_run(self):
+        link='https://nirvanaport.com/tiles/arena/'
+        risky='<p>Explore <a href="'+link+'">Arena</a> in 60 cm format.</p>'
+        base={'title':'t','seo_title':'s','meta_description':'m','slug':'s','primary_keyword':'s',
+              'article_html':risky+'<p>'+('word '*310)+'</p>'}
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini') as model:
+            out=e.repair_practical_claims(base,[],'{}',[link])['article_html']
+            self.assertIn('<p>Explore <a href="'+link+'">Arena</a>.</p>',out)
+            self.assertNotIn('60 cm format',out)
+            model.assert_not_called()
+        multiple='<p>Explore <a href="'+link+'">Arena</a> in 60 cm format. More details here.</p>'
+        self.assertEqual(e.neutralize_simple_product_paragraphs(multiple),multiple)
+
+    def test_cleaned_article_cannot_bypass_other_validation(self):
+        import json
+        link='https://nirvanaport.com/tiles/arena/'
+        risky='<p>Explore <a href="'+link+'">Arena</a> in 60 cm format.</p>'
+        base={'title':'t','seo_title':'s','meta_description':'m','slug':'s','primary_keyword':'s',
+              'article_html':risky}
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), \
+             patch.object(e,'gemini',return_value=(json.dumps({'article_html':risky}),{})) as model:
+            with self.assertRaises(e.Stop): e.repair_practical_claims(base,[],'{}',[link])
+            self.assertEqual(model.call_count,2)
 
     def test_one_revision_removes_sensitive_numerical_claims(self):
         import json

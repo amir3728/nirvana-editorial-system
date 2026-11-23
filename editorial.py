@@ -1429,6 +1429,26 @@ def risky_product_link_paragraphs(article_html):
             if re.search(r'href=["\']https://nirvanaport\.com/tiles/',paragraph,re.I)
             and re.search(PRODUCT_LINK_RISK,plain(paragraph),re.I)]
 
+def neutralize_simple_product_paragraphs(article_html):
+    """Remove only simple single-sentence product claims while preserving the link."""
+    anchor_re=re.compile(r'<a\s+href=(["\'])https://nirvanaport\.com/tiles/[^"\']+\1>[^<>]{1,150}</a>',re.I)
+    def neutralize(match):
+        paragraph=match.group(0)
+        if not risky_product_link_paragraphs(paragraph):
+            return paragraph
+        anchors=anchor_re.findall(paragraph)
+        found=list(anchor_re.finditer(paragraph))
+        if len(anchors)!=1 or len(found)!=1:
+            return paragraph
+        anchor=found[0].group(0)
+        rest=paragraph[:found[0].start()]+paragraph[found[0].end():]
+        if re.search(r'<(?!/?p\s*>)[^>]+>',rest,re.I) or re.search(r'[.!?]\s+\S',plain(paragraph)):
+            return paragraph
+        if re.search(PRODUCT_LINK_RISK,plain(anchor),re.I):
+            return paragraph
+        return '<p>Explore '+anchor+'.</p>'
+    return re.sub(r'<p>[\s\S]*?</p>',neutralize,article_html,flags=re.I)
+
 def practical_claim_guard(article_html, product_names=()):
     """Avoid fragile numerical claims under the lightweight review mode."""
     text=plain(article_html)
@@ -1455,7 +1475,23 @@ def repair_practical_claims(article,sources,context,urls):
         names=[p.get('title','') for p in products if isinstance(p,dict)] if isinstance(products,list) else []
     except (TypeError,ValueError):
         names=[]
+    cleaned_checks_failed=False
+    cleaned=neutralize_simple_product_paragraphs(article['article_html'])
+    if cleaned != article['article_html']:
+        candidate={**article,'article_html':cleaned}
+        try:
+            validate_article(candidate,urls)
+            practical_claim_guard(cleaned,names)
+            originality_check(cleaned,sources)
+            risky_wording_check(cleaned)
+            return candidate
+        except Stop:
+            # Other checks still require a model rewrite; no gate is bypassed.
+            article=candidate
+            cleaned_checks_failed=True
     try:
+        if cleaned_checks_failed:
+            raise Stop('Cleaned article still needs validation')
         practical_claim_guard(article['article_html'],names)
         return article
     except Stop:
@@ -1491,6 +1527,7 @@ def repair_practical_claims(article,sources,context,urls):
         result=json_response(gemini(prompt+feedback+diagnostic+'\nARTICLE:\n'+current,json_mode=True)[0],'practical QA revision')
         if not isinstance(result.get('article_html'),str): raise Stop('Practical QA revision missing')
         revised=remove_unapproved_simple_links({**article,'article_html':result['article_html']},urls)
+        revised={**revised,'article_html':neutralize_simple_product_paragraphs(revised['article_html'])}
         try:
             validate_article(revised,urls)
             practical_claim_guard(revised['article_html'],names)
