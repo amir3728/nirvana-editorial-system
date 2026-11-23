@@ -1176,7 +1176,12 @@ def verify_primary_identity(primary,sources,topic=""):
             for key in ('identity_quote','relevance_quote'):
                 value=row.get(key)
                 available=sources[i]['text']+(' '+sources[i].get('identity_text','') if key=='identity_quote' else '')
-                if not isinstance(value,str) or len(normalized_evidence(value))<20 or normalized_evidence(value) not in normalized_evidence(available):
+                # The model sometimes substitutes a nonbreaking hyphen or curly
+                # apostrophe while copying. Fold only these typographic variants;
+                # the words, order and all other punctuation must still match.
+                def identity_quote_form(v):
+                    return normalized_evidence(v).replace('‑','-').replace('’',"'").replace('‘',"'")
+                if not isinstance(value,str) or len(normalized_evidence(value))<20 or identity_quote_form(value) not in identity_quote_form(available):
                     feedback.append({'source_index':i,'field':key,'error':'quote not found verbatim or too short'})
                     good=False
                 elif key=='relevance_quote' and len(re.findall(r'\b[A-Za-z]{2,}\b',value)) < 4:

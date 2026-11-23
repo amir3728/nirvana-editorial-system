@@ -232,6 +232,18 @@ class Tests(unittest.TestCase):
             with self.assertRaises(e.Stop):e.verify_primary_identity([0],sources)
         with patch.object(e,'gemini',return_value=('{"candidates":[]}',{})):
             with self.assertRaises(e.Stop):e.verify_primary_identity([0],sources)
+    def test_primary_quote_typographic_hyphen_is_not_word_rewrite(self):
+        import json
+        source={'text':'Calibrated tile is sorted to meet a pre-determined range in size.',
+                'identity_text':'We are a manufacturer of ceramic tile.'}
+        row={'source_index':0,'role':'manufacturer','identity_quote':'We are a manufacturer of ceramic tile.',
+             'relevance_quote':'Calibrated tile is sorted to meet a pre‑determined range in size.'}
+        with patch.object(e,'gemini',return_value=(json.dumps({'candidates':[row]}),{})),patch('builtins.print'):
+            self.assertEqual(e.verify_primary_identity([0],[source]),[0])
+        row['relevance_quote']='Calibrated tile is sorted to meet a pre‑determined guaranteed range in size.'
+        with patch.object(e,'gemini',return_value=(json.dumps({'candidates':[row]}),{})),patch('builtins.print'):
+            with self.assertRaises(e.Stop): e.verify_primary_identity([0],[source])
+
     def test_relevance_quote_rejects_numeric_navigation_list(self):
         import json
         source={'text':'Popular Sizes 12 x 12 12 x 24 16 x 16 18 x 18',
