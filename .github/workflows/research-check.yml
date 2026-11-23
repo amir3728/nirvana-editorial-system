@@ -102,12 +102,3 @@ jobs:
       - run: python3 -m pip install -r requirements-images.txt
       - name: Inspect held draft without changing it
         run: PYTHONPATH=. python3 integration/held_image_diagnostic.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: private-held-draft-diagnostic
-          path: |
-            held-draft.html
-            held-candidate.webp
-          if-no-files-found: ignore
-          retention-days: 1

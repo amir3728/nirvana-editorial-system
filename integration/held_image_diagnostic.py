@@ -13,7 +13,9 @@ def main():
     if len(matches)!=1: raise e.Stop('Expected exactly one held quantity draft')
     post=matches[0]
     print('Held draft ID:',post['id'],'status:',post['status'],flush=True)
-    Path('held-draft.html').write_text(e.raw(post),encoding='utf-8')
+    print('HELD DRAFT START',flush=True)
+    print(e.raw(post),flush=True)
+    print('HELD DRAFT END',flush=True)
     def model(prompt): return e.json_response(e.gemini(prompt,json_mode=True)[0],'image plan')
     target=images.plan(e.raw(post),e.plain,model)
     if not target:
