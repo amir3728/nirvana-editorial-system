@@ -49,6 +49,8 @@ class PracticalClaimGuardTests(unittest.TestCase):
     def test_blocks_observed_unsupported_claims_and_unlinked_product(self):
         examples=['<p>Dimensions tell you the exact footprint.</p>',
                   '<p>The order is always width by height.</p>',
+                  '<p>The first number is the width, the second the length.</p>',
+                  '<p>Thicker tiles can be used for high-traffic floors, while thinner tiles can be suitable for walls.</p>',
                   '<p>Large format means any tile larger than a typical small tile.</p>',
                   '<p>These are designed for seamless walls.</p>',
                   '<p>Large tiles require a flatter substrate.</p>',
@@ -78,6 +80,8 @@ class PracticalClaimGuardTests(unittest.TestCase):
         link='<p>Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>'
         with self.assertRaises(e.Stop):
             e.practical_claim_guard('<p>For a visual reference of formats and finishes, explore the following product page.</p>'+link)
+        with self.assertRaises(e.Stop):
+            e.practical_claim_guard('<p>Below is a neutral invitation to explore a tile that illustrates a common format and finish.</p>'+link)
         e.practical_claim_guard('<p>Compare formats using the actual technical data.</p>'+link)
 
     def test_separates_example_dimensions_from_neutral_product_link(self):

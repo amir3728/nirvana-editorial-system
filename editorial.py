@@ -1409,6 +1409,9 @@ PRACTICAL_FRAGILE_PATTERNS=(r'\bANSI\s*[A-Z]?\s*\d',r'\bISO\s*\d',r'(?:[±+−-]
               r'\bunlike\s+(?:solid\s+)?slabs?\b[^.]{0,100}\b(?:fixed|uniform|identical)\b',
               r'\bexact\s+footprint\b',
               r'\b(?:order|dimensions|measurements)\b[^.]{0,60}\balways\b',
+              r'\bfirst number\b[^.]{0,40}\bwidth\b[^.]{0,80}\b(?:second|length)\b',
+              r'\bthicker tiles?\b[^.]{0,100}\b(?:traffic|floors?|walls?)\b',
+              r'\bthinner tiles?\b[^.]{0,100}\b(?:traffic|floors?|walls?)\b',
               r'\blarge[ -]format\b[^.]{0,80}\b(?:any|typical small)\b',
               r'\bseamless\s+walls?\b',
               r'\b(?:flatter|level)\s+(?:subfloor|substrate|surface)\b',
@@ -1442,7 +1445,7 @@ def risky_product_reference_paragraphs(article_html):
     for previous,current in zip(blocks,blocks[1:]):
         if (re.search(r'href=["\']https://nirvanaport\.com/tiles/',current,re.I)
                 and re.search(PRODUCT_LINK_RISK,plain(previous),re.I)
-                and re.search(r'\b(?:following|next|this)\s+(?:product|tile)\s+(?:page|link)\b',plain(previous),re.I)):
+                and re.search(r'\b(?:(?:following|next|this)\s+(?:product|tile)\s+(?:page|link)|(?:below|illustrat(?:es?|ing))\b[^.]{0,80}\b(?:tile|product|format))\b',plain(previous),re.I)):
             found.append(previous)
     return found
 
