@@ -67,8 +67,10 @@ class PracticalClaimGuardTests(unittest.TestCase):
             with self.subTest(body=body),self.assertRaises(e.Stop): e.practical_claim_guard(body,['Arena'])
         e.practical_claim_guard('<p>Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>',['Arena'])
 
-    def test_allows_example_dimensions_and_neutral_link(self):
-        e.practical_claim_guard('<p>60 × 60 cm is a square format. Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>')
+    def test_separates_example_dimensions_from_neutral_product_link(self):
+        e.practical_claim_guard('<p>60 × 60 cm is a square format.</p><p>Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>')
+        with self.assertRaises(e.Stop):
+            e.practical_claim_guard('<p>Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a> to see a 60 × 120 cm format.</p>')
 
 class PracticalRepairTests(unittest.TestCase):
     def test_product_links_are_separated_from_general_explanations(self):

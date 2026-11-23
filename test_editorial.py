@@ -254,6 +254,16 @@ class Tests(unittest.TestCase):
         with patch.object(e,'gemini',return_value=(json.dumps({'candidates':[row]}),{})),patch('builtins.print'):
             with self.assertRaises(e.Stop): e.verify_primary_identity([0],[source],'Tile size')
 
+    def test_magazine_identity_does_not_establish_professional_body(self):
+        import json
+        source={'text':"TileLetter is the industry's leading tile magazine. "
+                       "This source explains ceramic tile sizing and tolerances."}
+        row={'source_index':0,'role':'professional_body',
+             'identity_quote':"TileLetter is the industry's leading tile magazine",
+             'relevance_quote':'This source explains ceramic tile sizing and tolerances.'}
+        with patch.object(e,'gemini',return_value=(json.dumps({'candidates':[row]}),{})),patch('builtins.print'):
+            with self.assertRaises(e.Stop): e.verify_primary_identity([0],[source],'Tile size')
+
     def test_identity_verification_receives_actual_topic(self):
         json=__import__('json');source={'text':'A manufacturer produces tiles with reliably measured dimensions.'}
         row={'source_index':0,'role':'manufacturer','identity_quote':'A manufacturer produces tiles','relevance_quote':'tiles with reliably measured dimensions.'}

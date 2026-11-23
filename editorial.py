@@ -1194,6 +1194,12 @@ def verify_primary_identity(primary,sources,topic=""):
                     # Size lists and navigation labels are not substantive technical explanations.
                     feedback.append({'source_index':i,'field':key,'error':'use a substantive explanatory passage, not a size list or navigation'})
                     good=False
+                elif (key=='identity_quote' and role in ('professional_body','standards_body')
+                      and re.search(r'\b(?:magazine|journal|publication)\b',value,re.I)
+                      and not re.search(r'\b(?:association|council|institute|society|organization|organisation|standards body)\b',value,re.I)):
+                    # A magazine identifying itself as such does not prove its publisher is a body.
+                    feedback.append({'source_index':i,'field':key,'error':'a magazine label alone does not establish a professional or standards body'})
+                    good=False
             if good and i not in valid: valid.append(i)
         if valid: return valid
     raise Stop('No source publisher identity and relevance are evidenced; draft not created')
@@ -1435,7 +1441,7 @@ def practical_claim_guard(article_html, product_names=()):
     for paragraph in re.findall(r'<(?:p|li)>[\s\S]*?</(?:p|li)>',article_html,re.I):
         if re.search(r'href=["\']https://nirvanaport\.com/tiles/',paragraph,re.I):
             t=plain(paragraph)
-            if re.search(r'\b(?:stiffness|stiffer|rigidity|lighter|heavier|wall applications?|floor applications?|suitable for|ideal for|designed for|structural support|flexing)\b',t,re.I):
+            if re.search(r'\b(?:stiffness|stiffer|rigidity|lighter|heavier|wall applications?|floor applications?|suitable for|ideal for|designed for|structural support|flexing|size|format|dimensions?|thickness|matte|glossy|finish)\b|\d',t,re.I):
                 raise Stop('Unverified product suitability or dimension claim; draft not created')
 
 
