@@ -50,6 +50,14 @@ class PracticalClaimGuardTests(unittest.TestCase):
         e.practical_claim_guard('<p>60 × 60 cm is a square format. Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>')
 
 class PracticalRepairTests(unittest.TestCase):
+    def test_product_links_are_separated_from_general_explanations(self):
+        self.assertIn('Place every link to a Nirvana product in its own brief paragraph', e.STYLE_RULES)
+        safe = ('<p>Different wall applications require project-specific checks.</p>'
+                '<p>Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>')
+        e.practical_claim_guard(safe)
+        with self.assertRaises(e.Stop):
+            e.practical_claim_guard('<p>For wall applications explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>')
+
     def test_one_revision_removes_sensitive_numerical_claims(self):
         import json
         base={'title':'Tile size','seo_title':'Tile size','meta_description':'Tile size guide','slug':'tile-size','primary_keyword':'tile size','article_html':'<p>ANSI A137.1 '+('word '*310)+'</p>'}
