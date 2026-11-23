@@ -61,3 +61,20 @@ with patch.object(e,'WP',wp_url),patch.object(im,'_commons_url',side_effect=loca
     held=[p for p in rows if e.title(p)==e.HOLD+'Local failed image test']
     assert len(held)==1 and e.raw(held[0])==content
     print('PASS: media readback mismatch blocked release and safely cleaned the new attachment.')
+
+# Exercise the original diagram path against an actual isolated WordPress.
+diagram_content=('<p>Introduction.</p><h2>Measuring floor area</h2>'
+    '<p>For an L-shaped room floor divide the area into rectangles, calculate each and sum the totals.</p>'
+    '<h2>References</h2><p>'+e.SOURCE_NOTE+'</p><!-- '+e.MARKER+' -->')
+diagram_target=im.sections(diagram_content,e.plain)[0]
+diagram_target['visual']='Diagram of an L-shaped floor divided into rectangular sections'
+diagram=im.generated_l_shape(diagram_target)
+assert diagram is not None
+with patch.object(e,'WP',wp_url),patch.object(im,'_commons_url',side_effect=local_or_original), \
+     patch.dict(os.environ,{'WORDPRESS_USERNAME':'lab_admin','WORDPRESS_APP_PASSWORD':password}), \
+     patch.object(e,'wait_for_review') as review:
+    e.create_review_draft({'title':'Original diagram integration','meta_description':'Local test','slug':'original-diagram-integration'},diagram_content,1,diagram)
+    saved=review.call_args.args[0]
+    assert saved['status']=='draft' and '<figcaption>Illustrative diagram:' in e.raw(saved)
+    assert 'Wikimedia' not in e.raw(saved)
+    print('PASS: original L-shaped diagram uploaded, read back, placed, and draft released for simulated review; no publication.')

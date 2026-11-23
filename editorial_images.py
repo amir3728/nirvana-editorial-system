@@ -303,9 +303,9 @@ def generated_l_shape(target):
     text=target.get('text','').lower()
     visual=target.get('visual','').lower()
     if not (re.search(r'\bl[ -]shaped\b',text) and re.search(r'\b(?:room|floor)',text)
-            and re.search(r'\brectangl',text) and re.search(r'\b(?:sum|add)',text)
+            and re.search(r'\brectang(?:l|ul)',text) and re.search(r'\b(?:sum|add)',text)
             and re.search(r'\bl[ -]shaped\b',visual) and re.search(r'\b(?:floor|room)',visual)
-            and re.search(r'\brectangl',visual) and re.search(r'\b(?:diagram|illustration|schematic|plan)\b',visual)
+            and re.search(r'\brectang(?:l|ul)',visual) and re.search(r'\b(?:diagram|illustration|schematic|plan)\b',visual)
             and not re.search(r'\b(?:photo(?:graph)?|picture)\b',visual)):
         return None
     from PIL import Image, ImageDraw, ImageFont

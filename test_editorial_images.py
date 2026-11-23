@@ -53,6 +53,12 @@ class ContextualImageTests(unittest.TestCase):
         self.assertIn('Illustrative diagram',figure)
         self.assertNotIn('Wikimedia',figure)
 
+    def test_generated_diagram_accepts_real_rectangular_plan_wording(self):
+        target={'text':'For L-shaped rooms break the space into smaller rectangles, calculate each individually, and sum the totals.',
+                'visual':'Diagram of an L-shaped room floor plan divided into rectangular sections with dimensions labeled, showing a doorway cutout subtracted from the total area',
+                'insert_at':100}
+        self.assertIsNotNone(im.generated_l_shape(target))
+
     def test_generated_diagram_never_fills_unrelated_or_ungrounded_visual(self):
         target={'text':'An L-shaped room floor is attractive with matching colors.',
                 'visual':'Diagram of an L-shaped floor divided into rectangles'}
