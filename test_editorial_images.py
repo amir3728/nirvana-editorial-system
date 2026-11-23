@@ -73,6 +73,22 @@ class ContextualImageTests(unittest.TestCase):
         with patch.object(im,'discover',side_effect=AssertionError('must not search')):
             self.assertEqual(im.choose(self.ARTICLE,e.plain,lambda _: {'needed':False},lambda *_:None)['status'],'not_needed')
 
+    def test_required_image_planning_cannot_decline(self):
+        calls=[]
+        def no_image(prompt):
+            calls.append(prompt)
+            return {'needed':False}
+        with self.assertRaisesRegex(ValueError,'required'):
+            im.plan(self.ARTICLE,e.plain,no_image,topic='Tile grout',required=True)
+        self.assertEqual(len(calls),2)
+        self.assertIn('An image is required',calls[0])
+        self.assertIn('broadly relevant',calls[0])
+
+    def test_topic_is_passed_to_vision_target(self):
+        result={'needed':True,'section_id':0,'visual':'A tiled surface and grout lines','query':'tile grout'}
+        target=im.plan(self.ARTICLE,e.plain,lambda _:result,topic='Tile grout')
+        self.assertEqual(target['topic'],'Tile grout')
+
     def test_planner_requests_neutral_specific_concept_not_named_product(self):
         prompts=[]
         self.assertIsNone(im.plan(self.ARTICLE,e.plain,lambda prompt:prompts.append(prompt) or {'needed':False}))

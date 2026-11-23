@@ -52,7 +52,7 @@ class PracticalApprovalTests(unittest.TestCase):
             hold.assert_not_called()
     def test_authorized_matching_approval_publishes_only_status(self):
         published={'status':'publish','link':'https://nirvanaport.com/article/'}
-        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post),patch.object(e,'wp',return_value=published) as write,patch.object(e,'send') as send,patch.object(e,'telegram'):
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post),patch.object(e,'wp_list',return_value=[]),patch.object(e,'wp',return_value=published) as write,patch.object(e,'send') as send,patch.object(e,'telegram'):
             e.callback(callback('p',post=self.post),7)
             write.assert_called_once_with('/posts/13',{'status':'publish'},'POST')
             self.assertIn('منتشر شد',send.call_args.args[0])
@@ -67,7 +67,7 @@ class PracticalApprovalTests(unittest.TestCase):
             with self.subTest(variant=variant),patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=p),patch.object(e,'wp') as write,patch.object(e,'send'),patch.object(e,'telegram'):
                 e.callback(callback('p',post=self.post,sender=sender),7); write.assert_not_called()
     def test_ambiguous_write_never_retried(self):
-        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post),patch.object(e,'wp',side_effect=e.Stop('timeout')) as write,patch.object(e,'send') as send,patch.object(e,'telegram'):
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post),patch.object(e,'wp_list',return_value=[]),patch.object(e,'wp',side_effect=e.Stop('timeout')) as write,patch.object(e,'send') as send,patch.object(e,'telegram'):
             e.callback(callback('p',post=self.post),7);self.assertEqual(write.call_count,1);self.assertIn('نامشخص',send.call_args.args[0])
     def test_rejection_keeps_draft(self):
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post),patch.object(e,'wp',return_value={}) as write,patch.object(e,'send'),patch.object(e,'telegram'):
@@ -77,6 +77,49 @@ class PracticalApprovalTests(unittest.TestCase):
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post') as read,patch.object(e,'wp') as write,patch.object(e,'send'),patch.object(e,'telegram'):
             e.callback(callback('a',post=self.post),7);e.callback(callback('r',post=self.post),7)
             read.assert_not_called();write.assert_not_called()
+
+    def test_third_imageless_post_cannot_be_published_even_with_approval(self):
+        empty={'status':'publish','featured_media':0,'content':{'rendered':'<p>Text</p>'}}
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post), \
+             patch.object(e,'wp_list',return_value=[empty,empty]),patch.object(e,'wp') as write, \
+             patch.object(e,'send') as send,patch.object(e,'telegram'):
+            e.callback(callback('p',post=self.post),7)
+            write.assert_not_called()
+            self.assertIn('منتشر نشد',send.call_args.args[0])
+
+    def test_with_an_image_approval_can_proceed(self):
+        empty={'status':'publish','featured_media':0,'content':{'rendered':'<p>Text</p>'}}
+        self.post['content']['raw']+='<figure><img src="https://example.com/tile.webp" alt="tiles" /></figure>'
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post), \
+             patch.object(e,'wp_list',return_value=[empty,empty]), \
+             patch.object(e,'wp',return_value={'status':'publish'}) as write,patch.object(e,'send'),patch.object(e,'telegram'):
+            e.callback(callback('p',post=self.post),7)
+            self.assertEqual(write.call_args.args[1],{'status':'publish'})
+
+    def test_imageless_streak_uses_published_content_or_featured_media(self):
+        empty={'status':'publish','featured_media':0,'content':{'rendered':'<p>Text</p>'}}
+        inline={**empty,'content':{'rendered':'<img src="https://example.org/a.jpg">'}}
+        featured={**empty,'featured_media':9}
+        self.assertTrue(e.image_required_after_two([empty,empty]))
+        self.assertFalse(e.image_required_after_two([empty,inline]))
+        self.assertFalse(e.image_required_after_two([featured,empty]))
+        self.assertFalse(e.image_required_after_two([empty]))
+        with self.assertRaises(e.Stop): e.image_required_after_two([empty,{'status':'publish'}])
+        self.assertFalse(e.post_has_image({**empty,'content':{'raw':'<!-- <img src="x"> -->'}}))
+
+    def test_missing_required_image_holds_draft(self):
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), \
+             patch.object(e,'create_quality_hold') as hold,patch.object(e,'create_review_draft') as review:
+            e.finish_generated_draft({},'body',7,{'status':'unknown'},required_image=True)
+            hold.assert_called_once_with({},'body',7,reason='image')
+            review.assert_not_called()
+
+    def test_unknown_published_history_never_publishes_imageless_post(self):
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post), \
+             patch.object(e,'wp_list',side_effect=e.Stop('unavailable')),patch.object(e,'wp') as write, \
+             patch.object(e,'send'),patch.object(e,'telegram'):
+            e.callback(callback('p',post=self.post),7)
+            write.assert_not_called()
 
 class PracticalClaimGuardTests(unittest.TestCase):
     def test_blocks_fragile_standards_and_product_suitability(self):

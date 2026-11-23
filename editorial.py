@@ -402,6 +402,35 @@ def fingerprint(p):
 def is_ours(p, user_id):
     return p.get('author')==user_id and MARKER in raw(p)
 
+class PostImageDetector(HTMLParser):
+    def __init__(self):
+        super().__init__(); self.found=False
+    def handle_starttag(self, tag, attrs):
+        if tag.lower()=='img' and any(k.lower()=='src' and isinstance(v,str) and v.strip()
+                                      for k,v in attrs):
+            self.found=True
+    handle_startendtag=handle_starttag
+
+def post_has_image(post):
+    """Detect an inline image or featured image; malformed data is unknown, not empty."""
+    if not isinstance(post,dict) or type(post.get('featured_media')) is not int:
+        raise Stop('Cannot determine post image state')
+    content=post.get('content')
+    if not isinstance(content,dict) or not isinstance(content.get('raw',content.get('rendered')),str):
+        raise Stop('Cannot determine post image content')
+    if post['featured_media']>0: return True
+    parser=PostImageDetector()
+    parser.feed(raw(post)); parser.close()
+    return parser.found
+
+def image_required_after_two(posts):
+    """Use the two newest published posts (all authors), not pending drafts."""
+    if not isinstance(posts,list): raise Stop('Cannot determine recent published posts')
+    recent=posts[:2]
+    if any(not isinstance(p,dict) or p.get('status')!='publish' for p in recent):
+        raise Stop('Cannot determine recent published post status')
+    return len(recent)==2 and not any(post_has_image(p) for p in recent)
+
 def digest_inventory(rows):
     return [{'title':plain(title(p)), 'url':p.get('link',''), 'status':p.get('status','publish'), 'excerpt':plain(raw(p))[:3500]} for p in rows]
 
@@ -1458,22 +1487,26 @@ def _generate_impl(dry_run=False):
     content=polished['article_html']+'\n<h2>References</h2><ul>'+refs+'</ul>\n<!-- '+html.escape(SOURCE_NOTE)+' -->\n<!-- '+MARKER+' -->'
     if foundation:
         content+='\n'+topic_marker(foundation['id'])
-    image_result = choose_context_image(polished['article_html']) if os.environ.get('NIRVANA_CONTEXT_IMAGES_ENABLED') == 'true' else {'status':'disabled'}
+    must_have_image=image_required_after_two(posts)
+    image_result = choose_context_image(polished['article_html'],topic=polished['title'],required=must_have_image) if os.environ.get('NIRVANA_CONTEXT_IMAGES_ENABLED') == 'true' else {'status':'disabled'}
     if dry_run:
         print('DRY RUN OUTPUT:',json.dumps({'article':polished,'sources':sources},ensure_ascii=False),flush=True)
         print('Context image status:', image_result['status'], '(nothing uploaded)', flush=True)
         print('Dry run finished; no post created or message sent.')
         return
-    finish_generated_draft(polished,content,uid,image_result)
+    finish_generated_draft(polished,content,uid,image_result,required_image=must_have_image)
 
-def finish_generated_draft(polished,content,uid,image_result):
-    """An unavailable image does not block practical-mode editorial review."""
+def finish_generated_draft(polished,content,uid,image_result,required_image=False):
+    """Hold when the current published-post streak requires an image."""
     status=image_result.get('status')
     if status not in ('selected','not_needed','disabled','needed_unavailable','unknown'):
         raise Stop('Invalid image selection status; draft not created')
     if status=='selected' and not image_result.get('image'):
         raise Stop('Selected image missing; draft not created')
-    if os.environ.get('NIRVANA_SIMPLE_QA') == 'true':
+    if required_image and status!='selected':
+        create_quality_hold(polished,content,uid,reason='image')
+        print('Draft held: after two image-free published posts, an image is required.',flush=True)
+    elif os.environ.get('NIRVANA_SIMPLE_QA') == 'true':
         if status in ('needed_unavailable','unknown'):
             # Persistent marker ensures resending the review retains the warning.
             content+='\n<!-- NIRVANA_IMAGE_UNAVAILABLE -->'
@@ -1707,7 +1740,7 @@ def insert_catalogue_image(content, image):
     if at<0: raise Stop('Article missing introduction; image not inserted')
     return content[:at+4]+'\n'+figure+'\n'+content[at+4:]
 
-def choose_context_image(article_html):
+def choose_context_image(article_html,topic='',required=False):
     """Optional conservative selector: every failure means no upload."""
     if not os.environ.get('GROQ_API_KEY'):
         print('Context image omitted: vision provider is not configured.', flush=True)
@@ -1724,7 +1757,7 @@ def choose_context_image(article_html):
         def assess(target,candidate,data):
             return images.assess_with_groq(target,candidate,data,api=api,required=required,
                      system_rules=SYSTEM_RULES,plain=plain,consume_request=consume)
-        result=images.choose(article_html,plain,plan_model,assess)
+        result=images.choose(article_html,plain,plan_model,assess,topic=topic,required=required)
         print('Context image:',result['status'],flush=True)
         return result
     except Exception:
@@ -1870,6 +1903,11 @@ def callback(cb, uid):
             if action=='x':
                 result=wp('/posts/'+str(pid),{'title':REJECTED+title(post)},'POST')
                 send('❌ مقاله رد شد و به‌صورت پیش‌نویس باقی ماند.',menu_keyboard()); return
+            # Recheck at approval time: earlier pending drafts may have been
+            # approved in a different order since this review was sent.
+            if not post_has_image(post) and image_required_after_two(wp_list('posts')):
+                send('⚠️ دو پست منتشرشده اخیر تصویر ندارند؛ این پیش‌نویس هم تصویر ندارد و منتشر نشد. '
+                     'برای پست بعدی باید تصویر مناسب انتخاب شود.',menu_keyboard()); return
             # Normal WordPress REST does not support atomic conditional publish.
             # Never overwrite content: edit and approval should not run concurrently.
             result=wp('/posts/'+str(pid),{'status':'publish'},'POST')
