@@ -87,7 +87,7 @@ jobs:
               except Exception as exc:
                   print('UNAVAILABLE',url,type(exc).__name__,str(exc)[:180])
           PY
-  held-draft-image:
+  complete-held-draft:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -95,10 +95,12 @@ jobs:
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       WORDPRESS_USERNAME: ${{ secrets.WORDPRESS_USERNAME }}
       WORDPRESS_APP_PASSWORD: ${{ secrets.WORDPRESS_APP_PASSWORD }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: python3 -m pip install -r requirements-images.txt
-      - name: Inspect held draft without changing it
-        run: PYTHONPATH=. python3 integration/held_image_diagnostic.py
+      - name: Complete one version-bound held draft without publishing
+        run: PYTHONPATH=. python3 integration/complete_quantity_draft.py
