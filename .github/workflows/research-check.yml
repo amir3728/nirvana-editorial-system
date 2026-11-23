@@ -40,3 +40,12 @@ jobs:
               if count<2: raise SystemExit('Insufficient source access; automation not ready')
           except Stop: raise SystemExit('Search unavailable; automation not ready')
           PY
+  image-recall:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check bounded three-word image search without uploads
+        run: PYTHONPATH=. python3 integration/context_image_recall_test.py
