@@ -49,3 +49,23 @@ jobs:
           persist-credentials: false
       - name: Check bounded three-word image search without uploads
         run: PYTHONPATH=. python3 integration/context_image_recall_test.py
+  grout-source-access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check source and identity pages
+        run: |
+          python3 - <<'PY'
+          from editorial import fetch_public, plain, topic_excerpt
+          for url in ['https://www.custombuildingproducts.com/grout-color-selector','https://www.custombuildingproducts.com/about-us','https://www.ardexamericas.com/grout/','https://www.ardexamericas.com/about-us/']:
+              final, body, _ = fetch_public(url)
+              text=plain(body)
+              print(final, 'text length:',len(text))
+              assert len(text)>500
+              if 'about-us' not in url:
+                  excerpt=topic_excerpt(text,'grout color')
+                  assert 'grout' in excerpt.lower() and 'color' in excerpt.lower()
+          PY

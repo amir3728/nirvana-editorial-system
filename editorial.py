@@ -1079,6 +1079,10 @@ CURATED_SOURCES=(
     ('https://www.lworldtiles.com/export/', 'L World Tiles: packing and pallet export details', {'packaging','carton','pallet','shipping','weight'}, 'https://www.lworldtiles.com/about-us/'),
     ('https://www.uvceramic.com/packing-details', 'UV Ceramic: packing details', {'packaging','carton','pallet','shipping','weight'}, 'https://www.uvceramic.com/'),
     ('https://www.valenzaceramic.com/packing-details.html', 'Valenza: packing details', {'packaging','carton','pallet','shipping','weight'}, 'https://www.valenzaceramic.com/company-profile.html'),
+    # Color-selection guidance from two independent manufacturers; product
+    # colors and installation details are not universal technical standards.
+    ('https://www.custombuildingproducts.com/grout-color-selector', 'CUSTOM: choosing grout color', {'grout','color'}, 'https://www.custombuildingproducts.com/about-us'),
+    ('https://www.ardexamericas.com/grout/', 'ARDEX: grout colors', {'grout','color'}, 'https://www.ardexamericas.com/about-us/'),
     # R ratings are laboratory classifications, not a promise of safety or
     # interchangeable with other tests. The industry group is a secondary
     # technical reference; its page is not the text of a standard.
@@ -1088,7 +1092,7 @@ CURATED_SOURCES=(
 
 # Restrict external research to a small independently checked publisher list.
 # This establishes a publisher boundary, not accuracy or topic relevance.
-TRUSTED_RESEARCH_DOMAINS=('crossville.com','marazziusa.com','daltile.com','tcnatile.com','iso.org','tileletter.com','axolitiles.in','ceramictileimports.com.au','tileamerica.com','lworldtiles.com','uvceramic.com','valenzaceramic.com','gruppobardelli.com','ukslipresistance.org.uk')
+TRUSTED_RESEARCH_DOMAINS=('crossville.com','marazziusa.com','daltile.com','tcnatile.com','iso.org','tileletter.com','axolitiles.in','ceramictileimports.com.au','tileamerica.com','lworldtiles.com','uvceramic.com','valenzaceramic.com','gruppobardelli.com','ukslipresistance.org.uk','custombuildingproducts.com','ardexamericas.com')
 
 def trusted_research_url(url):
     try:

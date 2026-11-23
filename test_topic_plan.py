@@ -153,6 +153,12 @@ class TopicPlanTests(unittest.TestCase):
         self.assertIn('https://www.ukslipresistance.org.uk/publication/meeting-standard-requirements/',slip_urls)
         self.assertTrue(all(e.trusted_research_url(u) for u in slip_urls))
         self.assertFalse(e.trusted_research_url('https://gruppobardelli.com.evil.example/'))
+        grout_urls={u for u,_ in e.curated_candidates('Selecting the Right Grout Color for Different Tile Finishes and Formats')}
+        self.assertIn('https://www.custombuildingproducts.com/grout-color-selector',grout_urls)
+        self.assertIn('https://www.ardexamericas.com/grout/',grout_urls)
+        self.assertTrue(all(e.trusted_research_url(u) for u in grout_urls))
+        self.assertFalse(e.trusted_research_url('https://ardexamericas.com.evil.example/'))
+        self.assertNotIn('https://www.ardexamericas.com/grout/', {u for u,_ in e.curated_candidates('How to Seal Grout and Tile')})
         size_urls={u for u,_ in e.curated_candidates(plan.FOUNDATIONS[1]['topic'])}
         self.assertIn('https://www.crossville.com/learn/tile-basics/sizes-uniformity/',size_urls)
         self.assertIn('https://www.tileletter.com/tolerances-for-tile/',size_urls)
