@@ -1422,6 +1422,12 @@ PRACTICAL_FRAGILE_PATTERNS=(r'\bANSI\s*[A-Z]?\s*\d',r'\bISO\s*\d',r'(?:[±+−-]
               r'\btiles?\s+are\s+not\s+individually\s+cut\b',
               r'\bcalibrated tiles?\b[^.]{0,80}\bmore varied edges\b',
               r'\bexplore\b[^.]{0,100}\b(?:glossy|matte)\b[^.]{0,60}\b(?:floor|wall) tiles?\b')
+PRODUCT_LINK_RISK=r'\b(?:stiffness|stiffer|rigidity|lighter|heavier|wall applications?|floor applications?|suitable for|ideal for|designed for|structural support|flexing|size|format|dimensions?|thickness|matte|glossy|finish)\b|\d'
+
+def risky_product_link_paragraphs(article_html):
+    return [paragraph for paragraph in re.findall(r'<(?:p|li)>[\s\S]*?</(?:p|li)>',article_html,re.I)
+            if re.search(r'href=["\']https://nirvanaport\.com/tiles/',paragraph,re.I)
+            and re.search(PRODUCT_LINK_RISK,plain(paragraph),re.I)]
 
 def practical_claim_guard(article_html, product_names=()):
     """Avoid fragile numerical claims under the lightweight review mode."""
@@ -1438,11 +1444,8 @@ def practical_claim_guard(article_html, product_names=()):
             raise Stop('Unlinked named product mention; remove product-specific claims')
     # Product mentions may link to the catalogue but must not assert a product's
     # performance or recommended use from a thin catalogue snippet.
-    for paragraph in re.findall(r'<(?:p|li)>[\s\S]*?</(?:p|li)>',article_html,re.I):
-        if re.search(r'href=["\']https://nirvanaport\.com/tiles/',paragraph,re.I):
-            t=plain(paragraph)
-            if re.search(r'\b(?:stiffness|stiffer|rigidity|lighter|heavier|wall applications?|floor applications?|suitable for|ideal for|designed for|structural support|flexing|size|format|dimensions?|thickness|matte|glossy|finish)\b|\d',t,re.I):
-                raise Stop('Unverified product suitability or dimension claim; draft not created')
+    if risky_product_link_paragraphs(article_html):
+        raise Stop('Unverified product suitability or dimension claim; draft not created')
 
 
 def repair_practical_claims(article,sources,context,urls):
@@ -1482,6 +1485,7 @@ def repair_practical_claims(article,sources,context,urls):
         matches=[]
         for pattern in PRACTICAL_FRAGILE_PATTERNS:
             matches.extend(m.group(0)[:160] for m in re.finditer(pattern,current_text,re.I))
+        matches.extend(plain(p)[:200] for p in risky_product_link_paragraphs(current)[:4])
         diagnostic=('\nRemove these detected risky fragments in context, not merely the numbers: '+
                     json.dumps(matches[:12],ensure_ascii=False) if matches else '')
         result=json_response(gemini(prompt+feedback+diagnostic+'\nARTICLE:\n'+current,json_mode=True)[0],'practical QA revision')

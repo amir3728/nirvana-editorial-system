@@ -91,6 +91,17 @@ class PracticalRepairTests(unittest.TestCase):
             self.assertEqual(e.repair_practical_claims(base,[],ctx,[])['article_html'],fixed['article_html'])
             model.assert_called_once()
 
+    def test_product_link_risk_is_in_repair_feedback(self):
+        import json
+        link='https://nirvanaport.com/tiles/arena/'
+        risky='<p>Explore <a href="'+link+'">Arena</a> in 60 cm format.</p>'
+        base={'title':'t','seo_title':'s','meta_description':'m','slug':'s','primary_keyword':'s',
+              'article_html':risky+'<p>'+('word '*310)+'</p>'}
+        fixed={'article_html':'<p>Explore <a href="'+link+'">Arena</a>.</p><p>'+('word '*310)+'</p>'}
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',return_value=(json.dumps(fixed),{})) as model:
+            e.repair_practical_claims(base,[],json.dumps({'verified_internal_products':[{'title':'Arena'}]}),[link])
+            self.assertIn('Explore Arena in 60 cm format.',model.call_args.args[0])
+
     def test_one_revision_removes_sensitive_numerical_claims(self):
         import json
         base={'title':'Tile size','seo_title':'Tile size','meta_description':'Tile size guide','slug':'tile-size','primary_keyword':'tile size','article_html':'<p>ANSI A137.1 '+('word '*310)+'</p>'}
