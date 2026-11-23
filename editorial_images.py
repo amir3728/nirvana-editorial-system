@@ -47,7 +47,8 @@ def plan(article_html, plain, call_model):
               "For a general concept, prefer a neutral, unbranded example illustrating that exact concept; "
               "do not require a named product, company, model or exact dimensions merely because the section "
               "mentions them. Only request an exact product if that exact identity is essential to understanding; "
-              "never imply a generic image depicts a named product. "
+              "never imply a generic image depicts a named product. For comparisons of sizes, request a "
+              "visual showing the relevant relative proportions, not unverifiable exact measurements. "
               "If no section genuinely needs a specific visual, return {\"needed\":false}. "
               "Otherwise return JSON with needed=true, section_id (integer), visual (short description "
               "of exactly what must be visible), and query (2 or 3 concrete search words in US English, e.g. grout color). "
@@ -120,7 +121,7 @@ def _cc0_url(url):
 def discover(query):
     """Bounded search with narrowly allowlisted, attributable Creative Commons terms."""
     params = {'action':'query', 'generator':'search', 'gsrnamespace':'6', 'gsrsearch':query,
-              'gsrlimit':'10', 'prop':'imageinfo', 'iiprop':'url|size|mime|extmetadata',
+              'gsrlimit':'20', 'prop':'imageinfo', 'iiprop':'url|size|mime|extmetadata',
               'iiurlwidth':'1280', 'format':'json', 'formatversion':'2'}
     final, data, _ = fetch(API + '?' + urlencode(params), limit=900000, timeout=15)
     if not _commons_url(final.split('?', 1)[0], 'commons.wikimedia.org'):
@@ -144,14 +145,15 @@ def _commons_candidates(pages):
         attribution = str(_meta(item, 'AttributionRequired')).lower()
         if license_name == 'CC0' and _cc0_url(license_url) and attribution == 'false':
             canonical_license = CC0
-        elif license_name in ('CC BY 4.0', 'CC BY-SA 4.0') and attribution == 'true':
-            slug = 'by' if license_name == 'CC BY 4.0' else 'by-sa'
-            canonical_license = 'https://creativecommons.org/licenses/'+slug+'/4.0/'
+        elif re.fullmatch(r'CC BY(?:-SA)? (?:2\.0|2\.5|3\.0|4\.0)', license_name) and attribution == 'true':
+            parts=license_name.split()
+            slug='by-sa' if parts[1]=='BY-SA' else 'by'
+            canonical_license='https://creativecommons.org/licenses/'+slug+'/'+parts[2]+'/'
             if license_url.rstrip('/') != canonical_license.rstrip('/') or not str(_meta(item, 'Artist')).strip():
                 continue
         else:
             continue
-        if _meta(item, 'Restrictions') or _meta(item, 'Attribution'):
+        if any(_meta(item, field) for field in ('Restrictions','Attribution','Copyright')):
             continue
         if 'own work' not in str(_meta(item, 'Credit')).lower():
             continue
@@ -170,7 +172,7 @@ def _commons_candidates(pages):
         candidates.append({'title': name, 'thumb': thumb, 'page': page_url,
                            'artist': str(_meta(item, 'Artist'))[:600], 'license_name': license_name,
                            'license_url': canonical_license, 'description': str(_meta(item, 'ImageDescription'))[:1200]})
-    return candidates[:4]
+    return candidates[:20]
 
 
 def discover_openverse(query):
@@ -330,8 +332,9 @@ def figure(candidate, media_url):
     artist = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', html.unescape(c['artist']))).strip()
     if not artist:
         artist = 'Wikimedia Commons contributor'
+    image_title=str(c.get('title','')).removeprefix('File:').strip() or 'Image'
     return ('<figure class="wp-block-image"><img src="'+escape(media_url)+'" alt="'+escape(candidate['alt'])+'" width="'+str(candidate['width'])+'" height="'+str(candidate['height'])+'" loading="lazy" />'
-            '<figcaption>Image: '+escape(artist)+' / <a href="'+escape(c['page'])+'">Wikimedia Commons</a> '
+            '<figcaption><a href="'+escape(c['page'])+'">'+escape(image_title)+'</a> by '+escape(artist)+' / Wikimedia Commons '
             '(<a href="'+escape(c['license_url'])+'">'+escape(c['license_name'])+'</a>; resized and converted to WebP).</figcaption></figure>')
 
 

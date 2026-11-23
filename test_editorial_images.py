@@ -87,6 +87,26 @@ class ContextualImageTests(unittest.TestCase):
         item=self.metadata();item['extmetadata']['Restrictions']={'value':'Some restrictions'}
         self.assertEqual(self.discovery(item),[])
 
+    def test_attributable_unported_licenses_and_exact_matching_only(self):
+        for kind in ('BY','BY-SA'):
+            for version in ('2.0','2.5','3.0','4.0'):
+                item=self.metadata()
+                item['extmetadata'].update({'LicenseShortName':{'value':'CC '+kind+' '+version},
+                    'LicenseUrl':{'value':'https://creativecommons.org/licenses/'+kind.lower()+'/'+version+'/'},
+                    'AttributionRequired':{'value':'true'}})
+                self.assertEqual(len(self.discovery(item)),1)
+                item['extmetadata']['LicenseUrl']={'value':'https://creativecommons.org/licenses/'+kind.lower()+'/'+version+'/de/'}
+                self.assertEqual(self.discovery(item),[])
+        item=self.metadata();item['extmetadata']['Copyright']={'value':'specific notice'}
+        self.assertEqual(self.discovery(item),[])
+
+    def test_twenty_candidates_can_be_ranked_not_just_first_four(self):
+        pages=[]
+        for idx in range(10):
+            pages.append({'index':idx,'title':'File:Tile '+str(idx)+'.jpg','imageinfo':[self.metadata()]})
+        with patch.object(im,'fetch',return_value=(im.API+'?x=y',json.dumps({'query':{'pages':pages}}),{})):
+            self.assertEqual(len(im.discover('tile grout')),10)
+
     def test_openverse_is_only_an_index_and_metadata_is_verified(self):
         records={'results':[{'source':'wikimedia','foreign_landing_url':'https://commons.wikimedia.org/w/index.php?curid=123'},
                             {'source':'wikimedia','foreign_landing_url':'https://commons.wikimedia.org.evil.test/w/index.php?curid=124'},
@@ -151,10 +171,11 @@ class ContextualImageTests(unittest.TestCase):
             self.assertFalse(run({**good,key:False})['accept'])
 
     def test_figure_has_local_source_alt_and_attribution(self):
-        candidate={'candidate':{'artist':'Alice <script>evil</script>','page':'https://commons.wikimedia.org/wiki/File:Tile.jpg','license_name':'CC0','license_url':im.CC0},
+        candidate={'candidate':{'title':'File:Example tile.jpg','artist':'Alice <script>evil</script>','page':'https://commons.wikimedia.org/wiki/File:Tile.jpg','license_name':'CC0','license_url':im.CC0},
                    'alt':'A tile and grout joint','width':1000,'height':800}
         out=im.figure(candidate,'https://nirvanaport.com/wp-content/uploads/2026/11/tile.webp')
         self.assertIn('alt="A tile and grout joint"',out);self.assertIn('Wikimedia Commons',out)
+        self.assertIn('Example tile.jpg',out)
         self.assertIn('creativecommons.org/publicdomain/zero/1.0/',out)
         self.assertNotIn('<script>',out)
         with self.assertRaises(ValueError): im.figure(candidate,'https://other.example/tile.webp')
