@@ -168,6 +168,37 @@ class ContextualImageTests(unittest.TestCase):
             result=im.choose(self.ARTICLE,e.plain,None,lambda t,c,d:seen.append(c['page']) or {'accept':False})
         self.assertEqual(seen[0],relevant['page']);self.assertEqual(result['status'],'needed_unavailable')
 
+    def test_broad_search_runs_even_if_exact_search_returns_irrelevant_candidate(self):
+        target={'id':0,'heading':'Grout color','text':'x'*100,'insert_at':100,
+                'visual':'contrasting grout joints between tiles','query':'tile grout color'}
+        generic={'title':'File:Sky.jpg','description':'sky','thumb':'x','page':'sky'}
+        relevant={'title':'File:Grout color.jpg','description':'contrasting grout joints','thumb':'y','page':'grout'}
+        calls=[]; assessed=[]
+        def discover(query):
+            calls.append(query)
+            return [generic] if query=='tile grout color' else [generic,relevant]
+        def assess(t,c,d):
+            assessed.append(c['page']); return {'accept':True,'alt':'Contrasting grout joints in tile'}
+        with patch.object(im,'plan',return_value=target),patch.object(im,'discover',side_effect=discover), \
+             patch.object(im,'discover_openverse',return_value=[]),patch.object(im,'download_thumbnail',return_value=b'raw'), \
+             patch.object(im,'prepare',return_value=(b'webp',1200,800)):
+            result=im.choose(self.ARTICLE,e.plain,None,assess)
+        self.assertEqual(calls,['tile grout color','grout color'])
+        self.assertEqual(assessed,['grout'])
+        self.assertEqual(result['image']['candidate'],relevant)
+
+    def test_broad_search_failure_keeps_exact_candidates(self):
+        target={'id':0,'heading':'Grout','text':'x'*100,'insert_at':100,'visual':'tile grout joint','query':'tile grout color'}
+        c={'title':'File:Grout.jpg','description':'grout','thumb':'x','page':'grout'}
+        def discover(query):
+            if query=='grout color': raise ValueError('unavailable')
+            return [c]
+        with patch.object(im,'plan',return_value=target),patch.object(im,'discover',side_effect=discover), \
+             patch.object(im,'discover_openverse',return_value=[]),patch.object(im,'download_thumbnail',return_value=b'raw'), \
+             patch.object(im,'prepare',return_value=(b'webp',1200,800)):
+            result=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':True,'alt':'A tile grout joint comparison'})
+        self.assertEqual(result['status'],'selected')
+
     def test_candidate_must_pass_vision_before_selection(self):
         plan={'id':0,'heading':'Joint','text':'x'*100,'insert_at':100,'visual':'visible tile joint','query':'tile grout joint'}
         candidate={'title':'File:Tile.jpg','description':'tiles','thumb':'x','artist':'Jane','page':'https://commons.wikimedia.org/wiki/File:Tile.jpg','license_name':'CC0','license_url':im.CC0}

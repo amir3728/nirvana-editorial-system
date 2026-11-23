@@ -319,8 +319,16 @@ def choose(article_html, plain, call_model, assess_image):
         if not candidates:
             raise
     words=target['query'].split()
-    if not candidates and len(words)==3:
-        candidates=discover(' '.join(words[-2:]))
+    if len(words)==3:
+        # A few eligible but irrelevant exact matches previously prevented the
+        # broader search. Merge both result sets before ranking; this broadens
+        # discovery only, never the licence or visual acceptance checks.
+        try:
+            broad=discover(' '.join(words[-2:]))
+            seen={c['page'] for c in candidates}
+            candidates += [c for c in broad if c['page'] not in seen]
+        except Exception:
+            pass
     for candidate in rank_candidates(candidates,target)[:8]:
         try:
             data, width, height = prepare(download_thumbnail(candidate['thumb']))
