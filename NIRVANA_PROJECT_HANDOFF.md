@@ -1,3 +1,11 @@
+## 2026-11-23 — Review backlog no longer blocks drafting
+
+- After draft 300 was sent for review, real run https://github.com/amir3728/nirvana-editorial-system/actions/runs/45157255988 reached the three-pending-drafts limit and did not attempt the packaging topic. This was a queue limit, not successful production of another article. The user wants generation to proceed while still requiring explicit approval for every publication.
+- Removed the three-draft generation cap. The existing inventory/duplicate checks, model and image holds, ownership and version-bound explicit publication approval remain; the WordPress inventory still has its 500-row safety limit. Daily generation may create additional draft backlog; no automatic publication is authorized. Source/model/rate-limit stops are still possible and must be reported honestly.
+- GitHub run 45157255988 passed 211 general and 35 image tests plus the bridge tests before the cap prevented generation. The next planned topic has an old held packaging draft 264, so duplicate checks may still block it; check the actual run rather than claiming it worked.
+
+---
+
 ## 2026-11-23 — Draft corrected and sent for approval; future research improved
 
 - Production automation, image selection, Telegram polling and the WordPress bridge remain enabled. Nothing may be published without the user's explicit approval. The manually dispatched run https://github.com/amir3728/nirvana-editorial-system/actions/runs/45154408188 created draft 300 on hold; no automatic publication occurred.

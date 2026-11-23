@@ -439,8 +439,9 @@ class Tests(unittest.TestCase):
             inventory=check.call_args.args[1]
             self.assertEqual([x['title'] for x in inventory],[e.REJECTED+foundation['topic'],e.HOLD+'Other topic'])
             wp.assert_called_once_with('/users/me?context=edit');send.assert_not_called()
-        with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',return_value=[held,other,copy.deepcopy(other)]),patch.object(e,'send') as send,patch.object(e,'fetch_public') as fetch,patch('builtins.print'):
-            e.generate(dry_run=False);send.assert_called_once();fetch.assert_not_called();wp.assert_called_once()
+        with patch.object(e,'wp',return_value={'id':7}) as wp,patch.object(e,'wp_list',return_value=[held,other,copy.deepcopy(other)]),patch.object(e,'send') as send,patch.object(e,'fetch_public',side_effect=e.Stop('continue after backlog')) as fetch,patch('builtins.print'):
+            with self.assertRaisesRegex(e.Stop,'continue after backlog'): e.generate(dry_run=False)
+            send.assert_not_called();fetch.assert_called_once();wp.assert_called_once_with('/users/me?context=edit')
 
     def test_unsupported_article_revision_requires_full_reaudit(self):
         json=__import__('json'); article={'title':'Test','seo_title':'Test','meta_description':'Description','slug':'test-topic','primary_keyword':'test','article_html':'<p>'+('oldword '*510)+'</p>'}

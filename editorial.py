@@ -1230,9 +1230,8 @@ def _generate_impl(dry_run=False):
     user=wp('/users/me?context=edit'); uid=user['id']
     drafts=wp_list('posts','draft',uid)
     pending=[p for p in drafts if is_ours(p,uid) and not title(p).startswith(REJECTED)]
-    if len(pending)>=3 and not dry_run:
-        send('📚 سه مقاله در انتظار تصمیم هستند؛ تا بررسی یکی از آن‌ها مقاله جدید ساخته نمی‌شود.',menu_keyboard())
-        print('Pending review limit reached.'); return
+    # Draft review backlog must not stop scheduled draft generation. Publication
+    # still requires an explicit version-bound user approval.
     blog_url,blog, _=fetch_public(SITE+'/blog/')
     if not plain(blog): raise Stop('Blog is unavailable; cannot audit')
     posts=wp_list('posts'); pages=wp_list('pages')
