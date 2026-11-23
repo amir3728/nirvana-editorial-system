@@ -1007,11 +1007,16 @@ CURATED_SOURCES=(
     ('https://axolitiles.in/blog/how-many-tiles-do-i-need', 'Axoli: calculating tile quantities and boxes', {'calculate','quantitie','quantity','area','wastage','carton','box'}, 'https://axolitiles.in/blog/morbi-tile-industry'),
     ('https://www.ceramictileimports.com.au/blog/how-many-tiles-do-i-need/', 'Ceramic Tile Imports: measuring and ordering tiles', {'calculate','quantitie','quantity','area','wastage','carton','box'}, ''),
     ('https://www.tileamerica.com/trade/installers-builders/tile-pro-blog/don-t-come-up-short-pro-tile-ordering-guidelines-for-large-tiles', 'Tile America: ordering and waste for large tiles', {'calculate','quantitie','quantity','area','wastage','carton','box'}, ''),
+    # Packing tables and a first-party export explanation; figures describe only
+    # their own products and are never generic shipment or capacity limits.
+    ('https://www.lworldtiles.com/export/', 'L World Tiles: packing and pallet export details', {'packaging','carton','pallet','shipping','weight'}, 'https://www.lworldtiles.com/about-us/'),
+    ('https://www.uvceramic.com/packing-details', 'UV Ceramic: packing details', {'packaging','carton','pallet','shipping','weight'}, 'https://www.uvceramic.com/'),
+    ('https://www.valenzaceramic.com/packing-details.html', 'Valenza: packing details', {'packaging','carton','pallet','shipping','weight'}, 'https://www.valenzaceramic.com/company-profile.html'),
 )
 
 # Restrict external research to a small independently checked publisher list.
 # This establishes a publisher boundary, not accuracy or topic relevance.
-TRUSTED_RESEARCH_DOMAINS=('crossville.com','marazziusa.com','daltile.com','tcnatile.com','iso.org','tileletter.com','axolitiles.in','ceramictileimports.com.au','tileamerica.com')
+TRUSTED_RESEARCH_DOMAINS=('crossville.com','marazziusa.com','daltile.com','tcnatile.com','iso.org','tileletter.com','axolitiles.in','ceramictileimports.com.au','tileamerica.com','lworldtiles.com','uvceramic.com','valenzaceramic.com')
 
 def trusted_research_url(url):
     try:
