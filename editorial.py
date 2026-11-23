@@ -1474,6 +1474,24 @@ def neutralize_simple_product_paragraphs(article_html):
         return '<p>Explore '+anchor+'.</p>'
     return re.sub(r'<p>[\s\S]*?</p>',neutralize,article_html,flags=re.I)
 
+def discard_risky_product_blocks(article_html):
+    """Last-resort removal of linked product claims, not a claim rewrite.
+
+    Drop whole p/li blocks, including adjacent blocks that explicitly describe the
+    following product. All normal validation and claim checks must run afterward.
+    """
+    blocks=list(re.finditer(r'<(?:p|li)>[\s\S]*?</(?:p|li)>',article_html,re.I))
+    discard=set()
+    for index, block in enumerate(blocks):
+        text=block.group(0)
+        if risky_product_link_paragraphs(text): discard.add(index)
+        if index and risky_product_reference_paragraphs(blocks[index-1].group(0)+text):
+            discard.add(index-1)
+    for index in sorted(discard,reverse=True):
+        match=blocks[index]
+        article_html=article_html[:match.start()]+article_html[match.end():]
+    return article_html
+
 def practical_claim_guard(article_html, product_names=()):
     """Avoid fragile numerical claims under the lightweight review mode."""
     text=plain(article_html)
@@ -1559,7 +1577,20 @@ def repair_practical_claims(article,sources,context,urls):
             originality_check(revised['article_html'],sources)
             risky_wording_check(revised['article_html'])
         except Stop as error:
-            if attempt: raise
+            if attempt:
+                if str(error) != 'Unverified product suitability or dimension claim; draft not created':
+                    raise
+                pruned=discard_risky_product_blocks(revised['article_html'])
+                if pruned == revised['article_html']: raise
+                # Never loosen any gate: reject short, malformed, copied or still
+                # risky content, including unlinked named products.
+                candidate={**revised,'article_html':pruned}
+                validate_article(candidate,urls)
+                practical_claim_guard(pruned,names)
+                originality_check(pruned,sources)
+                risky_wording_check(pruned)
+                print('Practical QA: removed unsupported linked-product blocks.',flush=True)
+                return candidate
             failure=str(error)
             current=revised['article_html']
             continue

@@ -176,6 +176,30 @@ class PracticalRepairTests(unittest.TestCase):
             self.assertEqual(e.repair_practical_claims(base,[],'context',[])['article_html'],fixed['article_html'])
             self.assertEqual(model.call_count,2);self.assertIn('Never use perfect',model.call_args.args[0]);self.assertIn('The check reported:',model.call_args.args[0])
 
+    def test_final_fallback_discards_risky_product_and_rechecks_all_gates(self):
+        import json
+        link='https://nirvanaport.com/tiles/arena/'
+        risky='<p>Explore <a href="'+link+'">Arena</a> for wall applications. Check its size.</p>'
+        base={'title':'t','seo_title':'s','meta_description':'m','slug':'s','primary_keyword':'s',
+              'article_html':risky+'<p>'+('word '*310)+'</p>'}
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',return_value=(json.dumps({'article_html':base['article_html']}),{})) as model:
+            out=e.repair_practical_claims(base,[],'{}',[link])
+            self.assertNotIn('wall applications',out['article_html'])
+            self.assertNotIn(link,out['article_html'])
+            self.assertEqual(model.call_count,2)
+            e.practical_claim_guard(out['article_html'])
+        too_short={**base,'article_html':risky+'<p>'+('word '*299)+'</p>'}
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',return_value=(json.dumps({'article_html':too_short['article_html']}),{})):
+            with self.assertRaises(e.Stop): e.repair_practical_claims(too_short,[],'{}',[link])
+
+    def test_product_fallback_removes_cross_reference_to_neutral_link(self):
+        preceding='<p>For a visual reference of formats and finishes, explore the following product page.</p>'
+        link='<p>Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>'
+        cleaned=e.discard_risky_product_blocks(preceding+link)
+        self.assertNotIn('visual reference',cleaned)
+        self.assertIn('Arena',cleaned)
+        e.practical_claim_guard(cleaned)
+
     def test_bad_revision_fails_closed(self):
         import json
         base={'title':'t','seo_title':'s','meta_description':'m','slug':'s','primary_keyword':'s','article_html':'<p>±5% '+('word '*310)+'</p>'}
