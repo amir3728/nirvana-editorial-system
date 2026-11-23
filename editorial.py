@@ -49,6 +49,9 @@ STYLE_RULES = (
     "is always slippery, or apply a manufacturer's product-specific description to all tiles. "
     "Attribute narrow claims to the cited source and present project choices as questions to check "
     "against the actual product specification rather than as general facts. "
+    "Do not define tile format as the intended wall or floor application. Do not equate size "
+    "tolerance with height differences or assert a smaller format is always more forgiving. "
+    "Do not describe a specific product indirectly by its size, finish or intended use near a link. "
     "Do not force a porcelain example "
     "or a rigid template into unrelated topics. Simplification must never introduce false claims. "
     "Where genuinely useful, naturally mention Nirvana within relevant sections and link descriptive "
@@ -1400,7 +1403,11 @@ PRACTICAL_FRAGILE_PATTERNS=(r'\bANSI\s*[A-Z]?\s*\d',r'\bISO\s*\d',r'(?:[±+−-]
               r'\blarge[ -]format\b[^.]{0,80}\b(?:any|typical small)\b',
               r'\bseamless\s+walls?\b',
               r'\b(?:flatter|level)\s+(?:subfloor|substrate|surface)\b',
-              r'\b(?:grout|joint)\b[^.]{0,70}\b\d+(?:[.,]\d+)?\s*(?:mm|millimet(?:er|re)s?)\b')
+              r'\b(?:grout|joint)\b[^.]{0,70}\b\d+(?:[.,]\d+)?\s*(?:mm|millimet(?:er|re)s?)\b',
+              r'\bformat\b[^.]{0,80}\bintended application\b',
+              r'\bsize tolerances?\b[^.]{0,120}\bheight differences?\b',
+              r'\bsmaller (?:formats?|tiles?)\b[^.]{0,60}\bmore forgiving\b',
+              r'\bexplore\b[^.]{0,100}\b(?:glossy|matte)\b[^.]{0,60}\b(?:floor|wall) tiles?\b')
 
 def practical_claim_guard(article_html, product_names=()):
     """Avoid fragile numerical claims under the lightweight review mode."""

@@ -54,6 +54,10 @@ class PracticalClaimGuardTests(unittest.TestCase):
                   '<p>Large tiles require a flatter substrate.</p>',
                   '<p>Check if you need a level substrate.</p>',
                   '<p>Check the recommended grout joint; some suggest 3 mm.</p>',
+                  '<p>Format refers to the intended application.</p>',
+                  '<p>Size tolerances help anticipate height differences.</p>',
+                  '<p>Smaller formats are more forgiving.</p>',
+                  '<p>Explore a 60 × 60 glossy floor tile.</p>',
                   '<p>Arena is a square tile with a moderate thickness.</p>']
         for body in examples:
             with self.subTest(body=body),self.assertRaises(e.Stop): e.practical_claim_guard(body,['Arena'])

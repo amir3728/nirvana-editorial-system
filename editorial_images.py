@@ -77,6 +77,13 @@ def _parse_plan(entries, result):
         raise ValueError('Invalid image section')
     if not isinstance(visual, str) or not 10 <= len(visual.strip()) <= 180:
         raise ValueError('Invalid visual description')
+    # For a visual comparison, the model often unnecessarily asks for a photo.
+    # A faithful diagram can explain the same comparison; this does not change
+    # the substantive details, which are still checked against the actual image.
+    if (re.search(r'\b(?:compar(?:e|ison|ing)|contrast(?:ing)?|matching|versus|side[ -]by[ -]side)\b', visual, re.I)
+            and not re.search(r'\b(?:photo(?:graph)?|picture)\b', entries[sid]['text'], re.I)):
+        visual = re.sub(r'^(?:a\s+)?(?:photo(?:graph)?|picture)\s+of\s+',
+                        'A clear depiction of ', visual.strip(), count=1, flags=re.I)
     if not isinstance(query, str) or not re.fullmatch(r'[A-Za-z0-9 -]{4,100}', query.strip()) or not 2 <= len(query.split()) <= 7:
         raise ValueError('Invalid image query')
     words = [w.lower().replace('colour', 'color') for w in query.split()]

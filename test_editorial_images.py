@@ -73,6 +73,15 @@ class ContextualImageTests(unittest.TestCase):
         result['query']='large format installation'
         self.assertEqual(im.plan(self.ARTICLE,e.plain,lambda _:result)['query'],'large format tile')
 
+    def test_comparison_can_use_diagram_without_changing_details(self):
+        result={'needed':True,'section_id':0,
+                'visual':'Photograph of matching and contrasting grout joints on tiles side by side',
+                'query':'tile grout'}
+        planned=im.plan(self.ARTICLE,e.plain,lambda _:result)
+        self.assertEqual(planned['visual'],'A clear depiction of matching and contrasting grout joints on tiles side by side')
+        result['visual']='Photograph of a worker applying grout to tiles'
+        self.assertEqual(im.plan(self.ARTICLE,e.plain,lambda _:result)['visual'],result['visual'])
+
     def test_one_broader_search_never_bypasses_visual_check(self):
         target={'id':0,'heading':'Joint','text':'x'*100,'insert_at':100,'visual':'visible tile joint','query':'tile grout color'}
         calls=[]
