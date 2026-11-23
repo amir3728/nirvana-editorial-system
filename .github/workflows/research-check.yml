@@ -87,3 +87,27 @@ jobs:
               except Exception as exc:
                   print('UNAVAILABLE',url,type(exc).__name__,str(exc)[:180])
           PY
+  held-draft-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      WORDPRESS_USERNAME: ${{ secrets.WORDPRESS_USERNAME }}
+      WORDPRESS_APP_PASSWORD: ${{ secrets.WORDPRESS_APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install -r requirements-images.txt
+      - name: Inspect held draft without changing it
+        run: PYTHONPATH=. python3 integration/held_image_diagnostic.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: private-held-draft-diagnostic
+          path: |
+            held-draft.html
+            held-candidate.webp
+          if-no-files-found: ignore
+          retention-days: 1

@@ -69,14 +69,4 @@ jobs:
           else
             mode=poll
           fi
-          case "$mode" in dry-run-audit) NIRVANA_SIMPLE_QA=false python3 editorial.py dry-run;; generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; context-image-test) PYTHONPATH=. python3 integration/held_image_diagnostic.py;; *) exit 1;; esac
-      - name: Save private diagnostic files briefly
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'context-image-test'
-        uses: actions/upload-artifact@v4
-        with:
-          name: private-held-draft-diagnostic
-          path: |
-            held-draft.html
-            held-candidate.webp
-          if-no-files-found: ignore
-          retention-days: 1
+          case "$mode" in dry-run-audit) NIRVANA_SIMPLE_QA=false python3 editorial.py dry-run;; generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; context-image-test) python3 image_preflight.py;; *) exit 1;; esac
