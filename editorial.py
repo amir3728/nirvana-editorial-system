@@ -41,7 +41,8 @@ STYLE_RULES = (
     "to them unless explicitly documented in the supplied catalogue excerpt. "
     "Place every link to a Nirvana product in its own brief paragraph with only a neutral "
     "invitation to explore it; discuss general installation or application considerations in "
-    "separate paragraphs, not next to the product link. "
+    "separate paragraphs, not next to the product link. Do not mention any named product "
+    "outside that neutral link, and do not imply its properties or applications. "
     "Use short concrete explanations and supported examples. For matte versus glossy finishes, "
     "do not infer slip resistance, wet-floor suitability, scratch resistance, cleaning frequency, "
     "or performance from finish alone. Do not claim matte always has more traction, that glossy "
@@ -1384,16 +1385,29 @@ def _generate_impl(dry_run=False):
         create_quality_hold(polished,content,uid)
         print('Draft created on hold for independent editorial review; approval not sent.')
 
-def practical_claim_guard(article_html):
+def practical_claim_guard(article_html, product_names=()):
     """Avoid fragile numerical claims under the lightweight review mode."""
     text=plain(article_html)
     patterns=(r'\bANSI\s*[A-Z]?\s*\d',r'\bISO\s*\d',r'(?:[±+−-]\s*)?\d+(?:[.,]\d+)?\s*%',
               r'\b\d+\s*/\s*\d+\s*(?:inch|in\b|mm)',
               r'\b(?:minimum|maximum)\s+(?:grout\s+)?(?:joint|grout)\s+(?:of\s+)?\d',
               r'\b(?:more|perfectly|fully)\s+level\s+(?:subfloor|substrate|surface)\b',
-              r'\bunlike\s+(?:solid\s+)?slabs?\b[^.]{0,100}\b(?:fixed|uniform|identical)\b')
+              r'\bunlike\s+(?:solid\s+)?slabs?\b[^.]{0,100}\b(?:fixed|uniform|identical)\b',
+              r'\bexact\s+footprint\b',
+              r'\b(?:order|dimensions|measurements)\b[^.]{0,60}\balways\b',
+              r'\blarge[ -]format\b[^.]{0,80}\b(?:any|typical small)\b',
+              r'\bseamless\s+walls?\b',
+              r'\b(?:flatter|level)\s+(?:subfloor|substrate|surface)\b')
     if any(re.search(p,text,re.I) for p in patterns):
         raise Stop('Unsupported numerical standard or installation specification; draft not created')
+    # Product names in separate unlinked paragraphs may otherwise evade the link guard.
+    # Permit neutral linked names only, not free-standing claims about named products.
+    without_product_links=re.sub(r'<a\s+[^>]*href=["\']https://nirvanaport\.com/tiles/[^"\']+["\'][^>]*>.*?</a\s*>',
+                                 ' ',article_html,flags=re.I|re.S)
+    remaining=plain(without_product_links)
+    for name in product_names:
+        if isinstance(name,str) and len(name.strip()) >= 3 and re.search(r'(?<!\w)'+re.escape(name.strip())+r'(?!\w)',remaining,re.I):
+            raise Stop('Unlinked named product mention; remove product-specific claims')
     # Product mentions may link to the catalogue but must not assert a product's
     # performance or recommended use from a thin catalogue snippet.
     for paragraph in re.findall(r'<(?:p|li)>[\s\S]*?</(?:p|li)>',article_html,re.I):
@@ -1405,7 +1419,13 @@ def practical_claim_guard(article_html):
 
 def repair_practical_claims(article,sources,context,urls):
     try:
-        practical_claim_guard(article['article_html'])
+        context_data=json.loads(context)
+        products=context_data.get('verified_internal_products',[]) if isinstance(context_data,dict) else []
+        names=[p.get('title','') for p in products if isinstance(p,dict)] if isinstance(products,list) else []
+    except (TypeError,ValueError):
+        names=[]
+    try:
+        practical_claim_guard(article['article_html'],names)
         return article
     except Stop:
         print('Practical QA: removing risky numerical and product-specific claims.',flush=True)
@@ -1415,6 +1435,8 @@ def repair_practical_claims(article,sources,context,urls):
             "performance, thickness, dimensions or suitability. Never infer structural support needs from thickness or format alone. Remove assertions that a more level substrate is generally required or that slabs have fixed uniform dimensions. Distinguish flatness from levelness. Do not add such claims in any form. Keep neutral links "
             "to relevant Nirvana pages. Put each product link in a separate brief paragraph containing "
             "only a neutral invitation, without any installation, performance, or suitability discussion. "
+            "Remove product names outside those neutral links. Avoid claiming nominal dimensions are exact "
+            "measurements, that dimension order is always fixed, or that a level substrate is required. "
             "Use only exact allowed links, balanced p, h2, h3, ul, ol, li, "
             "strong, em and a tags, no other attributes except href. Keep at least 300 useful words, "
             "but do not pad or repeat. Use only supplied source material; do not introduce facts. "
@@ -1432,7 +1454,7 @@ def repair_practical_claims(article,sources,context,urls):
         revised=remove_unapproved_simple_links({**article,'article_html':result['article_html']},urls)
         try:
             validate_article(revised,urls)
-            practical_claim_guard(revised['article_html'])
+            practical_claim_guard(revised['article_html'],names)
             originality_check(revised['article_html'],sources)
             risky_wording_check(revised['article_html'])
         except Stop as error:

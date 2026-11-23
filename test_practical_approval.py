@@ -46,6 +46,18 @@ class PracticalClaimGuardTests(unittest.TestCase):
     def test_blocks_fragile_standards_and_product_suitability(self):
         for body in ['<p>ANSI A137.1 specifies sizes.</p>','<p>Tolerance is ±3.00%.</p>', '<p>Use 3/16 inch grout.</p>', '<p><a href="https://nirvanaport.com/tiles/arena/">Arena</a> is lighter and suitable for walls.</p>']:
             with self.subTest(body=body),self.assertRaises(e.Stop): e.practical_claim_guard(body)
+    def test_blocks_observed_unsupported_claims_and_unlinked_product(self):
+        examples=['<p>Dimensions tell you the exact footprint.</p>',
+                  '<p>The order is always width by height.</p>',
+                  '<p>Large format means any tile larger than a typical small tile.</p>',
+                  '<p>These are designed for seamless walls.</p>',
+                  '<p>Large tiles require a flatter substrate.</p>',
+                  '<p>Check if you need a level substrate.</p>',
+                  '<p>Arena is a square tile with a moderate thickness.</p>']
+        for body in examples:
+            with self.subTest(body=body),self.assertRaises(e.Stop): e.practical_claim_guard(body,['Arena'])
+        e.practical_claim_guard('<p>Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>',['Arena'])
+
     def test_allows_example_dimensions_and_neutral_link(self):
         e.practical_claim_guard('<p>60 × 60 cm is a square format. Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>')
 
@@ -57,6 +69,16 @@ class PracticalRepairTests(unittest.TestCase):
         e.practical_claim_guard(safe)
         with self.assertRaises(e.Stop):
             e.practical_claim_guard('<p>For wall applications explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>')
+
+    def test_product_names_from_context_catch_unlinked_claims(self):
+        import json
+        base={'title':'t','seo_title':'s','meta_description':'m','slug':'s','primary_keyword':'s',
+              'article_html':'<p>Arena has a moderate thickness. '+('word '*310)+'</p>'}
+        fixed={'article_html':'<p>'+('word '*310)+'</p>'}
+        ctx=json.dumps({'verified_internal_products':[{'title':'Arena'}]})
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',return_value=(json.dumps(fixed),{})) as model:
+            self.assertEqual(e.repair_practical_claims(base,[],ctx,[])['article_html'],fixed['article_html'])
+            model.assert_called_once()
 
     def test_one_revision_removes_sensitive_numerical_claims(self):
         import json
