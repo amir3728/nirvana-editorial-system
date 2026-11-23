@@ -75,6 +75,9 @@ jobs:
               'https://www.uvceramic.com/packing-details',
               'https://www.uvceramic.com/',
               'https://www.valenzaceramic.com/packing-details.html',
+              'https://www.valenzaceramic.com/company-profile.html',
+              'https://www.lworldtiles.com/export',
+              'https://www.lworldtiles.com/about-us',
           ]
           for url in urls:
               try:
@@ -87,20 +90,3 @@ jobs:
               except Exception as exc:
                   print('UNAVAILABLE',url,type(exc).__name__,str(exc)[:180])
           PY
-  complete-held-draft:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      WORDPRESS_USERNAME: ${{ secrets.WORDPRESS_USERNAME }}
-      WORDPRESS_APP_PASSWORD: ${{ secrets.WORDPRESS_APP_PASSWORD }}
-      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: python3 -m pip install -r requirements-images.txt
-      - name: Complete one version-bound held draft without publishing
-        run: PYTHONPATH=. python3 integration/complete_quantity_draft.py
