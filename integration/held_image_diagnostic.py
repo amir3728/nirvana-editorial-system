@@ -12,7 +12,7 @@ def main():
     matches=[p for p in e.wp_list('posts','draft',uid) if e.is_ours(p,uid) and e.title(p).startswith(e.HOLD) and topic_marker('tile-area-carton-calculation') in e.raw(p)]
     if len(matches)!=1: raise e.Stop('Expected exactly one held quantity draft')
     post=matches[0]
-    print('Held draft ID:',post['id'],'status:',post['status'],flush=True)
+    print('Held draft ID:',post['id'],'status:',post['status'],'fingerprint:',e.fingerprint(post),flush=True)
     print('HELD DRAFT START',flush=True)
     print(e.raw(post),flush=True)
     print('HELD DRAFT END',flush=True)

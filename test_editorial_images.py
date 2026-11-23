@@ -36,6 +36,33 @@ class ContextualImageTests(unittest.TestCase):
         self.assertEqual(self.ARTICLE[out[0]['insert_at']-4:out[0]['insert_at']],'</p>')
         self.assertLessEqual(out[0]['insert_at'],self.ARTICLE.index('<h2>Other context'))
 
+    def test_generated_diagram_is_grounded_and_does_not_use_external_search(self):
+        article=('<h2>Measuring floor area</h2><p>For an L-shaped room floor, divide the space '
+                 'into smaller rectangles, calculate each and sum their areas before ordering tiles.</p>')
+        model=lambda _: {'needed':True,'section_id':0,'visual':'Diagram of an L-shaped floor divided into rectangles','query':'floor plan tile'}
+        with patch.object(im,'discover',side_effect=AssertionError('No external image is needed')):
+            result=im.choose(article,e.plain,model,lambda *_:None)
+        self.assertEqual(result['status'],'selected')
+        image=result['image']
+        self.assertEqual(image['candidate']['kind'],'original-l-shape')
+        self.assertEqual(image['target']['insert_at'],len(article))
+        self.assertLessEqual(len(image['webp']),150000)
+        with Image.open(io.BytesIO(image['webp'])) as picture:
+            self.assertEqual(picture.size,(1280,820))
+        figure=im.figure(image,'https://nirvanaport.com/wp-content/uploads/example.webp')
+        self.assertIn('Illustrative diagram',figure)
+        self.assertNotIn('Wikimedia',figure)
+
+    def test_generated_diagram_never_fills_unrelated_or_ungrounded_visual(self):
+        target={'text':'An L-shaped room floor is attractive with matching colors.',
+                'visual':'Diagram of an L-shaped floor divided into rectangles'}
+        self.assertIsNone(im.generated_l_shape(target))
+        target['text']='For an L-shaped room divide the floor into rectangles and sum the areas.'
+        target['visual']='A closeup of a ceramic tile cutter'
+        self.assertIsNone(im.generated_l_shape(target))
+        target['visual']='Photograph of L-shaped floor plan divided into rectangles'
+        self.assertIsNone(im.generated_l_shape(target))
+
     def test_no_need_means_no_search(self):
         with patch.object(im,'discover',side_effect=AssertionError('must not search')):
             self.assertEqual(im.choose(self.ARTICLE,e.plain,lambda _: {'needed':False},lambda *_:None)['status'],'not_needed')

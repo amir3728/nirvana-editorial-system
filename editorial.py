@@ -1004,9 +1004,9 @@ CURATED_SOURCES=(
     ('https://www.tileletter.com/tolerances-for-tile/', 'TileLetter: tile tolerances', {'rectified','calibrated','caliber','tolerance','size','dimension'}, ''),
     # First-party wall-tile manufacturer and independent retailers: source
     # selection and exact-quote identity/relevance verification still apply.
-    ('https://axolitiles.in/blog/how-many-tiles-do-i-need', 'Axoli: calculating tile quantities and boxes', {'tile','calculate','quantitie','quantity','area','wastage','carton','box'}, 'https://axolitiles.in/blog/morbi-tile-industry'),
-    ('https://www.ceramictileimports.com.au/blog/how-many-tiles-do-i-need/', 'Ceramic Tile Imports: measuring and ordering tiles', {'tile','calculate','quantitie','quantity','area','wastage','carton','box'}, ''),
-    ('https://www.tileamerica.com/trade/installers-builders/tile-pro-blog/don-t-come-up-short-pro-tile-ordering-guidelines-for-large-tiles', 'Tile America: ordering and waste for large tiles', {'tile','calculate','quantitie','quantity','area','wastage','carton','box'}, ''),
+    ('https://axolitiles.in/blog/how-many-tiles-do-i-need', 'Axoli: calculating tile quantities and boxes', {'calculate','quantitie','quantity','area','wastage','carton','box'}, 'https://axolitiles.in/blog/morbi-tile-industry'),
+    ('https://www.ceramictileimports.com.au/blog/how-many-tiles-do-i-need/', 'Ceramic Tile Imports: measuring and ordering tiles', {'calculate','quantitie','quantity','area','wastage','carton','box'}, ''),
+    ('https://www.tileamerica.com/trade/installers-builders/tile-pro-blog/don-t-come-up-short-pro-tile-ordering-guidelines-for-large-tiles', 'Tile America: ordering and waste for large tiles', {'calculate','quantitie','quantity','area','wastage','carton','box'}, ''),
 )
 
 # Restrict external research to a small independently checked publisher list.

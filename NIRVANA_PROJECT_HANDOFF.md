@@ -1,3 +1,12 @@
+## 2026-11-23 — Quantity draft made; image and accuracy follow-up
+
+- Branch run https://github.com/amir3728/nirvana-editorial-system/actions/runs/45154408188 created held WordPress draft 300; it did not publish or send an approval button. Image selection said a relevant visual was needed but unavailable. A read-only diagnostic https://github.com/amir3728/nirvana-editorial-system/actions/runs/45155621844 found a conceptual L-shaped floor diagram was requested, no exact Commons results and Groq vision returned HTTP 429. These are distinct limitations; do not call the image check successful.
+- Human inspection found inaccuracies or oversimplification in the held draft, including a false comparison of flooring estimation, confusing wastage with the allowance, an inaccurate units warning, and an unsupported claim about wider joints reducing coverage. The draft must be corrected before review; being saved on hold does not mean the article is approved.
+- Added a tightly scoped original schematic for a section that explicitly describes splitting an L-shaped floor into rectangles and adding areas, only when the planner requests a corresponding diagram or plan. It does not rely on third-party images and does not invent measurements, represent an actual room, or depict a doorway. Checked its rendered output visually. All other image requests retain Commons rights and vision checks, and failure still holds drafts. Local suite: 245 tests passed; verify on GitHub and on an isolated WordPress before any production attachment.
+- Search remains unreliable beyond the curated topic sources. Quantity tags were narrowed to avoid treating quantity guides as packaging sources. Separate read-only tests https://github.com/amir3728/nirvana-editorial-system/actions/runs/45154628922 found UV Ceramic and Valenza packing tables accessible but a Contigo guide unreadable; no general packaging-source solution has been validated. Automation is enabled; publication requires user approval.
+
+---
+
 ## 2026-11-23 — Production activated; research coverage repair
 
 - Latest user direction: generation should remain enabled and proceed, but nothing may be published without explicit user approval. Main was fast-forwarded to `9ff5659`; GitHub variables `NIRVANA_AUTOMATION_ENABLED`, `NIRVANA_CONTEXT_IMAGES_ENABLED`, `NIRVANA_POLLING_ENABLED`, and `NIRVANA_USE_WP_BRIDGE` are true. No automatic publication is authorized.

@@ -298,11 +298,48 @@ def rank_candidates(candidates, target):
     return [candidate for _,candidate in sorted(unique,key=lambda pair:pair[0],reverse=True)]
 
 
+def generated_l_shape(target):
+    """Illustrate one specifically described floor-area decomposition, never arbitrary topics."""
+    text=target.get('text','').lower()
+    visual=target.get('visual','').lower()
+    if not (re.search(r'\bl[ -]shaped\b',text) and re.search(r'\b(?:room|floor)',text)
+            and re.search(r'\brectangl',text) and re.search(r'\b(?:sum|add)',text)
+            and re.search(r'\bl[ -]shaped\b',visual) and re.search(r'\b(?:floor|room)',visual)
+            and re.search(r'\brectangl',visual) and re.search(r'\b(?:diagram|illustration|schematic|plan)\b',visual)
+            and not re.search(r'\b(?:photo(?:graph)?|picture)\b',visual)):
+        return None
+    from PIL import Image, ImageDraw, ImageFont
+    image=Image.new('RGB',(1280,820),'#f5f6f7'); draw=ImageDraw.Draw(image)
+    def font(size,bold=False):
+        try: return ImageFont.truetype('DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf',size)
+        except OSError: return ImageFont.load_default(size=size)
+    draw.text((74,55),'An L-shaped floor: split into rectangles',font=font(34,True),fill='#172b41')
+    # The two adjoining rectangular surfaces share only their edge; no door,
+    # scale, actual measurements, tiles or real room are implied.
+    draw.rectangle((142,164,846,402),fill='#d9e8ed',outline='#263f50',width=5)
+    draw.rectangle((142,402,498,660),fill='#f2dfb6',outline='#263f50',width=5)
+    draw.text((458,256),'A',font=font(56,True),fill='#263f50')
+    draw.text((294,497),'B',font=font(56,True),fill='#263f50')
+    draw.text((909,255),'AREA A',font=font(26,True),fill='#263f50')
+    draw.text((909,305),'+ AREA B',font=font(26,True),fill='#263f50')
+    draw.line((908,356,1135,356),fill='#70818a',width=3)
+    draw.text((909,379),'TOTAL AREA',font=font(23,True),fill='#263f50')
+    draw.text((75,740),'Illustrative layout; measure your own floor.',font=font(25),fill='#415761')
+    buf=io.BytesIO(); image.save(buf,format='WEBP',quality=82,method=4)
+    data=buf.getvalue()
+    if len(data)>150000: raise ValueError('Generated diagram too large')
+    return {'target':target,'candidate':{'kind':'original-l-shape'},'webp':data,'width':1280,'height':820,
+            'alt':'Illustrative L-shaped floor divided into two rectangles, A and B, whose areas are added.'}
+
+
 def choose(article_html, plain, call_model, assess_image):
     """Return a vetted candidate, or None. No candidate is uploaded here."""
     target = plan(article_html, plain, call_model)
     if not target:
         return {'status':'not_needed'}
+    diagram=generated_l_shape(target)
+    if diagram:
+        return {'status':'selected','image':diagram}
     assessed=0
     candidates=[]
     # Openverse supplies only page IDs; authoritative Commons metadata is
@@ -357,6 +394,9 @@ def figure(candidate, media_url):
         raise ValueError('Unapproved WordPress media URL')
     c = candidate['candidate']
     escape = lambda s: html.escape(str(s), quote=True)
+    if c.get('kind') == 'original-l-shape':
+        return ('<figure class="wp-block-image"><img src="'+escape(media_url)+'" alt="'+escape(candidate['alt'])+'" width="'+str(candidate['width'])+'" height="'+str(candidate['height'])+'" loading="lazy" />'
+                '<figcaption>Illustrative diagram: split the floor into rectangles and add their areas.</figcaption></figure>')
     artist = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', html.unescape(c['artist']))).strip()
     if not artist:
         artist = 'Wikimedia Commons contributor'
