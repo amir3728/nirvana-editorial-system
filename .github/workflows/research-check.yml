@@ -49,17 +49,3 @@ jobs:
           persist-credentials: false
       - name: Check bounded three-word image search without uploads
         run: PYTHONPATH=. python3 integration/context_image_recall_test.py
-  image-streak-inspect:
-    runs-on: ubuntu-latest
-    timeout-minutes: 4
-    steps:
-      - uses: actions/checkout@v4
-      - name: Inspect recent published image streak without writes
-        run: |
-          python3 - <<'PY'
-          import editorial as e
-          posts=e.wp_list('posts')
-          for post in posts[:2]:
-              print('RECENT',post.get('id'),e.plain(e.title(post))[:120],'image=',e.post_has_image(post))
-          print('IMAGE_REQUIRED',e.image_required_after_two(posts))
-          PY
