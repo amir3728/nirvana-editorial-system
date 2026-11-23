@@ -28,8 +28,9 @@ jobs:
           curl --fail --silent --show-error --location https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar -o "$RUNNER_TEMP/wp-cli.phar"
           echo 'ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c  '"$RUNNER_TEMP/wp-cli.phar" | sha256sum -c -
           wp() { php "$RUNNER_TEMP/wp-cli.phar" --path="$RUNNER_TEMP/wordpress" "$@"; }
-          wp core download --version=7.1.5 --quiet
-          wp core verify-checksums --quiet
+          # System tar preserves long pathnames that WP-CLI's archive unpacker truncates.
+          curl --fail --silent --show-error --location https://wordpress.org/wordpress-7.1.5.tar.gz | tar -xz -C "$RUNNER_TEMP"
+          wp core verify-checksums
           wp config create --dbname=wp_test --dbuser=root --dbpass=local-test-only --dbhost=127.0.0.1:3306 --quiet
           wp core install --url=http://127.0.0.1:8888 --title='Local Test' --admin_user=lab_admin --admin_password='local-test-only-password' --admin_email=lab@example.invalid --skip-email --quiet
           wp option update siteurl 'http://127.0.0.1:8888' --quiet
