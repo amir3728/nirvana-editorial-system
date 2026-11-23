@@ -49,22 +49,50 @@ jobs:
           persist-credentials: false
       - name: Check bounded three-word image search without uploads
         run: PYTHONPATH=. python3 integration/context_image_recall_test.py
-  inspect:
+  close-packaging:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect held packaging draft without changes
+        with:
+          persist-credentials: false
+      - name: Correct and send one existing draft for explicit review
         env:
           WORDPRESS_USERNAME: ${{ secrets.WORDPRESS_USERNAME }}
           WORDPRESS_APP_PASSWORD: ${{ secrets.WORDPRESS_APP_PASSWORD }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
         run: |
           python3 - <<'PY'
-          import json, editorial as e
+          import editorial as e
+          pid=305
+          expected='fc09fc8ca959bd51'
+          name='Tile Packaging Explained: Cartons, Pallets and Shipping Weight'
+          content='''<p>Tile packaging information helps buyers plan quantities, deliveries and transport. A packing list connects the tile itself with the cartons and pallets used to move it. The figures are specific to the product and shipment, so ask for the relevant manufacturer's current details before making a booking.</p>
+          <h2>What to Check on a Carton</h2>
+          <p>A carton groups tiles for handling. Ask the supplier how many pieces are in each carton, the coverage per carton and the gross carton weight. Formats and packing configurations vary: dimensions alone do not reliably tell you how many pieces or how much coverage a box contains. Check whether the listed coverage relates to full pieces, and confirm how partial orders are handled.</p>
+          <h2>How Cartons Are Palletised</h2>
+          <p>Cartons can be secured together on pallets for transport. The number of cartons per pallet, the dimensions of the loaded pallet and the securing method depend on the supplier's packing configuration. L World Tiles describes cartons being shrink-wrapped and strapped to pallets for export; this is an example of one supplier's process, not a rule for every shipment.</p>
+          <p>Request the loaded pallet dimensions, cartons per pallet, total pallet count and a description of the wrapping and strapping. These details help the carrier and receiving team plan space, unloading equipment and handling.</p>
+          <h2>Understanding the Weights</h2>
+          <p>Clarify what each weight includes. A carton gross weight can include tiles and carton packaging; a loaded pallet weight can also include the pallet and additional securing materials. Ask the supplier for the shipment's net and gross weights and their definitions instead of assuming that a carton weight includes the entire pallet.</p>
+          <p>For illustration only, if 20 cartons each have a gross weight of 25 kg and their pallet and additional wrapping together weigh 20 kg, the loaded pallet totals 520 kg. Actual weights must come from the supplier's packing list or measurements.</p>
+          <h2>Before Booking Transport</h2>
+          <p>Check the packing list against the order: product and format, cartons, coverage, pallet count, dimensions and weights. Manufacturer packing tables, such as those in the references, show how details can vary between products. They are not universal container-capacity tables. Ask the freight provider to assess the specific shipment against applicable transport limits, container dimensions and handling requirements.</p>
+          <p>For project-specific information, <a href="https://nirvanaport.com/contact/">contact Nirvana</a>; for more guidance, visit the <a href="https://nirvanaport.com/blog/">blog</a>.</p>
+          <h2>References</h2><ul><li><a href="https://www.lworldtiles.com/export/">L World Tiles: packing and pallet export details</a></li><li><a href="https://www.uvceramic.com/packing-details">UV Ceramic: packing details</a></li><li><a href="https://www.valenzaceramic.com/packing-details.html">Valenza: packing details</a></li></ul>
+          <p>We strive to use reliable sources for our content.</p>
+          <!-- NIRVANA_EDITORIAL_SYSTEM_V1 -->
+          <!-- NIRVANA_TOPIC:tile-packaging-pallets -->
+          <!-- NIRVANA_IMAGE_UNAVAILABLE -->'''
           uid=e.wp('/users/me?context=edit')['id']
-          for p in e.own_drafts(uid):
-              t=e.title(p)
-              if t.startswith(e.HOLD) and 'packag' in t.lower():
-                  p=e.current_post(p['id'])
-                  print('HELD-PACKAGING',json.dumps({'id':p['id'],'title':e.title(p),'fingerprint':e.fingerprint(p),'content':e.raw(p),'status':p['status'],'featured_media':p.get('featured_media')},ensure_ascii=False))
+          post=e.current_post(pid)
+          if not e.is_ours(post,uid) or post.get('status')!='draft' or e.title(post)!=e.HOLD+name or e.fingerprint(post)!=expected or e.SOURCE_NOTE not in e.raw(post) or e.topic_marker('tile-packaging-pallets') not in e.raw(post) or post.get('featured_media')!=0:
+              raise e.Stop('Draft changed or is not the expected image hold; no write')
+          e.wp('/posts/'+str(pid),{'title':name,'content':content},'POST')
+          saved=e.current_post(pid)
+          if not e.is_ours(saved,uid) or saved.get('status')!='draft' or e.title(saved)!=name or e.raw(saved)!=content or saved.get('featured_media')!=0:
+              raise e.Stop('Draft readback mismatch; no review sent; inspect WordPress')
+          e.wait_for_review(saved)
+          print('Corrected held draft sent without image for explicit approval; not published.')
           PY
