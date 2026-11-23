@@ -12,6 +12,7 @@ import re
 import socket
 import sys
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 from urllib.parse import urlparse, urlencode, parse_qs, urljoin
 from urllib.request import Request, urlopen
@@ -680,6 +681,23 @@ def remove_stock_openers(article):
         r"(<p>)(?:in conclusion,|in summary,|in today['’]s fast-paced world,"
         r"|it(?:'s| is) important to note that)\s+([a-z])",re.I)
     return {**article,'article_html':pattern.sub(lambda m:m.group(1)+m.group(2).upper(),body)}
+
+def restore_missing_slug(article, previous):
+    """Restore a valid initial slug or derive one from the actual title."""
+    if isinstance(article.get('slug'),str) and article['slug'].strip():
+        return article
+    old=previous.get('slug') if isinstance(previous,dict) else None
+    if isinstance(old,str) and len(old)<=100 and re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',old):
+        slug=old
+    else:
+        title_value=article.get('title')
+        if not isinstance(title_value,str): return article
+        # Preserve word boundaries across Unicode dashes.
+        title_value=re.sub(r'[\u2010-\u2015]','-',title_value)
+        ascii_title=unicodedata.normalize('NFKD',title_value).encode('ascii','ignore').decode().lower()
+        slug=re.sub(r'[^a-z0-9]+','-',ascii_title).strip('-')[:100].rstrip('-')
+        if not slug: return article
+    return {**article,'slug':slug}
 
 def validate_article(data, urls):
     for k in ('title','seo_title','meta_description','slug','primary_keyword','article_html'):
@@ -1451,6 +1469,7 @@ def _generate_impl(dry_run=False):
     # on the free token-per-minute quota; all downstream checks remain mandatory.
     if os.environ.get('NIRVANA_SIMPLE_QA') == 'true': review_base=review_base.replace('550 to 700','350 to 500').replace('never fewer than 500','never fewer than 300')
     polished=json_response(gemini('Senior and final AI editorial pass (not a human or guaranteed independent check): improve clarity, originality, accuracy and structure; remove generic AI-like filler, repetitive transitions, padding and formulaic conclusions while preserving meaningful qualifications and factual support; vary rhythm naturally without inventing personal experience. Enforce a useful plain-English opening and gradual technical depth; check search intent and unsupported claims. '+review_base+json.dumps(draft,ensure_ascii=False),json_mode=True)[0],'polish')
+    polished=restore_missing_slug(polished,draft)
     check_article_topic(polished,proposal['topic'],inventory)
     polished=remove_unapproved_simple_links(polished,base_urls+source_urls)
     if os.environ.get('NIRVANA_SIMPLE_QA') != 'true': polished=expand_short_article(polished,data_context)

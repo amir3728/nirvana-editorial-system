@@ -55,6 +55,14 @@ class TopicPlanTests(unittest.TestCase):
         self.assertIn('<p>A result may not apply to a different finish.</p>',out)
         self.assertIn('<a href=\"https://example.com/\">In conclusion</a>',out)
 
+    def test_missing_slug_uses_valid_draft_or_safe_title_slug(self):
+        article={'title':'Rectified vs. Non‑Rectified Tiles'}
+        self.assertEqual(e.restore_missing_slug(article,{'slug':'original-slug'})['slug'],'original-slug')
+        self.assertEqual(e.restore_missing_slug(article,{'slug':'INVALID!'})['slug'],
+                         'rectified-vs-non-rectified-tiles')
+        self.assertEqual(e.restore_missing_slug({**article,'slug':'chosen'},{} )['slug'],'chosen')
+        self.assertNotIn('slug',e.restore_missing_slug({'title':'***'},{}))
+
     def test_groq_only_used_on_generation_with_its_configured_key(self):
         import os
         with patch.dict(os.environ,{'GROQ_API_KEY':'placeholder','OPENROUTER_API_KEY':'placeholder'}), \
