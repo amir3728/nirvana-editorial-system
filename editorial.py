@@ -1417,6 +1417,10 @@ PRACTICAL_FRAGILE_PATTERNS=(r'\bANSI\s*[A-Z]?\s*\d',r'\bISO\s*\d',r'(?:[±+−-]
               r'\bsize tolerances?\b[^.]{0,120}\bheight differences?\b',
               r'\bsmaller (?:formats?|tiles?)\b[^.]{0,60}\bmore forgiving\b',
               r'\brigid building (?:materials|blocks)\b',
+              r'\bunlike materials where dimensions\b[^.]{0,60}\bfixed\b',
+              r'\b(?:does not|doesn.t|not|never)\b[^.]{0,45}\bflat substrate\b[^.]{0,40}\brequired\b',
+              r'\bedges? (?:are|is) not mechanically cut\b',
+              r'\bformat\b[^.]{0,50}\blarge[ -]format panel\b',
               r'\bnominal size\b[^.]{0,30}\btarget dimension\b',
               r'\bformat numbers\b[^.]{0,120}\b(?:intended )?face area\b',
               r'\b(?:size categories|categories)\b[^.]{0,80}\b(?:edge precision|edges)\b',
@@ -1424,12 +1428,23 @@ PRACTICAL_FRAGILE_PATTERNS=(r'\bANSI\s*[A-Z]?\s*\d',r'\bISO\s*\d',r'(?:[±+−-]
               r'\btiles?\s+are\s+not\s+individually\s+cut\b',
               r'\bcalibrated tiles?\b[^.]{0,80}\bmore varied edges\b',
               r'\bexplore\b[^.]{0,100}\b(?:glossy|matte)\b[^.]{0,60}\b(?:floor|wall) tiles?\b')
-PRODUCT_LINK_RISK=r'\b(?:stiffness|stiffer|rigidity|lighter|heavier|wall applications?|floor applications?|suitable for|ideal for|designed for|structural support|flexing|size|format|dimensions?|thickness|matte|glossy|finish)\b|\d'
+PRODUCT_LINK_RISK=r'\b(?:stiffness|stiffer|rigidity|lighter|heavier|wall applications?|floor applications?|suitable for|ideal for|designed for|structural support|flexing|sizes?|formats?|dimensions?|thickness|matte|glossy|finish(?:es)?)\b|\d'
 
 def risky_product_link_paragraphs(article_html):
     return [paragraph for paragraph in re.findall(r'<(?:p|li)>[\s\S]*?</(?:p|li)>',article_html,re.I)
             if re.search(r'href=["\']https://nirvanaport\.com/tiles/',paragraph,re.I)
             and re.search(PRODUCT_LINK_RISK,plain(paragraph),re.I)]
+
+def risky_product_reference_paragraphs(article_html):
+    """Block a descriptive cross-paragraph reference to a thin product record."""
+    blocks=re.findall(r'<(?:p|li)>[\s\S]*?</(?:p|li)>',article_html,re.I)
+    found=[]
+    for previous,current in zip(blocks,blocks[1:]):
+        if (re.search(r'href=["\']https://nirvanaport\.com/tiles/',current,re.I)
+                and re.search(PRODUCT_LINK_RISK,plain(previous),re.I)
+                and re.search(r'\b(?:following|next|this)\s+(?:product|tile)\s+(?:page|link)\b',plain(previous),re.I)):
+            found.append(previous)
+    return found
 
 def neutralize_simple_product_paragraphs(article_html):
     """Remove only simple single-sentence product claims while preserving the link."""
@@ -1466,7 +1481,7 @@ def practical_claim_guard(article_html, product_names=()):
             raise Stop('Unlinked named product mention; remove product-specific claims')
     # Product mentions may link to the catalogue but must not assert a product's
     # performance or recommended use from a thin catalogue snippet.
-    if risky_product_link_paragraphs(article_html):
+    if risky_product_link_paragraphs(article_html) or risky_product_reference_paragraphs(article_html):
         raise Stop('Unverified product suitability or dimension claim; draft not created')
 
 
@@ -1523,7 +1538,7 @@ def repair_practical_claims(article,sources,context,urls):
         matches=[]
         for pattern in PRACTICAL_FRAGILE_PATTERNS:
             matches.extend(m.group(0)[:160] for m in re.finditer(pattern,current_text,re.I))
-        matches.extend(plain(p)[:200] for p in risky_product_link_paragraphs(current)[:4])
+        matches.extend(plain(p)[:200] for p in (risky_product_link_paragraphs(current)+risky_product_reference_paragraphs(current))[:4])
         diagnostic=('\nRemove these detected risky fragments in context, not merely the numbers: '+
                     json.dumps(matches[:12],ensure_ascii=False) if matches else '')
         result=json_response(gemini(prompt+feedback+diagnostic+'\nARTICLE:\n'+current,json_mode=True)[0],'practical QA revision')

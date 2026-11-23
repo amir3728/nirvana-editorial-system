@@ -60,6 +60,10 @@ class PracticalClaimGuardTests(unittest.TestCase):
                   '<p>Explore a 60 × 60 glossy floor tile.</p>',
                   '<p>Unlike rigid building materials, tiles come in sizes.</p>',
                   '<p>They differ from the exact sizes of rigid building blocks because tiles vary.</p>',
+                  '<p>Unlike materials where dimensions are often fixed, tiles vary.</p>',
+                  '<p>This does not mean that a flat substrate is required.</p>',
+                  '<p>The edges are not mechanically cut to a precise finish.</p>',
+                  '<p>A 60 × 120 cm format is often referred to as a large-format panel.</p>',
                   '<p>The nominal size is the target dimension used for ordering.</p>',
                   '<p>Tile format numbers, such as 60 × 60 cm, indicate the intended face area.</p>',
                   '<p>The primary difference between categories lies in edge precision.</p>',
@@ -69,6 +73,12 @@ class PracticalClaimGuardTests(unittest.TestCase):
         for body in examples:
             with self.subTest(body=body),self.assertRaises(e.Stop): e.practical_claim_guard(body,['Arena'])
         e.practical_claim_guard('<p>Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>',['Arena'])
+
+    def test_detects_unverified_description_in_preceding_paragraph(self):
+        link='<p>Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>'
+        with self.assertRaises(e.Stop):
+            e.practical_claim_guard('<p>For a visual reference of formats and finishes, explore the following product page.</p>'+link)
+        e.practical_claim_guard('<p>Compare formats using the actual technical data.</p>'+link)
 
     def test_separates_example_dimensions_from_neutral_product_link(self):
         e.practical_claim_guard('<p>60 × 60 cm is a square format.</p><p>Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a>.</p>')
