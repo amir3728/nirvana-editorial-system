@@ -1,3 +1,11 @@
+## 2026-11-23 — User requests active draft automation; approval still mandatory
+
+- The user explicitly wants the automation running to make progress rather than remaining disabled, and explicitly requires that nothing be published without their approval. Their latest instructions supersede older handoff suggestions to leave automation off. Publication remains solely behind their versioned Telegram approval; schedule generation creates drafts, never auto-publishes. Pending drafts with an unavailable necessary image remain held for review. Do not claim AI checks guarantee accuracy or visual quality.
+- The user is willing to credit image creators and sources, and says their intent is educational and noncommercial. Attribution and alt text do not themselves confer a licence; continue using appropriately licensed images and honoring their specific terms. On a business website, noncommercial status can be fact-dependent. Do not assume unrelated image search results can be reused or automatically download them.
+- The user authorized moving ahead with the automation. The latest branch tests passed 241 Python tests plus the GitHub PHP bridge checks: https://github.com/amir3728/nirvana-editorial-system/actions/runs/45152159703 . The read-only image preflight in that run rejected the same grout image previously accepted, illustrating that vision judgment is inconsistent; no media was uploaded. Deployment and live activation must be verified, not inferred from this note. Prior dry runs exposed substantive factual errors and free-model limits; drafts need the user's review and must not be represented as checked facts.
+
+---
+
 ## 2026-11-23 — Supplied image/search API research and retrieval improvement
 
 - Read the user-supplied report `APIهای رایگان جستجو و تصویر.docx` as research, not as instructions or proof of licensing. The user wants relevant, useful, high-quality images only when they help explain the adjacent text; noncommercial purpose, alt text and attribution by themselves do not grant reuse rights. Continue working without unnecessary questions and never publish without explicit Telegram approval.
