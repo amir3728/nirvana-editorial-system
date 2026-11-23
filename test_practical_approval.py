@@ -58,6 +58,10 @@ class PracticalClaimGuardTests(unittest.TestCase):
                   '<p>Size tolerances help anticipate height differences.</p>',
                   '<p>Smaller formats are more forgiving.</p>',
                   '<p>Explore a 60 × 60 glossy floor tile.</p>',
+                  '<p>Unlike rigid building materials, tiles come in sizes.</p>',
+                  '<p>The primary difference between categories lies in edge precision.</p>',
+                  '<p>The tiles are not individually cut to a precise dimension.</p>',
+                  '<p>Calibrated tiles, with their slightly more varied edges, need wider joints.</p>',
                   '<p>Arena is a square tile with a moderate thickness.</p>']
         for body in examples:
             with self.subTest(body=body),self.assertRaises(e.Stop): e.practical_claim_guard(body,['Arena'])
