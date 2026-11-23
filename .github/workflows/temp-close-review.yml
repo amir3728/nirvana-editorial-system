@@ -1,0 +1,25 @@
+name: Temporary closeout inspection
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect held packaging draft without changes
+        env:
+          WORDPRESS_USERNAME: ${{ secrets.WORDPRESS_USERNAME }}
+          WORDPRESS_APP_PASSWORD: ${{ secrets.WORDPRESS_APP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import json, editorial as e
+          uid=e.wp('/users/me?context=edit')['id']
+          for p in e.own_drafts(uid):
+              t=e.title(p)
+              if t.startswith(e.HOLD) and 'packag' in t.lower():
+                  p=e.current_post(p['id'])
+                  print('HELD-PACKAGING',json.dumps({'id':p['id'],'title':e.title(p),'fingerprint':e.fingerprint(p),'content':e.raw(p),'status':p['status'],'featured_media':p.get('featured_media')},ensure_ascii=False))
+          PY

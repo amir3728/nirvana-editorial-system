@@ -14,6 +14,42 @@ class PracticalApprovalTests(unittest.TestCase):
             self.assertIn('هوش مصنوعی',text)
             self.assertEqual(kbd[0][0]['callback_data'],f"p:13:{e.fingerprint(self.post)}")
             self.assertIn('Rank Math',text)
+    def test_missing_image_warning_persists_in_review(self):
+        self.post['content']['raw'] += '\n<!-- NIRVANA_IMAGE_UNAVAILABLE -->'
+        with patch.object(e,'send') as send:
+            e.wait_for_review(self.post)
+        self.assertIn('بدون تصویر',send.call_args.args[0])
+        self.assertEqual(send.call_args.args[1][0][0]['callback_data'],
+                         f"p:13:{e.fingerprint(self.post)}")
+    def test_image_availability_does_not_block_practical_review(self):
+        for status in ('needed_unavailable','unknown'):
+            with self.subTest(status=status),patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), \
+                 patch.object(e,'create_review_draft') as review,patch.object(e,'create_quality_hold') as hold:
+                e.finish_generated_draft({},'body',7,{'status':status})
+                self.assertIn('NIRVANA_IMAGE_UNAVAILABLE',review.call_args.args[1])
+                self.assertIsNone(review.call_args.args[3])
+                hold.assert_not_called()
+    def test_selected_and_unnecessary_images_do_not_get_missing_warning(self):
+        for result in ({'status':'not_needed'}, {'status':'disabled'},
+                       {'status':'selected','image':{'vetted':True}}):
+            with self.subTest(result=result),patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), \
+                 patch.object(e,'create_review_draft') as review:
+                e.finish_generated_draft({},'body',7,result)
+                self.assertEqual(review.call_args.args[1],'body')
+                self.assertEqual(review.call_args.args[3],result.get('image'))
+    def test_strict_evidence_hold_is_not_weakened(self):
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'false'}), \
+             patch.object(e,'create_review_draft') as review,patch.object(e,'create_quality_hold') as hold:
+            e.finish_generated_draft({},'body',7,{'status':'needed_unavailable'})
+            hold.assert_called_once_with({},'body',7)
+            review.assert_not_called()
+    def test_invalid_selection_does_not_create_draft(self):
+        for result in ({'status':'garbage'},{'status':'selected'}):
+            with self.subTest(result=result),patch.object(e,'create_review_draft') as review, \
+                 patch.object(e,'create_quality_hold') as hold,self.assertRaises(e.Stop):
+                e.finish_generated_draft({},'body',7,result)
+            review.assert_not_called()
+            hold.assert_not_called()
     def test_authorized_matching_approval_publishes_only_status(self):
         published={'status':'publish','link':'https://nirvanaport.com/article/'}
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post),patch.object(e,'wp',return_value=published) as write,patch.object(e,'send') as send,patch.object(e,'telegram'):

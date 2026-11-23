@@ -405,6 +405,9 @@ def wait_for_review(post, extra=''):
     if type(pid)!=int or pid<=0: raise Stop('Invalid review target')
     preview=SITE+'/?p='+str(pid)+'&preview=true'
     sig=fingerprint(post)
+    if '<!-- NIRVANA_IMAGE_UNAVAILABLE -->' in raw(post):
+        extra=('⚠️ برای این مقاله تصویر مناسب پیدا یا بررسی نشد؛ پیش‌نویس بدون تصویر است. '
+               'پیش از تأیید، مناسب بودن مقاله بدون تصویر را هم بررسی کن.\n\n'+extra)
     msg=('📝 مقاله آماده بررسی است\n\n'+plain(title(post))+
          '\n\nپیش‌نمایش کامل (نیازمند ورود به وردپرس):\n'+preview+'\n\n'+extra+
          '\n\nمنابع در انتهای مقاله آمده‌اند؛ بررسی با هوش مصنوعی است و ممکن است خطا داشته باشد. '
@@ -1402,11 +1405,21 @@ def _generate_impl(dry_run=False):
         print('Context image status:', image_result['status'], '(nothing uploaded)', flush=True)
         print('Dry run finished; no post created or message sent.')
         return
-    if image_result['status'] in ('needed_unavailable','unknown'):
-        create_quality_hold(polished,content,uid,reason='image')
-        print('Draft held: image requirement could not be met or checked.',flush=True)
-    elif os.environ.get('NIRVANA_SIMPLE_QA') == 'true':
-        create_review_draft(polished,content,uid,image_result.get('image'))
+    finish_generated_draft(polished,content,uid,image_result)
+
+def finish_generated_draft(polished,content,uid,image_result):
+    """An unavailable image does not block practical-mode editorial review."""
+    status=image_result.get('status')
+    if status not in ('selected','not_needed','disabled','needed_unavailable','unknown'):
+        raise Stop('Invalid image selection status; draft not created')
+    if status=='selected' and not image_result.get('image'):
+        raise Stop('Selected image missing; draft not created')
+    if os.environ.get('NIRVANA_SIMPLE_QA') == 'true':
+        if status in ('needed_unavailable','unknown'):
+            # Persistent marker ensures resending the review retains the warning.
+            content+='\n<!-- NIRVANA_IMAGE_UNAVAILABLE -->'
+            print('Image unavailable: sending draft without image for explicit review.',flush=True)
+        create_review_draft(polished,content,uid,image_result.get('image') if status=='selected' else None)
     else:
         create_quality_hold(polished,content,uid)
         print('Draft created on hold for independent editorial review; approval not sent.')
