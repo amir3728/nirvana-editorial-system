@@ -1,8 +1,13 @@
 # Research-fetch DNS safety: investigation only
 
-**Status:** candidate vulnerability; reproduced with a simulated resolver and transport, not against a real internal service. No production mitigation or deployment has been made. Keep the destination's Actions and scheduling disabled while evaluating it.
+**Current code:** `editorial.fetch_public` delegates to `safe_fetch.fetch`, which
+validates DNS results and connects directly to a validated IP on each redirect,
+while preserving TLS hostname verification and SNI. Regression and loopback TLS
+tests cover the former check/connect gap. This is not a complete independent
+security audit or proof against every SSRF scenario. The historical investigation
+below describes the earlier urllib implementation, not the current fetch path.
 
-## Finding
+## Historical finding
 `editorial.public_url` checks that all DNS results for a requested HTTPS host are global. `fetch_public` then passes the original hostname to an independently resolving `urllib` transport; it checks the URL again after a response. Therefore the check and the actual network destination are not bound together. If a hostname resolves to a public address during validation but to a private address when a transport or proxy resolves it, a request may be sent to an unvalidated address before the final check. Redirects have the same check/connect separation. HTTPS certificate validation, actual network reachability, proxy configuration and the internal service's TLS behavior affect exploitability; this simulation does not establish a real-world exploit or data exposure.
 
 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -q test_fetch_security_gap.py` uses fake `getaddrinfo` responses and a fake opener; no socket is opened. The test passing means it reproduced the current gap, not that the code is safe. Existing business/safety tests can be run separately with `python3 -m unittest -q test_editorial.py test_publication_gap.py`.
@@ -16,4 +21,7 @@
 
 Reference: https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
 
-The local `public_url` check now explicitly rejects multicast and reserved addresses in addition to requiring `is_global`; mixed public/non-public answer sets are rejected. This fixes a narrow address-classification gap only. It does not bind the DNS check to the actual connection and therefore does not resolve the rebinding risk.
+The historical `public_url` check alone rejected multicast and reserved
+addresses and mixed public/non-public answers, but did not bind validation to
+the connection. The current pinned fetch path described above addresses that
+specific check/connect separation.

@@ -169,6 +169,62 @@ class PracticalClaimGuardTests(unittest.TestCase):
             e.practical_claim_guard('<p>Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a> to see a 60 × 120 cm format.</p>')
 
 class PracticalRepairTests(unittest.TestCase):
+    def test_final_bad_markup_can_be_repaired_without_changing_text(self):
+        import json
+        words='word '*310
+        base={'title':'t','seo_title':'s','meta_description':'m','slug':'s',
+              'primary_keyword':'s','article_html':'<p>ANSI A137.1 '+words+'</p>'}
+        broken='<section><p>'+words+'<strong>ending</p></section>'
+        fixed='<p>'+words+'<strong>ending</strong></p>'
+        responses=[(json.dumps({'article_html':broken}),{}),
+                   (json.dumps({'article_html':broken}),{}),
+                   (json.dumps({'article_html':fixed}),{})]
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), \
+             patch.object(e,'gemini',side_effect=responses) as model:
+            result=e.repair_practical_claims(base,[],'{}',[])
+        self.assertEqual(result['article_html'],fixed)
+        self.assertEqual(model.call_count,3)
+
+    def test_markup_repair_cannot_change_text_links_or_bypass_gates(self):
+        import json
+        words='word '*310
+        link='https://nirvanaport.com/tiles/arena/'
+        original='<section><p>'+words+'<a href="'+link+'">Arena</a></p></section>'
+        base={'title':'t','seo_title':'s','meta_description':'m','slug':'s',
+              'primary_keyword':'s','article_html':original}
+        failure=e.Stop('Article markup/link check: unsupported tag')
+        candidates=[
+            '<p>'+words+'different <a href="'+link+'">Arena</a></p>',
+            '<p>'+('word '*309)+'<a href="'+link+'">word</a> Arena</p>',
+            '<p>'+words+'<a href="https://elsewhere.example/">Arena</a></p>',
+            '<p>'+words+'<a href="'+link+'">Arena</a>',
+        ]
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}):
+            for fixed in candidates:
+                with self.subTest(fixed=fixed[-100:]), \
+                     patch.object(e,'gemini',return_value=(json.dumps({'article_html':fixed}),{})):
+                    with self.assertRaises(e.Stop):
+                        e.recover_markup(base,[link],failure)
+            malicious={**base,'article_html':'<script>alert(1)</script>'+original}
+            with patch.object(e,'gemini') as model:
+                with self.assertRaises(e.Stop): e.recover_markup(malicious,[link],failure)
+                model.assert_not_called()
+
+    def test_format_repair_still_rejects_risky_content(self):
+        import json
+        words='word '*310
+        base={'title':'t','seo_title':'s','meta_description':'m','slug':'s',
+              'primary_keyword':'s','article_html':'<p>ANSI A137.1 '+words+'</p>'}
+        bad='<section><p>ANSI A137.1 '+words+'</p></section>'
+        fixed='<p>ANSI A137.1 '+words+'</p>'
+        responses=[(json.dumps({'article_html':bad}),{}),
+                   (json.dumps({'article_html':bad}),{}),
+                   (json.dumps({'article_html':fixed}),{})]
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), \
+             patch.object(e,'gemini',side_effect=responses):
+            with self.assertRaises(e.Stop):
+                e.repair_practical_claims(base,[],'{}',[])
+
     def test_product_links_are_separated_from_general_explanations(self):
         self.assertIn('Place every link to a Nirvana product in its own brief paragraph', e.STYLE_RULES)
         safe = ('<p>Different wall applications require project-specific checks.</p>'
