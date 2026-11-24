@@ -29,6 +29,10 @@ SOURCE_NOTE = 'We strive to use reliable sources for our content.'
 USER_AGENT = 'NirvanaEditorialPilot/1.0'
 STYLE_RULES = (
     "Use progressive explanation for readers starting from zero, without sacrificing technical depth. "
+    "Do not infer slip resistance or durability from tile porosity, grout formulation or surface finish alone. "
+    "Do not recommend wider, narrower or tighter grout joints on the basis of glossy or matte finish; "
+    "joint selection depends on the applicable product and installation guidance. "
+    "Do not claim grout type suitability, resistance or maintenance needs without direct source evidence. "
     "In the first paragraph, answer directly in plain English what the subject is useful for and "
     "how it differs from the closest relevant alternatives; where evidence does not support a "
     "comparison, explain the practical question it helps the reader answer instead. "
@@ -1614,6 +1618,11 @@ def finish_generated_draft(polished,content,uid,image_result,required_image=Fals
         print('Draft created on hold for independent editorial review; approval not sent.')
 
 PRACTICAL_FRAGILE_PATTERNS=(r'\bANSI\s*[A-Z]?\s*\d',r'\bISO\s*\d',r'(?:[±+−-]\s*)?\d+(?:[.,]\d+)?\s*%',
+              # These observed model errors can turn a decorative finish or
+              # unrelated grout property into unsafe installation advice.
+              r'\b(?:glossy|matte)\s+tiles?\b[^.!?]{0,160}\b(?:wider|tighter|narrower)\s+(?:grout\s+)?joints?\b',
+              r'\b(?:wider|tighter|narrower)\s+(?:grout\s+)?joints?\b[^.!?]{0,160}\b(?:glossy|matte)\s+tiles?\b',
+              r'\b(?:attributes|properties|slip resistance|durability)\s+(?:depend|depends|are determined)\s+on\b[^.!?]{0,120}\b(?:grout formulation|(?:tile[’\']s\s+|tile\s+)?porosity)\b',
               r'\b\d+\s*/\s*\d+\s*(?:inch|in\b|mm)',
               r'\b(?:minimum|maximum)\s+(?:grout\s+)?(?:joint|grout)\s+(?:of\s+)?\d',
               r'\b(?:more|perfectly|fully)\s+level\s+(?:subfloor|substrate|surface)\b',

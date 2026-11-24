@@ -169,6 +169,18 @@ class PracticalClaimGuardTests(unittest.TestCase):
             e.practical_claim_guard('<p>Explore <a href="https://nirvanaport.com/tiles/arena/">Arena</a> to see a 60 × 120 cm format.</p>')
 
 class PracticalRepairTests(unittest.TestCase):
+    def test_observed_grout_finish_and_performance_errors_are_blocked(self):
+        examples = [
+            'For glossy tiles, a slightly wider joint can reduce the visual impact of any color mismatch.',
+            'For matte tiles, tighter joints are often acceptable because the finish already softens contrast.',
+            'Neither finish alone determines slip resistance or durability; those attributes depend on the grout formulation and the tile’s porosity.',
+        ]
+        for sentence in examples:
+            with self.subTest(sentence=sentence):
+                with self.assertRaises(e.Stop):
+                    e.practical_claim_guard('<p>'+sentence+'</p>')
+        e.practical_claim_guard('<p>Finish alone does not determine slip resistance. Follow applicable manufacturer guidance for joint selection.</p>')
+
     def test_final_bad_markup_can_be_repaired_without_changing_text(self):
         import json
         words='word '*310
