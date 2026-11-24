@@ -1665,7 +1665,7 @@ def risky_product_reference_paragraphs(article_html):
     for previous,current in zip(blocks,blocks[1:]):
         if (re.search(r'href=["\']https://nirvanaport\.com/tiles/',current,re.I)
                 and re.search(PRODUCT_LINK_RISK,plain(previous),re.I)
-                and re.search(r'\b(?:(?:following|next|this)\s+(?:product|tile)\s+(?:page|link)|(?:below|illustrat(?:es?|ing))\b[^.]{0,80}\b(?:tile|product|format))\b',plain(previous),re.I)):
+                and re.search(r'\b(?:(?:following|next|this)\s+(?:product|tile)\s+(?:page|link)|(?:below|illustrat(?:es?|ing))\b[^.]{0,80}\b(?:tile|product|format)|explore\b[^.!?]{0,120}\b(?:tile|collection|product))\b',plain(previous),re.I)):
             found.append(previous)
     return found
 

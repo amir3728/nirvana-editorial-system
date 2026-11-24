@@ -347,6 +347,15 @@ class PracticalRepairTests(unittest.TestCase):
         self.assertIn('Arena',cleaned)
         e.practical_claim_guard(cleaned)
 
+    def test_nearby_finish_description_cannot_label_linked_product(self):
+        link='<p><a href="https://nirvanaport.com/tiles/arena/">Explore this tile</a></p>'
+        for previous in ('<p>Explore a glossy-finish tile collection:</p>',
+                         '<p>Explore a matte-finish tile collection:</p>'):
+            with self.subTest(previous=previous):
+                with self.assertRaises(e.Stop):
+                    e.practical_claim_guard(previous+link)
+                self.assertNotIn(previous,e.discard_risky_product_blocks(previous+link))
+
     def test_bad_revision_fails_closed(self):
         import json
         base={'title':'t','seo_title':'s','meta_description':'m','slug':'s','primary_keyword':'s','article_html':'<p>±5% '+('word '*310)+'</p>'}
