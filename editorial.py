@@ -1154,6 +1154,9 @@ CURATED_SOURCES=(
     ('https://www.lworldtiles.com/export/', 'L World Tiles: packing and pallet export details', {'packaging','carton','pallet','shipping','weight'}, 'https://www.lworldtiles.com/about-us/'),
     ('https://www.uvceramic.com/packing-details', 'UV Ceramic: packing details', {'packaging','carton','pallet','shipping','weight'}, 'https://www.uvceramic.com/'),
     ('https://www.valenzaceramic.com/packing-details.html', 'Valenza: packing details', {'packaging','carton','pallet','shipping','weight'}, 'https://www.valenzaceramic.com/company-profile.html'),
+    # The TCNA FAQ compares epoxy and cementitious grout. It is an industry
+    # explanation, not the full standards text or a universal product guide.
+    ('https://tcnatile.com/resource-center/faq/epoxy-mortar/', 'TCNA: epoxy and cementitious grout', {'grout','type','epoxy','cement'}, 'https://tcnatile.com/about-us/'),
     # Color-selection guidance from two independent manufacturers; product
     # colors and installation details are not universal technical standards.
     ('https://www.custombuildingproducts.com/grout-color-selector', 'CUSTOM: choosing grout color', {'grout','color'}, 'https://www.custombuildingproducts.com/about-us'),

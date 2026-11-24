@@ -158,6 +158,10 @@ class TopicPlanTests(unittest.TestCase):
         self.assertIn('https://www.ardexamericas.com/grout/',grout_urls)
         self.assertTrue(all(e.trusted_research_url(u) for u in grout_urls))
         self.assertFalse(e.trusted_research_url('https://ardexamericas.com.evil.example/'))
+        type_urls={u for u,_ in e.curated_candidates('Selecting Grout Color and Type for Tile Finishes')}
+        self.assertIn('https://tcnatile.com/resource-center/faq/epoxy-mortar/',type_urls)
+        self.assertTrue(e.trusted_research_url('https://tcnatile.com/resource-center/faq/epoxy-mortar/'))
+        self.assertNotIn('https://tcnatile.com/resource-center/faq/epoxy-mortar/',grout_urls)
         self.assertNotIn('https://www.ardexamericas.com/grout/', {u for u,_ in e.curated_candidates('How to Seal Grout and Tile')})
         size_urls={u for u,_ in e.curated_candidates(plan.FOUNDATIONS[1]['topic'])}
         self.assertIn('https://www.crossville.com/learn/tile-basics/sizes-uniformity/',size_urls)
