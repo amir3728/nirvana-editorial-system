@@ -262,7 +262,7 @@ class ContextualImageTests(unittest.TestCase):
         candidate={'title':'File:Tile.jpg','description':'A tile'}
         target={'heading':'Joint','text':'Joint text','visual':'Tile joint'}
         fake=io.BytesIO();Image.new('RGB',(640,640)).save(fake,'WEBP')
-        good={k:True for k in ('matches_detail','explains_section','professional_quality',
+        good={k:True for k in ('broadly_relevant','professional_quality',
               'no_watermark_or_logo_or_text','no_identifiable_people','not_misleading')}
         good['alt']='A tile and grout joint'
         def run(verdict):
@@ -272,6 +272,34 @@ class ContextualImageTests(unittest.TestCase):
         self.assertTrue(run(good)['accept'])
         for key in list(good)[:-1]:
             self.assertFalse(run({**good,key:False})['accept'])
+
+    def test_report_records_queries_rejections_and_vision_errors(self):
+        target={'id':0,'heading':'Tile','text':'x'*100,'insert_at':100,'visual':'tile floor','query':'ceramic floor tile'}
+        candidate={'title':'File:Tile.jpg','description':'tile','thumb':'x',
+                   'page':'https://commons.wikimedia.org/wiki/File:Tile.jpg'}
+        with patch.object(im,'plan',return_value=target),patch.object(im,'discover_openverse',side_effect=ValueError('secret must not be logged')), \
+             patch.object(im,'discover',return_value=[candidate]),patch.object(im,'download_thumbnail',return_value=b'raw'), \
+             patch.object(im,'prepare',return_value=(b'webp',1200,800)):
+            result=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':False,'reasons':['broadly_relevant']})
+        report=result['report']
+        self.assertEqual([x['query'] for x in report['searches']],['ceramic floor tile','ceramic floor tile','floor tile'])
+        self.assertEqual(report['searches'][0]['error'],'ValueError')
+        self.assertEqual(report['checked'][0]['reasons'],['broadly_relevant'])
+        self.assertNotIn('secret',json.dumps(report))
+
+    def test_visual_screen_can_consider_four_candidates(self):
+        target={'id':0,'heading':'Tile','text':'x'*100,'insert_at':100,'visual':'tile floor','query':'tile floor'}
+        candidates=[{'title':'File:'+str(i)+'.jpg','description':'tile','thumb':'x','page':str(i)} for i in range(4)]
+        count=[]
+        def assess(*_):
+            count.append(1)
+            return {'accept':len(count)==4,'alt':'A ceramic tile floor'}
+        with patch.object(im,'plan',return_value=target),patch.object(im,'discover_openverse',return_value=[]), \
+             patch.object(im,'discover',return_value=candidates),patch.object(im,'download_thumbnail',return_value=b'raw'), \
+             patch.object(im,'prepare',return_value=(b'webp',1200,800)):
+            result=im.choose(self.ARTICLE,e.plain,None,assess)
+        self.assertEqual(result['status'],'selected')
+        self.assertEqual(len(count),4)
 
     def test_figure_has_local_source_alt_and_attribution(self):
         candidate={'candidate':{'title':'File:Example tile.jpg','artist':'Alice <script>evil</script>','page':'https://commons.wikimedia.org/wiki/File:Tile.jpg','license_name':'CC0','license_url':im.CC0},

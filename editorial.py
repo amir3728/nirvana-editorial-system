@@ -465,6 +465,32 @@ def image_required_after_two(posts):
 def digest_inventory(rows):
     return [{'title':plain(title(p)), 'url':p.get('link',''), 'status':p.get('status','publish'), 'excerpt':plain(raw(p))[:3500]} for p in rows]
 
+def image_report_text(content):
+    """Render the bounded recorded search report, if this draft has one."""
+    match=re.search(r'<!-- NIRVANA_IMAGE_REPORT:([A-Za-z0-9_-]{1,16000}) -->',content)
+    if not match: return ''
+    try:
+        data=json.loads(base64.urlsafe_b64decode(match.group(1)+'===').decode())
+        lines=['🔎 گزارش جست‌وجوی تصویر:']
+        for row in data.get('searches',[])[:3]:
+            provider=str(row.get('provider',''))[:40]
+            query=str(row.get('query',''))[:100]
+            result=('خطا: '+str(row['error'])[:40] if 'error' in row else
+                    str(row.get('eligible',0))+' تصویر پس از فیلتر مجوز و کیفیت')
+            lines.append(provider+' | '+query+' | '+result)
+        for row in data.get('checked',[])[:8]:
+            page=str(row.get('page',''))
+            if not page.startswith('https://commons.wikimedia.org/wiki/File:'): page='تصویر کاندید'
+            state={'vision_rejected':'رد در بررسی بصری','vision_error':'خطای بررسی بصری',
+                   'download_or_format_error':'خطای دریافت یا فرمت','invalid_alt':'توضیح تصویر نامعتبر',
+                   'selected':'انتخاب شد'}.get(row.get('result'),'نامشخص')
+            reasons=', '.join(str(x)[:50] for x in row.get('reasons',[])[:5])
+            lines.append(state+(' ('+reasons+')' if reasons else '')+': '+page[:180])
+        if not data.get('checked'): lines.append('هیچ تصویر واجد شرایطی به بررسی بصری نرسید.')
+        return '\n'.join(lines)+'\n\n'
+    except (ValueError,TypeError,KeyError,AttributeError):
+        return ''
+
 def wait_for_review(post, extra=''):
     if title(post).startswith(HOLD): raise Stop('Draft held for source verification; do not approve')
     if post.get('status') != 'draft' or title(post).startswith(REJECTED) or SOURCE_NOTE not in raw(post):
@@ -475,7 +501,8 @@ def wait_for_review(post, extra=''):
     sig=fingerprint(post)
     if '<!-- NIRVANA_IMAGE_UNAVAILABLE -->' in raw(post):
         extra=('⚠️ برای این مقاله تصویر مناسب پیدا یا بررسی نشد؛ پیش‌نویس بدون تصویر است. '
-               'پیش از تأیید، مناسب بودن مقاله بدون تصویر را هم بررسی کن.\n\n'+extra)
+               'پیش از تأیید، مناسب بودن مقاله بدون تصویر را هم بررسی کن.\n\n'
+               +image_report_text(raw(post))+extra)
     msg=('📝 مقاله آماده بررسی است\n\n'+plain(title(post))+
          '\n\nپیش‌نمایش کامل (نیازمند ورود به وردپرس):\n'+preview+'\n\n'+extra+
          '\n\nبررسی متن و منابع با هوش مصنوعی انجام شده و ممکن است خطا داشته باشد. '
@@ -1133,7 +1160,7 @@ def create_quality_hold(polished,content,uid,reason='source'):
     if expected_topics and any(topic_marker(item) not in raw(post) for item in expected_topics):
         raise Stop('Created draft lost its topic marker; inspect WordPress before retrying')
     message=('تصویر موردنیاز پیدا یا بررسی نشد' if reason=='image' else 'بررسی منابع و محتوای آن لازم است')
-    send('🟡 پیش‌نویس آزمایشی ساخته شد، اما هنوز برای تأیید آماده نیست. '+message+'. هیچ چیزی منتشر نشده است.\n'+SITE+'/?p='+str(post['id'])+'&preview=true')
+    send('🟡 پیش‌نویس آزمایشی ساخته شد، اما هنوز برای تأیید آماده نیست. '+message+'. هیچ چیزی منتشر نشده است.\n'+SITE+'/?p='+str(post['id'])+'&preview=true\n\n'+(image_report_text(raw(post)) if reason=='image' else ''))
     return post
 
 TOPIC_STOP_WORDS={'a','an','and','as','at','by','for','from','in','into','is','of','on','or','the','to','using','with','guide','guides','practical','understanding','interpreting','technical','buyer','buyers','introduction'}
@@ -1141,6 +1168,18 @@ TOPIC_STOP_WORDS={'a','an','and','as','at','by','for','from','in','into','is','o
 def topic_words(value):
     words=set(re.findall(r'[a-z0-9]+',value.lower()))-TOPIC_STOP_WORDS
     return {w[:-1] if len(w)>4 and w.endswith('s') and not w.endswith('ss') else w for w in words}
+
+def select_catalogue_products(tiles, topic, recent_posts, limit=6):
+    """Prefer topic matches, then avoid frequently cited recent products."""
+    terms=set(re.findall(r'[a-z0-9]+',topic.lower())) - {'the','for','and','tile','tiles','with','from','how','what','your','type'}
+    texts=[raw(p).lower() for p in recent_posts[:12] if isinstance(p,dict)]
+    def score(tile):
+        overlap=len(terms & set(re.findall(r'[a-z0-9]+',json.dumps(tile,ensure_ascii=False).lower())))
+        url=tile.get('url','').lower()
+        uses=sum(url in text for text in texts) if url else 0
+        tie=hashlib.sha256((topic.lower()+'|'+url).encode()).hexdigest()
+        return (-overlap,uses,tie)
+    return sorted(tiles,key=score)[:limit]
 
 def topic_excerpt(text, topic, limit=5500):
     """Return one contiguous topic-dense window; never combine or invent quotes."""
@@ -1692,8 +1731,7 @@ def _generate_impl(dry_run=False):
     research=json.dumps(proposal,ensure_ascii=False)
     # Rank public catalogue records by the actual article topic; use only their
     # provided fields. Matching is a retrieval aid, not proof of suitability.
-    topic_terms=set(re.findall(r'[a-z0-9]+',proposal.get('topic','').lower())) - {'the','for','and','tile','tiles','with','from','how','what','your','type'}
-    compact_tiles=sorted(compact_tiles,key=lambda t: -len(topic_terms & set(re.findall(r'[a-z0-9]+',json.dumps(t,ensure_ascii=False).lower()))))[:6]
+    compact_tiles=select_catalogue_products(compact_tiles,proposal.get('topic',''),posts)
     site['tiles']=compact_tiles
     base_urls=[]
     # Include real product links, not just generic pages, so topical references
@@ -1789,6 +1827,10 @@ def finish_generated_draft(polished,content,uid,image_result,required_image=Fals
         raise Stop('Invalid image selection status; draft not created')
     if status=='selected' and not image_result.get('image'):
         raise Stop('Selected image missing; draft not created')
+    if status in ('needed_unavailable','unknown') and isinstance(image_result.get('report'),dict):
+        encoded=base64.urlsafe_b64encode(json.dumps(image_result['report'],ensure_ascii=True).encode()).decode().rstrip('=')
+        if len(encoded)<=16000:
+            content+='\n<!-- NIRVANA_IMAGE_REPORT:'+encoded+' -->'
     if required_image and status!='selected':
         create_quality_hold(polished,content,uid,reason='image')
         print('Draft held: after two image-free published posts, an image is required.',flush=True)
@@ -2056,9 +2098,11 @@ def choose_context_image(article_html,topic='',required=False):
                      system_rules=SYSTEM_RULES,plain=plain,consume_request=consume)
         result=images.choose(article_html,plain,plan_model,assess,topic=topic,required=required)
         print('Context image:',result['status'],flush=True)
+        if result.get('report'):
+            print('Image search report:',json.dumps(result['report'],ensure_ascii=True),flush=True)
         return result
-    except Exception:
-        print('Context image unavailable; review required.', flush=True)
+    except Exception as exc:
+        print('Context image unavailable; stage=planning_or_selection; error='+type(exc).__name__, flush=True)
         return {'status':'unknown'}
 
 

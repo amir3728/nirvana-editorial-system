@@ -18,6 +18,11 @@ CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/'
 MAX_BYTES = 4_000_000
 MAX_PIXELS = 20_000_000
 
+def error_kind(exc):
+    """Expose only a safe HTTP status or exception class, never remote content."""
+    match=re.fullmatch(r'Groq returned HTTP ([1-5][0-9]{2})',str(exc))
+    return 'Groq HTTP '+match.group(1) if match else type(exc).__name__
+
 
 def sections(article_html, plain):
     """Return only numbered H2 sections with a paragraph and stable insertion point."""
@@ -350,50 +355,61 @@ def choose(article_html, plain, call_model, assess_image, *, topic='', required=
         return {'status':'selected','image':diagram}
     assessed=0
     candidates=[]
+    report={'searches':[], 'checked':[], 'outcome':'unavailable'}
+    def search(provider, query, func):
+        try:
+            rows=func(query)
+            report['searches'].append({'provider':provider,'query':query,
+                                       'eligible':len(rows)})
+            return rows
+        except Exception as exc:
+            # Never write exception messages: they may contain URLs or credentials.
+            report['searches'].append({'provider':provider,'query':query,
+                                       'error':error_kind(exc)})
+            return []
     # Openverse supplies only page IDs; authoritative Commons metadata is
     # re-fetched before any candidate is considered. Fall back on its own search.
-    try:
-        candidates=discover_openverse(target['query'])
-    except Exception:
-        pass
-    try:
-        direct=discover(target['query'])
-        seen={c['page'] for c in candidates}
-        candidates += [c for c in direct if c['page'] not in seen]
-    except Exception:
-        if not candidates:
-            raise
+    candidates=search('Openverse (Wikimedia only)',target['query'],discover_openverse)
+    direct=search('Wikimedia Commons',target['query'],discover)
+    seen={c['page'] for c in candidates}
+    candidates += [c for c in direct if c['page'] not in seen]
     words=target['query'].split()
     if len(words)==3:
         # A few eligible but irrelevant exact matches previously prevented the
         # broader search. Merge both result sets before ranking; this broadens
         # discovery only, never the licence or visual acceptance checks.
-        try:
-            broad=discover(' '.join(words[-2:]))
-            seen={c['page'] for c in candidates}
-            candidates += [c for c in broad if c['page'] not in seen]
-        except Exception:
-            pass
+        broad=search('Wikimedia Commons',' '.join(words[-2:]),discover)
+        seen={c['page'] for c in candidates}
+        candidates += [c for c in broad if c['page'] not in seen]
     for candidate in rank_candidates(candidates,target)[:8]:
         try:
             data, width, height = prepare(download_thumbnail(candidate['thumb']))
-        except Exception:
+        except Exception as exc:
+            report['checked'].append({'page':candidate.get('page',''), 'result':'download_or_format_error',
+                                      'error':error_kind(exc)})
             continue
-        if assessed >= 2:
+        if assessed >= 4:
             break
         assessed += 1
         try:
             verdict = assess_image(target, candidate, data)
-        except Exception:
+        except Exception as exc:
             # Provider failure or rate limit: do not retry every candidate.
-            return {'status':'needed_unavailable'}
+            report['checked'].append({'page':candidate.get('page',''), 'result':'vision_error',
+                                      'error':error_kind(exc)})
+            return {'status':'needed_unavailable','report':report}
         if not isinstance(verdict, dict) or verdict.get('accept') is not True:
+            report['checked'].append({'page':candidate.get('page',''), 'result':'vision_rejected',
+                                      'reasons':verdict.get('reasons',[]) if isinstance(verdict,dict) else ['invalid_response']})
             continue
         alt = verdict.get('alt')
         if not isinstance(alt, str) or not 12 <= len(alt.strip()) <= 160 or re.search(r'[<>\n\r]', alt):
+            report['checked'].append({'page':candidate.get('page',''), 'result':'invalid_alt'})
             continue
-        return {'status':'selected', 'image':{'target':target, 'candidate':candidate, 'webp':data, 'width':width, 'height':height, 'alt':alt.strip()}}
-    return {'status':'needed_unavailable'}
+        report['checked'].append({'page':candidate.get('page',''), 'result':'selected'})
+        report['outcome']='selected'
+        return {'status':'selected', 'report':report, 'image':{'target':target, 'candidate':candidate, 'webp':data, 'width':width, 'height':height, 'alt':alt.strip()}}
+    return {'status':'needed_unavailable','report':report}
 
 
 def figure(candidate, media_url):
@@ -427,7 +443,7 @@ def assess_with_groq(target, candidate, webp, *, api, required, system_rules, pl
               "misleading, pixelated, unattractive, marked with a watermark, "
               "prominent logos or intrusive advertising text, identifiable people or if it "
               "could imply it is a Nirvana product. Readable diagram labels are acceptable. "
-              "Return JSON with exactly these fields: matches_detail, explains_section, "
+              "Return JSON with exactly these fields: broadly_relevant, "
               "professional_quality, no_watermark_or_logo_or_text (true if no watermark, "
               "prominent logo or intrusive advertising text; ordinary diagram labels are fine), no_identifiable_people, "
               "not_misleading (all boolean), and alt (a short literal visual description, no claims "
@@ -445,14 +461,14 @@ def assess_with_groq(target, candidate, webp, *, api, required, system_rules, pl
                     {'Authorization':'Bearer '+required('GROQ_API_KEY')})
     choices = result.get('choices', [])
     if not choices or choices[0].get('finish_reason') != 'stop':
-        return {'accept':False}
+        return {'accept':False, 'reasons':['incomplete_vision_response']}
     text = choices[0].get('message', {}).get('content', '')
     try:
         verdict = json.loads(text)
     except (TypeError, ValueError):
-        return {'accept':False}
-    checks = ('matches_detail','explains_section','professional_quality',
+        return {'accept':False, 'reasons':['invalid_vision_response']}
+    checks = ('broadly_relevant','professional_quality',
               'no_watermark_or_logo_or_text','no_identifiable_people','not_misleading')
     if not isinstance(verdict, dict) or not all(verdict.get(k) is True for k in checks):
-        return {'accept':False}
+        return {'accept':False, 'reasons':[k for k in checks if not isinstance(verdict,dict) or verdict.get(k) is not True]}
     return {'accept':True, 'alt':verdict.get('alt')}

@@ -1,4 +1,4 @@
-import copy, unittest
+import base64, copy, json, unittest
 from unittest.mock import patch
 import editorial as e
 from test_editorial import POST, callback
@@ -21,6 +21,27 @@ class PracticalApprovalTests(unittest.TestCase):
         self.assertIn('بدون تصویر',send.call_args.args[0])
         self.assertEqual(send.call_args.args[1][0][0]['callback_data'],
                          f"p:13:{e.fingerprint(self.post)}")
+    def test_missing_image_report_persists_in_review(self):
+        report={'searches':[{'provider':'Wikimedia Commons','query':'tile floor','eligible':2}],
+                'checked':[{'page':'https://commons.wikimedia.org/wiki/File:Tile.jpg',
+                            'result':'vision_rejected','reasons':['broadly_relevant']}]}
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'create_review_draft') as review:
+            e.finish_generated_draft({},self.post['content']['raw'],7,{'status':'needed_unavailable','report':report})
+        self.post['content']['raw']=review.call_args.args[1]
+        with patch.object(e,'send') as send: e.wait_for_review(self.post)
+        message=send.call_args.args[0]
+        self.assertIn('tile floor',message)
+        self.assertIn('File:Tile.jpg',message)
+        self.assertIn('broadly_relevant',message)
+
+    def test_catalogue_prefers_relevance_then_less_recent_products(self):
+        tiles=[{'title':'Adrian','url':'https://nirvanaport.com/tiles/adrian/'},
+               {'title':'Arena','url':'https://nirvanaport.com/tiles/arena/'},
+               {'title':'Other','url':'https://nirvanaport.com/tiles/other/'}]
+        posts=[{'content':{'raw':'<a href="https://nirvanaport.com/tiles/adrian/">Adrian</a>'}}]
+        selected=e.select_catalogue_products(tiles,'Tile buyer guide',posts,2)
+        self.assertNotIn(tiles[0],selected)
+        self.assertEqual(e.select_catalogue_products(tiles,'Adrian collection',posts,1),[tiles[0]])
     def test_image_availability_does_not_block_practical_review(self):
         for status in ('needed_unavailable','unknown'):
             with self.subTest(status=status),patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), \
