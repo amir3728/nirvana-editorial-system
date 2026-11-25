@@ -472,11 +472,13 @@ def image_report_text(content):
     try:
         data=json.loads(base64.urlsafe_b64decode(match.group(1)+'===').decode())
         lines=['🔎 گزارش جست‌وجوی تصویر:']
-        for row in data.get('searches',[])[:3]:
+        if data.get('stage'):
+            lines.append('خطا در برنامه‌ریزی یا انتخاب تصویر: '+str(data.get('error','نامشخص'))[:60])
+        for row in data.get('searches',[])[:4]:
             provider=str(row.get('provider',''))[:40]
             query=str(row.get('query',''))[:100]
             result=('خطا: '+str(row['error'])[:40] if 'error' in row else
-                    str(row.get('eligible',0))+' تصویر پس از فیلتر مجوز و کیفیت')
+                    str(row.get('eligible',0))+' تصویر پس از فیلتر مجوز و اندازه')
             lines.append(provider+' | '+query+' | '+result)
         for row in data.get('checked',[])[:8]:
             page=str(row.get('page',''))
@@ -485,6 +487,7 @@ def image_report_text(content):
                    'download_or_format_error':'خطای دریافت یا فرمت','invalid_alt':'توضیح تصویر نامعتبر',
                    'selected':'انتخاب شد'}.get(row.get('result'),'نامشخص')
             reasons=', '.join(str(x)[:50] for x in row.get('reasons',[])[:5])
+            if not reasons and row.get('error'): reasons=str(row['error'])[:60]
             lines.append(state+(' ('+reasons+')' if reasons else '')+': '+page[:180])
         if not data.get('checked'): lines.append('هیچ تصویر واجد شرایطی به بررسی بصری نرسید.')
         return '\n'.join(lines)+'\n\n'
@@ -2103,7 +2106,8 @@ def choose_context_image(article_html,topic='',required=False):
         return result
     except Exception as exc:
         print('Context image unavailable; stage=planning_or_selection; error='+type(exc).__name__, flush=True)
-        return {'status':'unknown'}
+        return {'status':'unknown','report':{'searches':[],'checked':[],
+                                             'stage':'planning_or_selection','error':type(exc).__name__}}
 
 
 def upload_context_image(candidate, post_id):

@@ -139,7 +139,7 @@ class ContextualImageTests(unittest.TestCase):
             return []
         with patch.object(im,'plan',return_value=target),patch.object(im,'discover',side_effect=discover), patch.object(im,'discover_openverse',return_value=[]):
             self.assertEqual(im.choose(self.ARTICLE,e.plain,None,None)['status'],'needed_unavailable')
-        self.assertEqual(calls,['tile grout color','grout color'])
+        self.assertEqual(calls,['tile grout color','grout color','ceramic tile floor'])
 
     def test_cc0_own_work_and_fixed_cdn_only(self):
         good=self.discovery(self.metadata())
@@ -282,10 +282,25 @@ class ContextualImageTests(unittest.TestCase):
              patch.object(im,'prepare',return_value=(b'webp',1200,800)):
             result=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':False,'reasons':['broadly_relevant']})
         report=result['report']
-        self.assertEqual([x['query'] for x in report['searches']],['ceramic floor tile','ceramic floor tile','floor tile'])
+        self.assertEqual([x['query'] for x in report['searches']],['ceramic floor tile','ceramic floor tile','floor tile','ceramic tile floor'])
         self.assertEqual(report['searches'][0]['error'],'ValueError')
         self.assertEqual(report['checked'][0]['reasons'],['broadly_relevant'])
         self.assertNotIn('secret',json.dumps(report))
+
+    def test_general_floor_fallback_is_still_visually_screened(self):
+        target={'id':0,'heading':'PEI','text':'x'*100,'insert_at':100,'visual':'tile illustration','query':'pei rating tile'}
+        candidate={'title':'File:Floor.jpg','description':'tile floor','thumb':'x',
+                   'page':'https://commons.wikimedia.org/wiki/File:Floor.jpg'}
+        def discover(query):
+            return [candidate] if query=='ceramic tile floor' else []
+        with patch.object(im,'plan',return_value=target),patch.object(im,'discover_openverse',return_value=[]), \
+             patch.object(im,'discover',side_effect=discover),patch.object(im,'download_thumbnail',return_value=b'raw'), \
+             patch.object(im,'prepare',return_value=(b'webp',1200,800)):
+            rejected=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':False,'reasons':['broadly_relevant']})
+            accepted=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':True,'alt':'A ceramic tile floor'})
+        self.assertEqual(rejected['status'],'needed_unavailable')
+        self.assertEqual(accepted['status'],'selected')
+        self.assertEqual(rejected['report']['searches'][-1]['query'],'ceramic tile floor')
 
     def test_visual_screen_can_consider_four_candidates(self):
         target={'id':0,'heading':'Tile','text':'x'*100,'insert_at':100,'visual':'tile floor','query':'tile floor'}

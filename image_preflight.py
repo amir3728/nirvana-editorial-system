@@ -20,7 +20,7 @@ def main(article=None, topic=''):
     e._generation_free_only=True
     def plan_model(prompt):
         result=e.json_response(e.gemini(prompt,json_mode=True)[0])
-        print('Synthetic plan:',result,flush=True)
+        print('Image plan:',result,flush=True)
         return result
     target=images.plan(article,e.plain,plan_model,topic=topic)
     if not target:

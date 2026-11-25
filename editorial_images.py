@@ -21,7 +21,10 @@ MAX_PIXELS = 20_000_000
 def error_kind(exc):
     """Expose only a safe HTTP status or exception class, never remote content."""
     match=re.fullmatch(r'Groq returned HTTP ([1-5][0-9]{2})',str(exc))
-    return 'Groq HTTP '+match.group(1) if match else type(exc).__name__
+    if match: return 'Groq HTTP '+match.group(1)
+    allowed={'Image cannot fit size limit','Unexpected image response','Image too large',
+             'Unapproved image host'}
+    return str(exc) if str(exc) in allowed else type(exc).__name__
 
 
 def sections(article_html, plain):
@@ -381,34 +384,43 @@ def choose(article_html, plain, call_model, assess_image, *, topic='', required=
         broad=search('Wikimedia Commons',' '.join(words[-2:]),discover)
         seen={c['page'] for c in candidates}
         candidates += [c for c in broad if c['page'] not in seen]
-    for candidate in rank_candidates(candidates,target)[:8]:
-        try:
-            data, width, height = prepare(download_thumbnail(candidate['thumb']))
-        except Exception as exc:
-            report['checked'].append({'page':candidate.get('page',''), 'result':'download_or_format_error',
-                                      'error':error_kind(exc)})
-            continue
-        if assessed >= 4:
-            break
-        assessed += 1
-        try:
-            verdict = assess_image(target, candidate, data)
-        except Exception as exc:
-            # Provider failure or rate limit: do not retry every candidate.
-            report['checked'].append({'page':candidate.get('page',''), 'result':'vision_error',
-                                      'error':error_kind(exc)})
-            return {'status':'needed_unavailable','report':report}
-        if not isinstance(verdict, dict) or verdict.get('accept') is not True:
-            report['checked'].append({'page':candidate.get('page',''), 'result':'vision_rejected',
-                                      'reasons':verdict.get('reasons',[]) if isinstance(verdict,dict) else ['invalid_response']})
-            continue
-        alt = verdict.get('alt')
-        if not isinstance(alt, str) or not 12 <= len(alt.strip()) <= 160 or re.search(r'[<>\n\r]', alt):
-            report['checked'].append({'page':candidate.get('page',''), 'result':'invalid_alt'})
-            continue
-        report['checked'].append({'page':candidate.get('page',''), 'result':'selected'})
-        report['outcome']='selected'
-        return {'status':'selected', 'report':report, 'image':{'target':target, 'candidate':candidate, 'webp':data, 'width':width, 'height':height, 'alt':alt.strip()}}
+    seen=set()
+    for phase in range(2):
+        if phase:
+            # A neutral tile floor can illustrate many tile articles; the same
+            # visual and rights gates still apply, so it cannot imply PEI or
+            # another property is visible in an ordinary photograph.
+            if target['query']=='ceramic tile floor': break
+            candidates=search('Wikimedia Commons','ceramic tile floor',discover)
+        for candidate in rank_candidates(candidates,target)[:8]:
+            if candidate.get('page') in seen: continue
+            seen.add(candidate.get('page'))
+            if assessed >= (4 if not phase else 6): break
+            try:
+                data, width, height = prepare(download_thumbnail(candidate['thumb']))
+            except Exception as exc:
+                report['checked'].append({'page':candidate.get('page',''), 'result':'download_or_format_error',
+                                          'error':error_kind(exc)})
+                continue
+            assessed += 1
+            try:
+                verdict = assess_image(target, candidate, data)
+            except Exception as exc:
+                # Provider failure or rate limit: do not retry every candidate.
+                report['checked'].append({'page':candidate.get('page',''), 'result':'vision_error',
+                                          'error':error_kind(exc)})
+                return {'status':'needed_unavailable','report':report}
+            if not isinstance(verdict, dict) or verdict.get('accept') is not True:
+                report['checked'].append({'page':candidate.get('page',''), 'result':'vision_rejected',
+                                          'reasons':verdict.get('reasons',[]) if isinstance(verdict,dict) else ['invalid_response']})
+                continue
+            alt = verdict.get('alt')
+            if not isinstance(alt, str) or not 12 <= len(alt.strip()) <= 160 or re.search(r'[<>\n\r]', alt):
+                report['checked'].append({'page':candidate.get('page',''), 'result':'invalid_alt'})
+                continue
+            report['checked'].append({'page':candidate.get('page',''), 'result':'selected'})
+            report['outcome']='selected'
+            return {'status':'selected', 'report':report, 'image':{'target':target, 'candidate':candidate, 'webp':data, 'width':width, 'height':height, 'alt':alt.strip()}}
     return {'status':'needed_unavailable','report':report}
 
 
