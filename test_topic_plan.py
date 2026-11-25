@@ -464,6 +464,8 @@ class PracticalSourceAndSiteTests(unittest.TestCase):
             result=e.practical_source_review(base,source,[],[],[])
         self.assertEqual(result,fixed)
         self.assertEqual(model.call_count,3)
+        self.assertIn('R10 suits every shower.',model.call_args_list[2].args[0])
+        self.assertIn('rephrasing or moving an unsupported claim does not resolve it',model.call_args_list[2].args[0])
 
     def test_source_check_rejects_invalid_and_unresolved_issues(self):
         import json
