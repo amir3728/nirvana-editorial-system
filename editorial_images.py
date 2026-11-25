@@ -506,6 +506,12 @@ def choose(article_html, plain, call_model, assess_image, *, topic='', required=
                 # Provider failure or rate limit: do not retry every candidate.
                 report['checked'].append({'page':candidate.get('page',''), 'result':'vision_error',
                                           'error':error_kind(exc)})
+                # Discovery is independent of vision. Record remaining broad
+                # searches for diagnosis, but never select unchecked images.
+                for query in fallback_queries[phase:]:
+                    if pexels_key and not pexels_failed:
+                        search('Pexels',query,lambda q:discover_pexels(q,pexels_key))
+                    search('Wikimedia Commons',query,discover)
                 return {'status':'needed_unavailable','report':report}
             if not isinstance(verdict, dict) or verdict.get('accept') is not True:
                 report['checked'].append({'page':candidate.get('page',''), 'result':'vision_rejected',

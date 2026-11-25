@@ -384,6 +384,22 @@ class ContextualImageTests(unittest.TestCase):
         self.assertEqual(search.call_count,1)
         self.assertEqual(result['report']['searches'][0]['error'],'Pexels HTTP 429')
 
+    def test_vision_error_still_reports_overall_article_search_without_selecting(self):
+        target={'id':0,'heading':'Grout','text':'x'*100,'insert_at':100,'visual':'tile grout',
+                'query':'grout joint tile','general_query':'tiling installation'}
+        candidate={'title':'File:Tile.jpg','description':'tile','thumb':'x','page':'file'}
+        calls=[]
+        def discover(query):
+            calls.append(query)
+            return [candidate] if query=='grout joint tile' else []
+        with patch.object(im,'plan',return_value=target),patch.object(im,'discover_openverse',return_value=[]), \
+             patch.object(im,'discover',side_effect=discover),patch.object(im,'download_thumbnail',return_value=b'raw'), \
+             patch.object(im,'prepare',return_value=(b'webp',1200,800)):
+            result=im.choose(self.ARTICLE,e.plain,None,lambda *_: (_ for _ in ()).throw(ValueError('vision unavailable')))
+        self.assertEqual(result['status'],'needed_unavailable')
+        self.assertEqual(calls[-2:],['tiling installation','ceramic tile floor'])
+        self.assertEqual(result['report']['checked'][0]['result'],'vision_error')
+
     def test_visual_screen_can_consider_four_candidates(self):
         target={'id':0,'heading':'Tile','text':'x'*100,'insert_at':100,'visual':'tile floor','query':'tile floor'}
         candidates=[{'title':'File:'+str(i)+'.jpg','description':'tile','thumb':'x','page':str(i)} for i in range(4)]
