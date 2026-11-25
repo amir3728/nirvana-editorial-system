@@ -295,6 +295,27 @@ class ContextualImageTests(unittest.TestCase):
         for key in list(good)[:-1]:
             self.assertFalse(run({**good,key:False})['accept'])
 
+    def test_vision_rate_limit_gets_one_bounded_retry(self):
+        candidate={'title':'Tile','description':'Tile'}
+        target={'heading':'Tile','text':'Tile text','visual':'Tile floor'}
+        fake=io.BytesIO();Image.new('RGB',(640,640)).save(fake,'WEBP')
+        good={k:True for k in ('broadly_relevant','professional_quality','no_watermark_or_logo_or_text',
+                                'no_identifiable_people','not_misleading')}
+        good['alt']='A ceramic tile floor'
+        response={'choices':[{'finish_reason':'stop','message':{'content':json.dumps(good)}}]}
+        calls=[]
+        def api(*_):
+            calls.append(1)
+            if len(calls)==1: raise e.Stop('Groq returned HTTP 429')
+            return response,{}
+        consumed=[]
+        with patch.object(im.time,'sleep') as sleep:
+            result=im.assess_with_groq(target,candidate,fake.getvalue(),api=api,required=lambda _:'fake',
+                                       system_rules='system',plain=e.plain,consume_request=lambda:consumed.append(1))
+        self.assertTrue(result['accept'])
+        self.assertEqual(len(consumed),2)
+        sleep.assert_called_once_with(30)
+
     def test_report_records_queries_rejections_and_vision_errors(self):
         target={'id':0,'heading':'Tile','text':'x'*100,'insert_at':100,'visual':'tile floor','query':'ceramic floor tile'}
         candidate={'title':'File:Tile.jpg','description':'tile','thumb':'x',

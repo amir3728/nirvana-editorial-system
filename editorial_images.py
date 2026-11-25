@@ -10,6 +10,7 @@ import json
 import os
 import re
 import ssl
+import time
 from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qs
 
 from safe_fetch import fetch, _target, _PinnedHTTPSConnection, FetchError
@@ -551,7 +552,6 @@ def figure(candidate, media_url):
 def assess_with_groq(target, candidate, webp, *, api, required, system_rules, plain, consume_request):
     """Conservative visual screening on the actual image, not its file name alone."""
     from PIL import Image
-    consume_request()
     with Image.open(io.BytesIO(webp)) as im:
         vision = io.BytesIO()
         im.convert('RGB').save(vision, 'JPEG', quality=85)
@@ -575,8 +575,17 @@ def assess_with_groq(target, candidate, webp, *, api, required, system_rules, pl
             {'url':'data:image/jpeg;base64,'+base64.b64encode(vision.getvalue()).decode('ascii')}}]}],
         'temperature':0.1, 'max_completion_tokens':600, 'reasoning_effort':'none',
         'response_format':{'type':'json_object'}, 'stream':False}
-    result, _ = api('https://api.groq.com/openai/v1/chat/completions', payload,
-                    {'Authorization':'Bearer '+required('GROQ_API_KEY')})
+    for attempt in range(2):
+        consume_request()
+        try:
+            result, _ = api('https://api.groq.com/openai/v1/chat/completions', payload,
+                            {'Authorization':'Bearer '+required('GROQ_API_KEY')})
+            break
+        except Exception as exc:
+            if attempt or str(exc)!='Groq returned HTTP 429':
+                raise
+            print('Vision rate limit: waiting before one bounded retry.',flush=True)
+            time.sleep(30)
     choices = result.get('choices', [])
     if not choices or choices[0].get('finish_reason') != 'stop':
         return {'accept':False, 'reasons':['incomplete_vision_response']}
