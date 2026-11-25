@@ -472,9 +472,11 @@ def image_report_text(content):
     try:
         data=json.loads(base64.urlsafe_b64decode(match.group(1)+'===').decode())
         lines=['🔎 گزارش جست‌وجوی تصویر:']
+        if data.get('pexels')=='not_configured':
+            lines.append('Pexels: کلید API تنظیم نشده است.')
         if data.get('stage'):
             lines.append('خطا در برنامه‌ریزی یا انتخاب تصویر: '+str(data.get('error','نامشخص'))[:60])
-        for row in data.get('searches',[])[:4]:
+        for row in data.get('searches',[])[:7]:
             provider=str(row.get('provider',''))[:40]
             query=str(row.get('query',''))[:100]
             result=('خطا: '+str(row['error'])[:40] if 'error' in row else
@@ -482,7 +484,9 @@ def image_report_text(content):
             lines.append(provider+' | '+query+' | '+result)
         for row in data.get('checked',[])[:8]:
             page=str(row.get('page',''))
-            if not page.startswith('https://commons.wikimedia.org/wiki/File:'): page='تصویر کاندید'
+            if not (page.startswith('https://commons.wikimedia.org/wiki/File:') or
+                    page.startswith('https://www.pexels.com/photo/') or
+                    page.startswith('https://pexels.com/photo/')): page='تصویر کاندید'
             state={'vision_rejected':'رد در بررسی بصری','vision_error':'خطای بررسی بصری',
                    'download_or_format_error':'خطای دریافت یا فرمت','invalid_alt':'توضیح تصویر نامعتبر',
                    'selected':'انتخاب شد'}.get(row.get('result'),'نامشخص')

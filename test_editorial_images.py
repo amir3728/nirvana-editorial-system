@@ -121,6 +121,18 @@ class ContextualImageTests(unittest.TestCase):
         self.assertEqual(im.plan(self.ARTICLE,e.plain,lambda _:result)['query'],'grout color')
         result['query']='large format installation'
         self.assertEqual(im.plan(self.ARTICLE,e.plain,lambda _:result)['query'],'large format tile')
+        result['general_query']='ceramic tile installation'
+        self.assertEqual(im.plan(self.ARTICLE,e.plain,lambda _:result)['general_query'],'ceramic tile installation')
+        result['general_query']='https://example.com/'
+        self.assertEqual(im.plan(self.ARTICLE,e.plain,lambda _:result)['general_query'],'')
+
+    def test_planner_receives_overall_article_for_broad_fallback(self):
+        prompts=[]
+        result={'needed':True,'section_id':0,'visual':'visible tile grout joints',
+                'query':'tile grout','general_query':'tiling installation'}
+        im.plan(self.ARTICLE,e.plain,lambda prompt:prompts.append(prompt) or result,topic='Tile guide')
+        self.assertIn('article_overview',prompts[0])
+        self.assertIn('whole article',prompts[0])
 
     def test_comparison_can_use_diagram_without_changing_details(self):
         result={'needed':True,'section_id':0,
@@ -204,6 +216,16 @@ class ContextualImageTests(unittest.TestCase):
         with self.assertRaises(Exception): im.prepare(b'not an image')
         small=io.BytesIO();Image.new('RGB',(20,20)).save(small,'PNG')
         with self.assertRaises(Exception): im.prepare(small.getvalue())
+
+    def test_high_detail_landscape_is_resized_to_fit_webp_limit(self):
+        source=io.BytesIO()
+        Image.effect_noise((1280,694),60).convert('RGB').save(source,'JPEG',quality=95)
+        self.assertGreater(len(source.getvalue()),150000)
+        data,w,h=im.prepare(source.getvalue())
+        self.assertLessEqual(len(data),150000)
+        self.assertGreaterEqual(w,800)
+        self.assertGreaterEqual(h,450)
+        self.assertEqual(Image.open(io.BytesIO(data)).format,'WEBP')
 
     def test_metadata_ranking_prioritizes_detail_and_deduplicates_without_accepting(self):
         target={'query':'grout color','visual':'contrasting grout joints in a tile grid','heading':'Grout color'}
@@ -301,6 +323,66 @@ class ContextualImageTests(unittest.TestCase):
         self.assertEqual(rejected['status'],'needed_unavailable')
         self.assertEqual(accepted['status'],'selected')
         self.assertEqual(rejected['report']['searches'][-1]['query'],'ceramic tile floor')
+
+    def test_overall_article_search_runs_before_generic_floor(self):
+        target={'id':0,'heading':'Grout','text':'x'*100,'insert_at':100,'visual':'tile installation',
+                'query':'grout joint tile','general_query':'tiling installation'}
+        calls=[]
+        def discover(query):
+            calls.append(query)
+            return []
+        with patch.object(im,'plan',return_value=target),patch.object(im,'discover_openverse',return_value=[]), \
+             patch.object(im,'discover',side_effect=discover):
+            result=im.choose(self.ARTICLE,e.plain,None,lambda *_:None)
+        self.assertEqual(result['status'],'needed_unavailable')
+        self.assertEqual(calls[-2:],['tiling installation','ceramic tile floor'])
+
+    def test_pexels_api_validates_identity_and_rejects_other_hosts(self):
+        good={'id':123,'width':2400,'height':1600,'url':'https://www.pexels.com/photo/ceramic-tile-123/',
+              'photographer':'Example Photographer','alt':'Ceramic tile floor',
+              'src':{'large2x':'https://images.pexels.com/photos/123/pexels-photo-123.jpeg?w=1880'}}
+        wrong={**good,'id':124}
+        class Response:
+            status=200
+            def read(self,*_): return json.dumps({'photos':[good,wrong]}).encode()
+        class Connection:
+            def request(self,*args,**kw):
+                self.path=args[1];self.headers=kw['headers']
+            def getresponse(self): return Response()
+            def close(self): pass
+        conn=Connection()
+        with patch.object(im,'_target',return_value=('api.pexels.com','/v1/search?query=tile',('dummy',))), \
+             patch.object(im,'_PinnedHTTPSConnection',return_value=conn):
+            rows=im.discover_pexels('ceramic tile','fake-token')
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]['kind'],'pexels')
+        self.assertEqual(conn.headers['Authorization'],'fake-token')
+        self.assertNotIn('fake-token',conn.path)
+        self.assertEqual(rows[0]['thumb'],'https://images.pexels.com/photos/123/pexels-photo-123.jpeg?auto=compress&cs=tinysrgb&w=1280')
+        with self.assertRaises(ValueError): im.download_pexels('https://images.pexels.com.evil.test/photos/123/a.jpg?auto=compress&cs=tinysrgb&w=1280')
+
+    def test_pexels_is_searched_if_configured_and_attributed(self):
+        target={'id':0,'heading':'Floor','text':'x'*100,'insert_at':100,'visual':'tile floor','query':'tile floor'}
+        candidate={'kind':'pexels','title':'Tile floor','description':'tile floor','thumb':'safe',
+                   'page':'https://www.pexels.com/photo/tile-floor-123/','artist':'Photographer'}
+        with patch.dict(im.os.environ,{'PEXELS_API_KEY':'fake-token'}),patch.object(im,'plan',return_value=target), \
+             patch.object(im,'discover_pexels',return_value=[candidate]) as search,patch.object(im,'discover_openverse',return_value=[]), \
+             patch.object(im,'discover',return_value=[]),patch.object(im,'download_pexels',return_value=b'raw'), \
+             patch.object(im,'prepare',return_value=(b'webp',1200,800)):
+            result=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':True,'alt':'A ceramic tile floor'})
+        self.assertEqual(result['status'],'selected')
+        search.assert_called_once_with('tile floor','fake-token')
+        self.assertIn('Pexels',im.figure(result['image'],'https://nirvanaport.com/wp-content/uploads/example.webp'))
+        self.assertNotIn('fake-token',json.dumps(result['report']))
+
+    def test_pexels_rate_limit_is_not_retried_for_fallbacks(self):
+        target={'id':0,'heading':'Floor','text':'x'*100,'insert_at':100,'visual':'tile floor','query':'tile floor'}
+        with patch.dict(im.os.environ,{'PEXELS_API_KEY':'fake-token'}),patch.object(im,'plan',return_value=target), \
+             patch.object(im,'discover_pexels',side_effect=ValueError('Pexels HTTP 429')) as search, \
+             patch.object(im,'discover_openverse',return_value=[]),patch.object(im,'discover',return_value=[]):
+            result=im.choose(self.ARTICLE,e.plain,None,lambda *_:None)
+        self.assertEqual(search.call_count,1)
+        self.assertEqual(result['report']['searches'][0]['error'],'Pexels HTTP 429')
 
     def test_visual_screen_can_consider_four_candidates(self):
         target={'id':0,'heading':'Tile','text':'x'*100,'insert_at':100,'visual':'tile floor','query':'tile floor'}

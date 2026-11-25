@@ -1,3 +1,11 @@
+## 2026-11-25 — Broader article-based images and Pexels adapter
+
+- User requested WebP compression of large images, a fallback query based on the whole article's purpose and meaning, and Pexels as a source if feasible. The planner now receives the overall article overview and requests a brief topic-specific general query, then falls back to a generic tile query when necessary; visual and relevance checks remain required. WebP compression makes bounded quality and size attempts within the existing 150,000-byte cap, retaining at least an 800px long edge and 450px short edge. The previously rejected Commons roof-tile JPEG was 471,372 bytes; a read-only local conversion succeeded at 149,950 bytes, 960×521. This only proves compression, not relevance or suitability.
+- Prior Pexels use was a one-time manual selection and attribution for two drafts, plus a separate Tavily search experiment, not an automated official Pexels integration. The official Pexels API currently pauses issuance of new keys. A bounded official-API adapter is implemented and locally mocked, with provenance/identity checks, attribution, fixed-host downloads, quality review and explicit approval, but it is NOT active or live-tested without an existing valid `PEXELS_API_KEY` and a workflow mapping for that secret. No undocumented scraping workaround was used. Do not claim Pexels is operational until the secret is provided, mapped, and a live test succeeds. Official terms and third-party rights still apply.
+- Local safety and image suite: 292 tests passed, mostly mocked or isolated. No existing draft, message or publication was changed by these tests. The image cap, per-post approval, two-imageless-post guard, security boundaries and fallible AI review remain in effect.
+
+---
+
 ## 2026-11-25 — Image diagnostics and product variety
 
 - The user requested actual image-search reporting, broader visual relevance, less repetition of Adrian Cream, and an explanation of Pexels. Public catalogue read returned 38 records and 42 gallery entries. Selection now prioritizes topic overlap, reduces repetition of links in the 12 recent published posts, and varies ties by topic; this does not guarantee relevance or model usage. Existing rejected catalogue renders were not automatically restored.
