@@ -1,3 +1,11 @@
+## 2026-11-25 — Generation started and review sent
+
+- User explicitly authorized starting the system and sending one real draft. Manual generation https://github.com/amir3728/nirvana-editorial-system/actions/runs/45591688748 ran on main commit `e3578f5`, selected one relevant source, passed the practical model review, created a WordPress draft, and sent its Telegram review message. The topic was PEI abrasion ratings for tile selection. The log confirms no publication; the user must explicitly approve or reject the actual version. The AI source check is fallible and the final WordPress text was not independently reviewed in this session.
+- No appropriate contextual image was available, so the draft was sent without an image and the Telegram review is intended to include a warning. Review the content and suitability before approval. The user-requested two-imageless-post bot safeguard remains in place and is rechecked at approval; manual publication and concurrent edits are outside its guarantee.
+- At startup the `NIRVANA_AUTOMATION_ENABLED`, `NIRVANA_POLLING_ENABLED`, `NIRVANA_CONTEXT_IMAGES_ENABLED`, and `NIRVANA_USE_WP_BRIDGE` variables were all true. GitHub's schedule and free-provider limits mean these are attempts, not guaranteed publishing frequency. Every publication still needs individual Telegram approval. Rank Math fields remain unintegrated. Earlier branch findings below are historical; verify current commits and actual runs.
+
+---
+
 ## 2026-11-25 — Practical research and site content (prepared branch)
 
 - User asked to simplify research to one or two relevant sources, use real details from Nirvana within the article, avoid mandatory source mentions or links, remove robotic writing patterns and improve SEO without needless complexity. Explicit individual Telegram approval remains required before publication.
