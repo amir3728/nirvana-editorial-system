@@ -477,3 +477,19 @@ class PracticalSourceAndSiteTests(unittest.TestCase):
         with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in [issue,article,issue]]):
             with self.assertRaisesRegex(e.Stop,'unresolved claims'):
                 e.practical_source_review(article,source,[],[],[])
+
+    def test_pei_sources_are_relevant_curated_and_allowed(self):
+        urls={u for u,_ in e.curated_candidates('Understanding PEI Abrasion Ratings for Tile Durability')}
+        self.assertIn('https://www.lworldtiles.com/pei-do-you-know-what-it-is-how-abrasion-resistance-determine',urls)
+        self.assertIn('https://www.marazziusa.com/style-and-design/resources/test-results',urls)
+        self.assertTrue(all(e.trusted_research_url(u) for u in urls))
+
+    def test_practical_source_selection_validates_indices(self):
+        import json
+        sources=[{'url':'https://one.example/a','title':'One','text':'Fact'}]
+        for response in ({'selected_indices':[1]}, {'selected_indices':['0']}, {'selected_indices':None}):
+            with self.subTest(response=response),patch.object(e,'gemini',return_value=(json.dumps(response),{})):
+                with self.assertRaisesRegex(e.Stop,'Invalid source assessment'):
+                    e.select_practical_sources({'topic':'Tile'},sources)
+        with patch.object(e,'gemini',return_value=(json.dumps({'selected_indices':[]}),{})):
+            self.assertEqual(e.select_practical_sources({'topic':'Tile'},sources),[])
