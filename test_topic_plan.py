@@ -424,7 +424,7 @@ class PracticalSourceAndSiteTests(unittest.TestCase):
              patch.object(e,'wp',return_value={'id':7}),patch.object(e,'wp_list',return_value=[]), \
              patch.object(e,'fetch_public',side_effect=fetch), \
              patch.object(e,'research_with_alternative',return_value=(plan.FOUNDATIONS[0],plan.FOUNDATIONS[0],sources)), \
-             patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in [{'selected_indices':[0]},article,article]]) as model, \
+             patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in [{'selected_indices':[0]},article,article,{'issues':[]}]]) as model, \
              patch.object(e,'check_article_topic'),patch.object(e,'image_required_after_two',return_value=False), \
              patch.object(e,'practical_claim_guard',side_effect=AssertionError('obsolete product guard used')), \
              patch.object(e,'verify_primary_identity',side_effect=AssertionError('extra identity pass used')), \
@@ -440,4 +440,40 @@ class PracticalSourceAndSiteTests(unittest.TestCase):
         self.assertIn('Matte Sample',[x['title'] for x in data['verified_internal_products']])
         self.assertIn('A matte tile',str(data['verified_internal_products']))
         self.assertEqual(len(data['sources']),1)
+        self.assertEqual(model.call_count,4)
+
+    def test_topic_conflation_is_corrected_without_banning_comparisons(self):
+        import json
+        bad={'topic':'Selecting Tile Slip Resistance (PEI Rating) for Different Applications'}
+        good={'topic':'Comparing Tile Abrasion and Slip Resistance','queries':['tile abrasion','tile slip']}
+        with patch.object(e,'gemini',side_effect=[(json.dumps(bad),{}),(json.dumps(good),{})]) as model,patch('builtins.print'):
+            self.assertEqual(e.choose_topic('Choose a tile topic',[]),good)
+            self.assertEqual(model.call_count,2)
+        e.check_topic_rating_confusion('PEI versus slip resistance: what is the difference?')
+
+    def test_source_check_corrects_flagged_claim_and_rechecks(self):
+        import json
+        words='originalword '*310
+        base={'title':'Tile slip resistance','seo_title':'Tile slip resistance',
+              'meta_description':'Selecting a finish','slug':'tile-slip','primary_keyword':'tile slip',
+              'article_html':'<p>R10 suits every shower. '+words+'</p>'}
+        fixed={**base,'article_html':'<p>Check the appropriate test report. '+words+'</p>'}
+        source=[{'url':'https://one.example/a','title':'Slip testing','text':'Test the particular application.'}]
+        responses=[{'issues':[{'excerpt':'R10 suits every shower.','reason':'not supported'}]},fixed,{'issues':[]}]
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in responses]) as model:
+            result=e.practical_source_review(base,source,[],[],[])
+        self.assertEqual(result,fixed)
         self.assertEqual(model.call_count,3)
+
+    def test_source_check_rejects_fabricated_issue_and_unresolved_revision(self):
+        import json
+        article={'title':'Tile finish','seo_title':'Tile finish','meta_description':'Tile finish',
+                 'slug':'tile-finish','primary_keyword':'tile finish','article_html':'<p>'+('word '*310)+'</p>'}
+        source=[{'url':'https://one.example/a','title':'Tile','text':'Source text.'}]
+        with patch.object(e,'gemini',return_value=(json.dumps({'issues':[{'excerpt':'A fabricated claim','reason':'missing'}]}),{})):
+            with self.assertRaisesRegex(e.Stop,'unverifiable issue'):
+                e.practical_source_review(article,source,[],[],[])
+        issue={'issues':[{'excerpt':'word word word','reason':'not supported'}]}
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in [issue,article,issue]]):
+            with self.assertRaisesRegex(e.Stop,'unresolved claims'):
+                e.practical_source_review(article,source,[],[],[])

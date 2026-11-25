@@ -77,7 +77,8 @@
   a verbatim quotation does not prove that it supports a claim. Both source
   identity and entailment need independent editorial checking.
 - In practical mode the model selects one or two relevant accessible external sources
-  and reviews statements against their excerpts and supplied Nirvana records. A single
+  and reviews statements against their excerpts and supplied Nirvana records, with a
+  focused follow-up model check and at most one correction/recheck. A single
   relevant source is sufficient; zero relevant sources stops the run. Strict mode also
   screens candidate primary-source identity. Source selection and long-verbatim checks
   are automated filters, not proof of factual entailment or originality.
