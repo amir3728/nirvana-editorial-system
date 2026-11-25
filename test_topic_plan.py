@@ -507,3 +507,8 @@ class PracticalSourceAndSiteTests(unittest.TestCase):
         issues=e.undocumented_product_ratings('<p>Adrian Cream may be available in PEI 4.</p>',products)
         self.assertEqual(len(issues),1)
         self.assertIn('does not document',issues[0]['reason'])
+
+    def test_observed_slip_claims_are_screened_without_banning_r_values(self):
+        self.assertTrue(e.known_slip_issues('<p>Matte finishes often provide better traction than glossy ones.</p>'))
+        self.assertTrue(e.known_slip_issues('<p>For showers, look for an R11 or higher rating.</p>'))
+        self.assertEqual(e.known_slip_issues('<p>R11 is a test classification. A matte finish alone does not determine slip resistance.</p>'),[])

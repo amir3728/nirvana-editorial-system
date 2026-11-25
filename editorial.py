@@ -1542,6 +1542,19 @@ def undocumented_product_ratings(article_html,products):
     return findings[:12]
 
 
+def known_slip_issues(article_html):
+    """Flag two specific unsupported patterns seen in real previews."""
+    text=plain(article_html)
+    patterns=(
+        (r'\bmatte\b[^.!?]{0,100}\b(?:better|more|greater|higher)\b[^.!?]{0,50}\b(?:traction|grip|slip.resistance)\b[^.!?]{0,60}\bglossy\b',
+         'A matte finish alone does not establish better traction than a glossy finish.'),
+        (r'\b(?:showers?|pools?)\b[^.!?]{0,150}\bR1[0-3]\b\s*(?:or higher|\+)',
+         'Do not recommend a universal R-class for showers or pools without project-specific applicability.'),
+    )
+    return [{'excerpt':m.group()[:250],'reason':reason} for pattern,reason in patterns
+            for m in re.finditer(pattern,text,re.I)][:12]
+
+
 def practical_source_review(article, sources, internal_pages, internal_products, urls, diagnostics=False):
     """One focused source check, with one correction and recheck if needed.
 
@@ -1571,7 +1584,7 @@ def practical_source_review(article, sources, internal_pages, internal_products,
             excerpt=issue['excerpt']
             if not 1<=len(excerpt)<=250 or not 1<=len(issue['reason'].strip())<=300:
                 raise Stop('Invalid practical source check issue')
-        issues=(issues+undocumented_product_ratings(article['article_html'],internal_products))[:12]
+        issues=(issues+undocumented_product_ratings(article['article_html'],internal_products)+known_slip_issues(article['article_html']))[:12]
         if not issues:
             print('Practical source check completed; model judgment is fallible.',flush=True)
             return article
