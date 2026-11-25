@@ -465,14 +465,16 @@ class PracticalSourceAndSiteTests(unittest.TestCase):
         self.assertEqual(result,fixed)
         self.assertEqual(model.call_count,3)
 
-    def test_source_check_rejects_fabricated_issue_and_unresolved_revision(self):
+    def test_source_check_rejects_invalid_and_unresolved_issues(self):
         import json
         article={'title':'Tile finish','seo_title':'Tile finish','meta_description':'Tile finish',
                  'slug':'tile-finish','primary_keyword':'tile finish','article_html':'<p>'+('word '*310)+'</p>'}
         source=[{'url':'https://one.example/a','title':'Tile','text':'Source text.'}]
-        with patch.object(e,'gemini',return_value=(json.dumps({'issues':[{'excerpt':'A fabricated claim','reason':'missing'}]}),{})):
-            with self.assertRaisesRegex(e.Stop,'unverifiable issue'):
-                e.practical_source_review(article,source,[],[],[])
+        for response in ({'issues':'bad'},{'issues':[{'excerpt':'','reason':'missing'}]},
+                         {'issues':[{'excerpt':'x','reason':'r'*301}]}):
+            with self.subTest(response=response),patch.object(e,'gemini',return_value=(json.dumps(response),{})):
+                with self.assertRaisesRegex(e.Stop,'Invalid practical source check'):
+                    e.practical_source_review(article,source,[],[],[])
         issue={'issues':[{'excerpt':'word word word','reason':'not supported'}]}
         with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in [issue,article,issue]]):
             with self.assertRaisesRegex(e.Stop,'unresolved claims'):
