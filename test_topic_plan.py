@@ -326,7 +326,8 @@ class TopicPlanTests(unittest.TestCase):
             self.assertIn(plan.topic_marker(plan.FOUNDATIONS[0]['id']),create.call_args.args[1])
             content=create.call_args.args[1]
             self.assertEqual(content.count(e.SOURCE_NOTE),1)
-            self.assertGreater(content.index(e.SOURCE_NOTE),content.index('<h2>References</h2>'))
+            self.assertNotIn('<h2>References</h2>',content)
+            self.assertNotIn('https://one.example/a',content)
             self.assertIn('<!-- '+e.SOURCE_NOTE+' -->',content)
             self.assertNotIn('<p>'+e.SOURCE_NOTE+'</p>',content)
 
@@ -393,3 +394,50 @@ class TopicPlanTests(unittest.TestCase):
             self.assertIn(item['id'],plan.topic_marker(item['id']))
 
 if __name__=='__main__': unittest.main()
+
+class PracticalSourceAndSiteTests(unittest.TestCase):
+    def test_one_relevant_source_does_not_force_alternate_topic(self):
+        proposal={'topic':'Grout color','queries':['grout']}
+        sources=[{'url':'https://one.example/a','title':'Grout','text':'relevant'}]
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), \
+             patch.object(e,'fetch_topic_sources',return_value=sources),patch.object(e,'choose_topic') as choose:
+            self.assertEqual(e.research_with_alternative(proposal,{'id':'x'},[],'{}'),(proposal,{'id':'x'},sources))
+            choose.assert_not_called()
+
+    def test_simple_generation_retains_sourced_product_data_without_references_list(self):
+        import json
+        topic=plan.FOUNDATIONS[0]['topic']
+        link='https://nirvanaport.com/tiles/matte-sample/'
+        tiles=[{'title':'Unrelated '+str(i),'permalink':f'https://nirvanaport.com/tiles/other-{i}/',
+                'description':'Plain color.'} for i in range(7)]
+        tiles.append({'title':'Matte Sample','permalink':link,'description':'A matte tile in a 60 × 60 cm format.',
+                      'taxonomies':{'finish':['Matte']}})
+        sources=[{'url':'https://credible.example/grout','title':'Grout','text':'Relevant factual source.'}]
+        body='<p>Matte Sample is available in a 60 × 60 cm format. '+('originalword '*310)+'</p>'
+        body+='<p>Explore <a href="'+link+'">Matte Sample</a>.</p>'
+        article={'title':topic,'seo_title':'Tile finishes','meta_description':'A comparison of tile finishes.',
+                 'slug':'tile-finishes','primary_keyword':'tile finishes','article_html':body}
+        def fetch(url,limit=240000):
+            if 'wp-json/nirvana/v1/tiles' in url: return url,json.dumps(tiles),{}
+            return url,'<p>Public page text.</p>',{}
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true','NIRVANA_CONTEXT_IMAGES_ENABLED':'false'}), \
+             patch.object(e,'wp',return_value={'id':7}),patch.object(e,'wp_list',return_value=[]), \
+             patch.object(e,'fetch_public',side_effect=fetch), \
+             patch.object(e,'research_with_alternative',return_value=(plan.FOUNDATIONS[0],plan.FOUNDATIONS[0],sources)), \
+             patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in [{'selected_indices':[0]},article,article]]) as model, \
+             patch.object(e,'check_article_topic'),patch.object(e,'image_required_after_two',return_value=False), \
+             patch.object(e,'practical_claim_guard',side_effect=AssertionError('obsolete product guard used')), \
+             patch.object(e,'verify_primary_identity',side_effect=AssertionError('extra identity pass used')), \
+             patch.object(e,'create_review_draft') as review,patch('builtins.print'):
+            e._generate_impl()
+        content=review.call_args.args[1]
+        self.assertIn('60 × 60 cm',content)
+        self.assertIn(link,content)
+        self.assertNotIn('<h2>References</h2>',content)
+        self.assertNotIn('https://credible.example/grout',content)
+        self.assertIn('<!-- '+e.SOURCE_NOTE+' -->',content)
+        data=json.loads(model.call_args_list[1].args[0].rsplit('DATA:\n',1)[1])
+        self.assertIn('Matte Sample',[x['title'] for x in data['verified_internal_products']])
+        self.assertIn('A matte tile',str(data['verified_internal_products']))
+        self.assertEqual(len(data['sources']),1)
+        self.assertEqual(model.call_count,3)

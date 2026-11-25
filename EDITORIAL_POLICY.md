@@ -76,9 +76,11 @@
 - A source-assessment model may misclassify secondary material as primary, and
   a verbatim quotation does not prove that it supports a claim. Both source
   identity and entailment need independent editorial checking.
-- The pilot screens candidate primary-source identity using exact source text and
-  checks for long verbatim overlaps. These are automated filters, not proof of
-  publisher authority, factual entailment, or originality; a human still checks.
+- In practical mode the model selects one or two relevant accessible external sources
+  and reviews statements against their excerpts and supplied Nirvana records. A single
+  relevant source is sufficient; zero relevant sources stops the run. Strict mode also
+  screens candidate primary-source identity. Source selection and long-verbatim checks
+  are automated filters, not proof of factual entailment or originality.
 - In the configured practical mode, eligible drafts are sent directly for
   explicit human review; strict evidence-audit mode creates a verification hold.
   A draft requiring an image remains held until attachment and readback succeed.
@@ -92,11 +94,15 @@
   audit; an incomplete audit or mismatched quotation stops safely. Failed dry
   runs are not publication-ready evidence.
 - Research interleaves search results and a small, topic-matched directory of
-  technical sources; each still requires relevance and identity screening.
+  technical sources. Practical mode uses the source-relevance model, without a separate
+  primary identity pass; strict mode screens relevance and primary identity.
   In strict mode, a screen identifying unsupported claims can trigger an article
   revision followed by a fresh complete audit; it never changes the original
-  audit verdict. Practical mode instead uses source selection, AI editing and
-  conservative claim filters; it does not audit every claim.
+  audit verdict. Practical mode instead uses source selection and an AI editorial
+  pass, without blanket bans on all numbers or product details; it does not audit
+  every claim. Verified Nirvana product excerpts may inform the article. A source
+  link is optional and only appropriate if it actually supports the adjacent claim;
+  no automatic references list is added. Selected source URLs remain in run logs.
   A conservative wording screen flags absolute claims, selected unsupported capability
   language, and certain lot/caliber conflations in the body; SEO title and description
   are screened too. Evidence audit splits prose at sentence boundaries so separate
