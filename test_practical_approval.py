@@ -1,4 +1,4 @@
-import base64, copy, json, unittest
+import copy, unittest
 from unittest.mock import patch
 import editorial as e
 from test_editorial import POST, callback

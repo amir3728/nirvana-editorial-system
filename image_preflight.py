@@ -46,18 +46,5 @@ def main(article=None, topic=''):
         print('Proliminary alt:',image['alt'],flush=True)
     print('No post, media, or message created.',flush=True)
 
-def current_pei_draft():
-    """Read-only diagnostic for the requested PEI draft, never writes or sends."""
-    uid=e.wp('/users/me?context=edit')['id']
-    drafts=e.own_drafts(uid)
-    matches=[p for p in drafts if 'pei' in e.title(p).lower()]
-    if len(matches)!=1:
-        print('PEI draft count:',len(matches),'Available draft titles:',[e.plain(e.title(p)) for p in drafts],flush=True)
-        raise SystemExit('Cannot uniquely identify the PEI draft; no changes made.')
-    post=e.current_post(matches[0]['id'])
-    if post.get('status')!='draft' or not e.is_ours(post,uid):
-        raise SystemExit('Draft changed; no changes made.')
-    print('Diagnosing existing draft:',e.plain(e.title(post)),flush=True)
-    main(e.raw(post),e.plain(e.title(post)))
 
-if __name__=='__main__': current_pei_draft()
+if __name__=='__main__': main()
