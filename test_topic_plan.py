@@ -512,3 +512,12 @@ class PracticalSourceAndSiteTests(unittest.TestCase):
         self.assertTrue(e.known_slip_issues('<p>Matte finishes often provide better traction than glossy ones.</p>'))
         self.assertTrue(e.known_slip_issues('<p>For showers, look for an R11 or higher rating.</p>'))
         self.assertEqual(e.known_slip_issues('<p>R11 is a test classification. A matte finish alone does not determine slip resistance.</p>'),[])
+
+    def test_source_check_retries_invalid_shape_once(self):
+        import json
+        article={'title':'Tile finish','seo_title':'Tile finish','meta_description':'Tile finish',
+                 'slug':'tile-finish','primary_keyword':'tile finish','article_html':'<p>'+('word '*230)+'</p>'}
+        source=[{'url':'https://one.example/a','title':'Tile','text':'Source text.'}]
+        with patch.object(e,'gemini',side_effect=[(json.dumps({'issues':'wrong'}),{}),(json.dumps({'issues':[]}),{})]) as model:
+            self.assertEqual(e.practical_source_review(article,source,[],[],[]),article)
+        self.assertEqual(model.call_count,2)
