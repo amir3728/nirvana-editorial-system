@@ -497,3 +497,13 @@ class PracticalSourceAndSiteTests(unittest.TestCase):
                     e.select_practical_sources({'topic':'Tile'},sources)
         with patch.object(e,'gemini',return_value=(json.dumps({'selected_indices':[]}),{})):
             self.assertEqual(e.select_practical_sources({'topic':'Tile'},sources),[])
+
+    def test_product_rating_requires_the_actual_product_record(self):
+        products=[{'title':'Adrian Cream','description':'Glossy tile, 10 mm.'},
+                  {'title':'Arena','description':'PEI 4, matte finish.'}]
+        self.assertEqual(e.undocumented_product_ratings('<p>Adrian Cream is 10 mm thick.</p>',products),[])
+        self.assertEqual(e.undocumented_product_ratings('<p>Arena has PEI 4.</p>',products),[])
+        self.assertEqual(e.undocumented_product_ratings('<p>PEI 4 suits heavier traffic.</p>',products),[])
+        issues=e.undocumented_product_ratings('<p>Adrian Cream may be available in PEI 4.</p>',products)
+        self.assertEqual(len(issues),1)
+        self.assertIn('does not document',issues[0]['reason'])

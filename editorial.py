@@ -1518,6 +1518,30 @@ def select_practical_sources(proposal,sources):
     return [sources[i] for i in list(dict.fromkeys(indices))[:2]]
 
 
+def undocumented_product_ratings(article_html,products):
+    """Detect product-specific ratings absent from its supplied site record.
+
+    Numeric dimensions and general rating explanations remain allowed. This is
+    a narrow screen, not a complete product-claim verifier.
+    """
+    rating_re=re.compile(r'\bPEI\s*(?:class\s*)?[0-5]\b|\bR(?:9|1[0-3])\b|\bDCOF\s*(?:of\s*)?(?:0?\.\d+)\b',re.I)
+    findings=[]
+    blocks=re.findall(r'<(?:p|li|td|th)>[\s\S]*?</(?:p|li|td|th)>',article_html,re.I)
+    for block in blocks:
+        text=plain(block)
+        for product in products:
+            name=product.get('title','') if isinstance(product,dict) else ''
+            if not isinstance(name,str) or len(name.strip())<3 or not re.search(r'(?<!\w)'+re.escape(name.strip())+r'(?!\w)',text,re.I):
+                continue
+            available={re.sub(r'\s+','',m.group()).lower() for m in rating_re.finditer(json.dumps(product,ensure_ascii=False))}
+            for match in rating_re.finditer(text):
+                rating=re.sub(r'\s+','',match.group()).lower()
+                if rating not in available:
+                    findings.append({'excerpt':text[:250], 'reason':'The supplied catalogue record does not document '+match.group()+' for '+name+'. Remove the product-specific rating speculation.'})
+                    break
+    return findings[:12]
+
+
 def practical_source_review(article, sources, internal_pages, internal_products, urls, diagnostics=False):
     """One focused source check, with one correction and recheck if needed.
 
@@ -1547,6 +1571,7 @@ def practical_source_review(article, sources, internal_pages, internal_products,
             excerpt=issue['excerpt']
             if not 1<=len(excerpt)<=250 or not 1<=len(issue['reason'].strip())<=300:
                 raise Stop('Invalid practical source check issue')
+        issues=(issues+undocumented_product_ratings(article['article_html'],internal_products))[:12]
         if not issues:
             print('Practical source check completed; model judgment is fallible.',flush=True)
             return article
