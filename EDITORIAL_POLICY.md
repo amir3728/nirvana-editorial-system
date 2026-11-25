@@ -87,8 +87,8 @@
   A draft requiring an image remains held until attachment and readback succeed.
   Old buttons cannot approve a changed or held version, subject to the
   non-atomic and Rank Math limitations below.
-- Practical mode requires at least 300 whitespace-separated body words and
-  targets 350–500; strict mode requires 500 and targets 550–700. Length is not
+- Practical mode requires at least 220 whitespace-separated body words and
+  targets 300–500 without padding; strict mode requires 500 and targets 550–700. Length is not
   proof of quality or factual support.
 - Manual `dry-run` performs research and AI drafting without creating a post or
   sending Telegram messages. `dry-run-audit` exercises the stricter per-claim

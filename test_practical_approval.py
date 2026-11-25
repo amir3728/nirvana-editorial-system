@@ -335,7 +335,7 @@ class PracticalRepairTests(unittest.TestCase):
             self.assertNotIn(link,out['article_html'])
             self.assertEqual(model.call_count,2)
             e.practical_claim_guard(out['article_html'])
-        too_short={**base,'article_html':risky+'<p>'+('word '*299)+'</p>'}
+        too_short={**base,'article_html':risky+'<p>'+('word '*219)+'</p>'}
         with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}),patch.object(e,'gemini',return_value=(json.dumps({'article_html':too_short['article_html']}),{})):
             with self.assertRaises(e.Stop): e.repair_practical_claims(too_short,[],'{}',[link])
 
