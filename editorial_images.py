@@ -314,6 +314,76 @@ def discover_pexels(query, key):
                            'artist':artist.strip()[:150]})
     return candidates
 
+def _photo_directory_url(value, slug=None):
+    try:
+        p=urlsplit(value)
+        if (p.scheme!='https' or p.hostname!='pd.w.org' or p.port not in (None,443)
+            or p.username or p.password or p.query or p.fragment
+            or not re.fullmatch(r'/20[0-9]{2}/(?:0[1-9]|1[0-2])/[a-zA-Z0-9._-]+\.(?:jpg|jpeg|png)',p.path,re.I)):
+            return ''
+        if slug and not p.path.rsplit('/',1)[-1].startswith(slug): return ''
+        return value
+    except (TypeError,ValueError):
+        return ''
+
+def discover_photo_directory(query):
+    """Search the official CC0 directory and use only its own fixed CDN."""
+    url='https://wordpress.org/photos/wp-json/wp/v2/photos?'+urlencode(
+        {'search':query,'per_page':10,'_embed':'1'})
+    final,body,_=fetch(url,limit=900000,timeout=20)
+    parsed=urlsplit(final)
+    if parsed.scheme!='https' or parsed.hostname!='wordpress.org' or parsed.path!='/photos/wp-json/wp/v2/photos':
+        raise ValueError('Unexpected photo directory response')
+    rows=json.loads(body)
+    if not isinstance(rows,list): raise ValueError('Invalid photo directory response')
+    candidates=[]
+    for row in rows[:10]:
+        if not isinstance(row,dict): continue
+        try:
+            page=urlsplit(row.get('link',''))
+            if (page.scheme!='https' or page.hostname!='wordpress.org' or page.port not in (None,443)
+                or page.username or page.password or page.query or page.fragment
+                or not re.fullmatch(r'/photos/photo/[a-z0-9]{10}/',page.path)): continue
+            slug=page.path.split('/')[-2]
+            embedded=row.get('_embedded',{})
+            media=embedded.get('wp:featuredmedia',[])[0]
+            authors=embedded.get('author',[])
+            artist=authors[0].get('name','WordPress Photo Directory contributor') if authors else 'WordPress Photo Directory contributor'
+            if not isinstance(artist,str) or not artist.strip(): continue
+            sizes=media.get('media_details',{}).get('sizes',{})
+            options=[]
+            for size in sizes.values():
+                w,h=size.get('width'),size.get('height')
+                u=_photo_directory_url(size.get('source_url',''),slug)
+                if (u and type(w)==int and type(h)==int and min(w,h)>=600
+                    and 800<=max(w,h)<=1600):
+                    options.append((abs(max(w,h)-1280),u))
+            if not options: continue
+            desc=media.get('alt_text','') or media.get('caption',{}).get('rendered','')
+            if not isinstance(desc,str): desc=''
+            desc=html.unescape(re.sub(r'<[^>]*>',' ',desc)).strip()[:500]
+            candidates.append({'kind':'wp_photos','title':desc[:200] or 'WordPress directory photo',
+                               'description':desc,'page':'https://wordpress.org'+page.path,
+                               'thumb':min(options)[1],'artist':artist.strip()[:150]})
+        except (TypeError,KeyError,ValueError,IndexError,AttributeError):
+            continue
+    return candidates
+
+def download_photo_directory(url):
+    if not _photo_directory_url(url): raise ValueError('Unapproved image host')
+    host,path,address=_target(url)
+    conn=_PinnedHTTPSConnection(host,address,15,ssl.create_default_context())
+    try:
+        conn.request('GET',path,headers={'User-Agent':'NirvanaEditorialPilot/1.0','Accept':'image/jpeg,image/png'})
+        response=conn.getresponse()
+        if response.status!=200 or response.getheader('Content-Type','').split(';')[0].lower() not in ('image/jpeg','image/png'):
+            raise ValueError('Unexpected image response')
+        data=response.read(MAX_BYTES+1)
+        if len(data)>MAX_BYTES: raise ValueError('Image too large')
+        return data
+    finally:
+        conn.close()
+
 def download_pexels(url):
     """Download one approved API result from Pexels' CDN without redirects."""
     try:
@@ -469,6 +539,7 @@ def choose(article_html, plain, call_model, assess_image, *, topic='', required=
     # Openverse supplies only page IDs; authoritative Commons metadata is
     # re-fetched before any candidate is considered. Fall back on its own search.
     candidates=search('Pexels',target['query'],lambda q:discover_pexels(q,pexels_key)) if pexels_key else []
+    candidates+=search('WordPress Photo Directory',target['query'],discover_photo_directory)
     candidates+=search('Openverse (Wikimedia only)',target['query'],discover_openverse)
     direct=search('Wikimedia Commons',target['query'],discover)
     seen={c['page'] for c in candidates}
@@ -488,13 +559,14 @@ def choose(article_html, plain, call_model, assess_image, *, topic='', required=
         if phase:
             query=fallback_queries[phase-1]
             candidates=search('Pexels',query,lambda q:discover_pexels(q,pexels_key)) if pexels_key and not pexels_failed else []
+            candidates+=search('WordPress Photo Directory',query,discover_photo_directory)
             candidates+=search('Wikimedia Commons',query,discover)
         for candidate in rank_candidates(candidates,target)[:8]:
             if candidate.get('page') in seen: continue
             seen.add(candidate.get('page'))
             if assessed >= (4+2*phase): break
             try:
-                downloader=download_pexels if candidate.get('kind')=='pexels' else download_thumbnail
+                downloader={'pexels':download_pexels,'wp_photos':download_photo_directory}.get(candidate.get('kind'),download_thumbnail)
                 data, width, height = prepare(downloader(candidate['thumb']))
             except Exception as exc:
                 report['checked'].append({'page':candidate.get('page',''), 'result':'download_or_format_error',
@@ -512,6 +584,7 @@ def choose(article_html, plain, call_model, assess_image, *, topic='', required=
                 for query in fallback_queries[phase:]:
                     if pexels_key and not pexels_failed:
                         search('Pexels',query,lambda q:discover_pexels(q,pexels_key))
+                    search('WordPress Photo Directory',query,discover_photo_directory)
                     search('Wikimedia Commons',query,discover)
                 return {'status':'needed_unavailable','report':report}
             if not isinstance(verdict, dict) or verdict.get('accept') is not True:
@@ -540,6 +613,10 @@ def figure(candidate, media_url):
     if c.get('kind') == 'pexels':
         return ('<figure class="wp-block-image"><img src="'+escape(media_url)+'" alt="'+escape(candidate['alt'])+'" width="'+str(candidate['width'])+'" height="'+str(candidate['height'])+'" loading="lazy" />'
                 '<figcaption>Illustrative photo by '+escape(c['artist'])+' on <a href="'+escape(c['page'])+'">Pexels</a>.</figcaption></figure>')
+    if c.get('kind') == 'wp_photos':
+        return ('<figure class="wp-block-image"><img src="'+escape(media_url)+'" alt="'+escape(candidate['alt'])+'" width="'+str(candidate['width'])+'" height="'+str(candidate['height'])+'" loading="lazy" />'
+                '<figcaption>Illustrative photo by '+escape(c['artist'])+' via <a href="'+escape(c['page'])+'">WordPress Photo Directory</a> '
+                '(<a href="'+CC0+'">CC0</a>; resized and converted to WebP).</figcaption></figure>')
     artist = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', html.unescape(c['artist']))).strip()
     if not artist:
         artist = 'Wikimedia Commons contributor'

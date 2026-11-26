@@ -476,7 +476,7 @@ def image_report_text(content):
             lines.append('Pexels: کلید API تنظیم نشده است.')
         if data.get('stage'):
             lines.append('خطا در برنامه‌ریزی یا انتخاب تصویر: '+str(data.get('error','نامشخص'))[:60])
-        for row in data.get('searches',[])[:7]:
+        for row in data.get('searches',[])[:10]:
             provider=str(row.get('provider',''))[:40]
             query=str(row.get('query',''))[:100]
             result=('خطا: '+str(row['error'])[:40] if 'error' in row else
@@ -486,7 +486,8 @@ def image_report_text(content):
             page=str(row.get('page',''))
             if not (page.startswith('https://commons.wikimedia.org/wiki/File:') or
                     page.startswith('https://www.pexels.com/photo/') or
-                    page.startswith('https://pexels.com/photo/')): page='تصویر کاندید'
+                    page.startswith('https://pexels.com/photo/') or
+                    page.startswith('https://wordpress.org/photos/photo/')): page='تصویر کاندید'
             state={'vision_rejected':'رد در بررسی بصری','vision_error':'خطای بررسی بصری',
                    'download_or_format_error':'خطای دریافت یا فرمت','invalid_alt':'توضیح تصویر نامعتبر',
                    'selected':'انتخاب شد'}.get(row.get('result'),'نامشخص')

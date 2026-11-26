@@ -14,6 +14,11 @@ class ContextualImageTests(unittest.TestCase):
                '<h2>Other context</h2><p>This later section discusses selection criteria '
                'and practical questions to check before making any buying decisions.</p>')
 
+    def setUp(self):
+        self.directory_patch=patch.object(im,'discover_photo_directory',return_value=[])
+        self.directory_mock=self.directory_patch.start()
+        self.addCleanup(self.directory_patch.stop)
+
     def metadata(self, **changes):
         info = {'mime':'image/jpeg','width':1200,'height':900,
                 'thumburl':'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/tile.jpg/1280px-tile.jpg?utm_source=commons',
@@ -325,8 +330,9 @@ class ContextualImageTests(unittest.TestCase):
              patch.object(im,'prepare',return_value=(b'webp',1200,800)):
             result=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':False,'reasons':['broadly_relevant']})
         report=result['report']
-        self.assertEqual([x['query'] for x in report['searches']],['ceramic floor tile','ceramic floor tile','floor tile','ceramic tile floor'])
-        self.assertEqual(report['searches'][0]['error'],'ValueError')
+        self.assertEqual([x['query'] for x in report['searches'] if 'WordPress' not in x['provider']],
+                         ['ceramic floor tile','ceramic floor tile','floor tile','ceramic tile floor'])
+        self.assertEqual(next(x for x in report['searches'] if x['provider'].startswith('Openverse'))['error'],'ValueError')
         self.assertEqual(report['checked'][0]['reasons'],['broadly_relevant'])
         self.assertNotIn('secret',json.dumps(report))
 
@@ -381,6 +387,40 @@ class ContextualImageTests(unittest.TestCase):
         self.assertNotIn('fake-token',conn.path)
         self.assertEqual(rows[0]['thumb'],'https://images.pexels.com/photos/123/pexels-photo-123.jpeg?auto=compress&cs=tinysrgb&w=1280')
         with self.assertRaises(ValueError): im.download_pexels('https://images.pexels.com.evil.test/photos/123/a.jpg?auto=compress&cs=tinysrgb&w=1280')
+
+    def test_photo_directory_checks_source_page_and_cdn(self):
+        slug='24869de9a0'
+        media={'alt_text':'','caption':{'rendered':'<p>Ceramic tile with grout.</p>'},
+               'media_details':{'sizes':{'large':{'width':1024,'height':683,
+                 'source_url':'https://pd.w.org/2026/05/'+slug+'abc-1024x683.jpg'}}}}
+        row={'link':'https://wordpress.org/photos/photo/'+slug+'/',
+             '_embedded':{'wp:featuredmedia':[media],'author':[{'name':'Photo Maker'}]}}
+        result=('https://wordpress.org/photos/wp-json/wp/v2/photos?search=tile',json.dumps([row]),{})
+        with patch.object(im,'discover_photo_directory',side_effect=self.directory_patch.temp_original), \
+             patch.object(im,'fetch',return_value=result):
+            rows=im.discover_photo_directory('tile grout')
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]['kind'],'wp_photos')
+        self.assertEqual(rows[0]['description'],'Ceramic tile with grout.')
+        self.assertEqual(rows[0]['artist'],'Photo Maker')
+        self.assertEqual(im._photo_directory_url('https://pd.w.org.evil.test/2026/05/'+slug+'abc.jpg',slug),'')
+        self.assertEqual(im._photo_directory_url('https://pd.w.org/2026/05/other.jpg',slug),'')
+        fig=im.figure({'candidate':rows[0],'alt':'Ceramic tile with grout','width':1024,'height':683},
+                      'https://nirvanaport.com/wp-content/uploads/example.webp')
+        self.assertIn('WordPress Photo Directory',fig)
+        self.assertIn('creativecommons.org/publicdomain/zero/1.0/',fig)
+
+    def test_photo_directory_is_searched_and_vision_checked(self):
+        target={'id':0,'heading':'Grout','text':'x'*100,'insert_at':100,'visual':'tile grout','query':'tile grout'}
+        candidate={'kind':'wp_photos','title':'Tile grout','description':'tile grout','thumb':'safe',
+                   'page':'https://wordpress.org/photos/photo/24869de9a0/','artist':'Photo Maker'}
+        self.directory_mock.return_value=[candidate]
+        with patch.object(im,'plan',return_value=target),patch.object(im,'discover_openverse',return_value=[]), \
+             patch.object(im,'discover',return_value=[]),patch.object(im,'download_photo_directory',return_value=b'raw'), \
+             patch.object(im,'prepare',return_value=(b'webp',1024,683)):
+            result=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':True,'alt':'Ceramic tile with grout'})
+        self.assertEqual(result['status'],'selected')
+        self.assertEqual(result['image']['candidate']['kind'],'wp_photos')
 
     def test_pexels_is_searched_if_configured_and_attributed(self):
         target={'id':0,'heading':'Floor','text':'x'*100,'insert_at':100,'visual':'tile floor','query':'tile floor'}

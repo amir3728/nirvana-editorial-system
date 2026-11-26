@@ -1,3 +1,11 @@
+## 2026-11-25 — WordPress Photo Directory (prepared, not deployed)
+
+- User asked to finish the image flow, including broader searches and WebP, and said no Pexels key was provided. A bounded WordPress Photo Directory source was added locally as a keyless alternative, not as a substitute claim that Pexels is active. It uses the official public photo API, fixed-host source and image validation, bounded downloads, visual suitability checks, WebP conversion, search reporting and source attribution. Existing image safeguards and explicit post-by-post Telegram approval remain.
+- The directory asks contributors for original CC0 photos but explicitly recommends independently verifying each work's rights: https://wordpress.org/photos/license/ . Its label and automated visual checks are not proof of ownership or license; human review is still needed. A live read-only search found https://wordpress.org/photos/photo/24869de9a0/ and downloaded its 151,537-byte JPEG; local conversion produced a 99,986-byte WebP at 1024×683. This was a synthetic grout query, not the PEI draft, and the image was not vision-screened, uploaded or attached.
+- 296 local Python tests passed, primarily mocked or isolated. This source has not yet run on GitHub Actions or been deployed; recheck commit and test status. The existing PEI draft remains unchanged and imageless. Pexels API key issuance is paused (https://www.pexels.com/api/); no usable key was found locally, and the optional adapter is not mapped into Actions or live-tested.
+
+---
+
 ## 2026-11-25 — Broader article-based images and Pexels adapter
 
 - User requested WebP compression of large images, a fallback query based on the whole article's purpose and meaning, and Pexels as a source if feasible. The planner now receives the overall article overview and requests a brief topic-specific general query, then falls back to a generic tile query when necessary; visual and relevance checks remain required. WebP compression makes bounded quality and size attempts within the existing 150,000-byte cap, retaining at least an 800px long edge and 450px short edge. The previously rejected Commons roof-tile JPEG was 471,372 bytes; a read-only local conversion succeeded at 149,950 bytes, 960×521. This only proves compression, not relevance or suitability.
