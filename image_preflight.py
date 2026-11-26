@@ -44,6 +44,22 @@ def main(article=None, topic=''):
     if result.get('image'):
         image=result['image'];print('Selected source:',image['candidate']['page'],flush=True)
         print('Proliminary alt:',image['alt'],flush=True)
+    # Separately exercise the keyless directory with a neutral synthetic topic.
+    # Restrict this probe to the directory; the real vision model still decides.
+    directory_target={'id':0,'heading':'Tile grout','text':'Tile joints with grout.',
+                      'insert_at':0,'visual':'A ceramic tile surface with visible grout',
+                      'query':'tile grout','general_query':'ceramic tile floor',
+                      'topic':'Tile grout'}
+    with patch.object(images,'plan',return_value=directory_target), \
+         patch.object(images,'discover_openverse',return_value=[]), \
+         patch.object(images,'discover',return_value=[]), \
+         patch.dict(images.os.environ,{'PEXELS_API_KEY':''}):
+        probe=images.choose(article,e.plain,None,assess,topic='Tile grout')
+    print('Directory-only probe status:',probe['status'],flush=True)
+    print('Directory-only probe report:',__import__('json').dumps(probe.get('report',{}),ensure_ascii=True),flush=True)
+    if probe.get('image'):
+        photo=probe['image']
+        print('Directory-only selected:',photo['candidate']['page'],'WebP bytes:',len(photo['webp']),flush=True)
     print('No post, media, or message created.',flush=True)
 
 
