@@ -66,13 +66,21 @@ def main(article=None, topic=''):
     if os.environ.get('TAVILY_API_KEY'):
         try:
             data=images.tavily_extract_pexels(['32021732','35493890'],os.environ['TAVILY_API_KEY'])
-            print('Tavily extract result counts:',len(data['results']),len(data.get('failed_results',[])),flush=True)
+            print('Tavily extract result counts:',len(data['results']),len(data.get('failed_results',[])),'failures:',data.get('failed_results',[]),flush=True)
             for row in data['results']:
                 print('Tavily exact photo metadata:',__import__('json').dumps({'url':row.get('url'),
                     'raw_content':str(row.get('raw_content',''))[:3000],
                     'images':row.get('images',[])[:3]},ensure_ascii=True),flush=True)
         except Exception as ex:
             print('Tavily extract diagnostic error:',images.error_kind(ex),flush=True)
+        try:
+            data=images.tavily_photo_search_data('Pexels photo 32021732 ceramic tile',os.environ['TAVILY_API_KEY'])
+            for row in data['results'][:5]:
+                print('Tavily photo search metadata:',__import__('json').dumps({'url':row.get('url'),
+                    'raw_content':str(row.get('raw_content',''))[:1600],
+                    'images':row.get('images',[])[:2]},ensure_ascii=True),flush=True)
+        except Exception as ex:
+            print('Tavily photo search diagnostic error:',images.error_kind(ex),flush=True)
     try:
         me=e.wp('/users/me?context=edit'); drafts=e.own_drafts(me['id'])
         for post in drafts:
