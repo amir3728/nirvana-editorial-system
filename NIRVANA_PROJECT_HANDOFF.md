@@ -1,3 +1,11 @@
+## 2026-11-28 — Corrected image priority and shorter credits
+
+- User clarified that specific section imagery comes first, then the main topic and a related topic. If none is verified, a draft may be reviewed without an image unless it would be the third consecutive published image-free post. Only in that third-post case, search for a generic editorial tile image as a final fallback; if none can be verified, hold rather than publish. At approval, recheck the two latest published posts: if the streak changed, block an imageless publication and require a new image/review. Human approval remains required for every post; manual publication and concurrent edits are outside the bot guarantee.
+- The planner now always attempts a search; photo sources remain independent. Article-topic and related queries precede editorial queries; generic images are also visually screened and must not imply specific technical performance. Existing WebP conversion and source safeguards remain. Future CC0 and Pexels captions contain creator and source only; CC BY variants retain the additional title, license and change information required for attribution.
+- 303 local tests passed (mostly mocked). Read-only https://github.com/amir3728/nirvana-editorial-system/actions/runs/46128233515 passed 247 safety and 56 image tests and selected a WordPress Photo Directory image in a synthetic test. It made no post, media or review-message changes. Tavily again returned zero Pexels candidates with explicit, verified names. Targeted real Pexels URL/filename probes produced photo IDs/descriptions rather than the displayed photographers; do not guess names from filenames or biographies. Pexels is not proven to work automatically without a verifiable name.
+
+---
+
 ## 2026-11-28 — Existing slip-resistance draft repaired
 
 - One-off guarded run https://github.com/amir3728/nirvana-editorial-system/actions/runs/46126998681 rechecked image-free draft 310 against its previously inspected title, owner, status and modified time. It rechecked source metadata and the actual image with the vision model, converted the Commons CC0 photo by Sisters.seamless to a 23,008-byte WebP, added it with attribution and a caption making clear it is not evidence of a slip rating, and verified the saved draft and media. It removed the old missing-image warning/report in that same draft content edit.
