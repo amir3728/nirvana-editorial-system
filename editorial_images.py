@@ -345,7 +345,7 @@ def tavily_extract_pexels(ids, key):
     if not isinstance(ids,list) or not 1<=len(ids)<=5 or any(not isinstance(i,str) or not re.fullmatch(r'[1-9][0-9]{0,11}',i) for i in ids):
         raise ValueError('Invalid photo ids')
     body=json.dumps({'urls':['https://www.pexels.com/photo/'+i+'/' for i in ids],
-                     'extract_depth':'basic','include_images':True,'format':'markdown'}).encode()
+                     'extract_depth':'advanced','include_images':True,'format':'markdown'}).encode()
     host,path,address=_target('https://api.tavily.com/extract')
     conn=_PinnedHTTPSConnection(host,address,35,ssl.create_default_context())
     try:
