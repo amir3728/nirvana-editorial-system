@@ -64,7 +64,8 @@ def main(article=None, topic=''):
     if key:
         try:
             rows=images.discover_tavily_pexels('ceramic tile floor',key)
-            print('Tavily Pexels credited candidates:',len(rows),flush=True)
+            print('Tavily Pexels name-or-ID candidates:',len(rows),flush=True)
+            if rows: print('Pexels candidate source:',rows[0]['page'],'credit:',rows[0].get('artist') or ('Pexels #'+rows[0]['photo_id']),flush=True)
         except Exception as exc:
             print('Tavily Pexels probe error:',images.error_kind(exc),flush=True)
     print('No post, media, or message created.',flush=True)

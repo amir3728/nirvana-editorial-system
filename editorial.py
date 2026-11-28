@@ -1821,7 +1821,7 @@ def _generate_impl(dry_run=False):
         content+='\n'+topic_marker(foundation['id'])
     # Only a third consecutive image-free publication needs a generic fallback.
     must_have_image=image_required_after_two(posts)
-    image_result = choose_context_image(polished['article_html'],topic=polished['title'],required_image=must_have_image) if os.environ.get('NIRVANA_CONTEXT_IMAGES_ENABLED') == 'true' else {'status':'disabled'}
+    image_result = choose_context_image(polished['article_html'],topic=polished['title'],required_image=must_have_image) if os.environ.get('NIRVANA_CONTEXT_IMAGES_ENABLED') == 'true' or must_have_image else {'status':'disabled'}
     if dry_run:
         print('DRY RUN OUTPUT:',json.dumps({'article':polished,'sources':sources},ensure_ascii=False),flush=True)
         print('Context image status:', image_result['status'], '(nothing uploaded)', flush=True)
@@ -2089,12 +2089,11 @@ def insert_catalogue_image(content, image):
     return content[:at+4]+'\n'+figure+'\n'+content[at+4:]
 
 def choose_context_image(article_html,topic='',required_image=False):
-    """Optional conservative selector: every failure means no upload."""
-    if not os.environ.get('GROQ_API_KEY'):
-        print('Context image omitted: vision provider is not configured.', flush=True)
-        return {'status':'unknown'}
+    """Prefer topical live images; for a third imageless post use local CC0 last."""
+    import editorial_images as images
     try:
-        import editorial_images as images
+        if not os.environ.get('GROQ_API_KEY'):
+            raise Stop('Vision provider is not configured')
         def plan_model(prompt):
             return json_response(gemini(prompt,json_mode=True)[0], 'image plan')
         def consume():
@@ -2106,14 +2105,24 @@ def choose_context_image(article_html,topic='',required_image=False):
             return images.assess_with_groq(target,candidate,data,api=api,required=required,
                      system_rules=SYSTEM_RULES,plain=plain,consume_request=consume)
         result=images.choose(article_html,plain,plan_model,assess,topic=topic,required=required_image)
-        print('Context image:',result['status'],flush=True)
-        if result.get('report'):
-            print('Image search report:',json.dumps(result['report'],ensure_ascii=True),flush=True)
-        return result
     except Exception as exc:
         print('Context image unavailable; stage=planning_or_selection; error='+type(exc).__name__, flush=True)
-        return {'status':'unknown','report':{'searches':[],'checked':[],
-                                             'stage':'planning_or_selection','error':type(exc).__name__}}
+        result={'status':'unknown','report':{'searches':[],'checked':[],
+                                              'stage':'planning_or_selection','error':type(exc).__name__}}
+    if required_image and result.get('status')!='selected':
+        try:
+            fallback=images.bundled_editorial_image(article_html,plain,topic=topic)
+            report=result.get('report') or {'searches':[],'checked':[]}
+            report['outcome']='bundled_editorial'
+            report['checked'].append({'page':fallback['candidate']['page'],'result':'selected'})
+            result={'status':'selected','image':fallback,'report':report}
+            print('Using pre-reviewed local editorial tile image.',flush=True)
+        except Exception as exc:
+            print('Bundled editorial image unavailable:',type(exc).__name__,flush=True)
+    print('Context image:',result['status'],flush=True)
+    if result.get('report'):
+        print('Image search report:',json.dumps(result['report'],ensure_ascii=True),flush=True)
+    return result
 
 
 def upload_context_image(candidate, post_id):

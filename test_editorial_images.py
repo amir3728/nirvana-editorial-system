@@ -426,22 +426,115 @@ class ContextualImageTests(unittest.TestCase):
         self.assertEqual(rows[0]['thumb'],'https://images.pexels.com/photos/123/pexels-photo-123.jpeg?auto=compress&cs=tinysrgb&w=1280')
         with self.assertRaises(ValueError): im.download_pexels('https://images.pexels.com.evil.test/photos/123/a.jpg?auto=compress&cs=tinysrgb&w=1280')
 
-    def test_tavily_requires_explicit_photo_specific_credit_and_matching_id(self):
+    def test_tavily_uses_name_or_id_and_requires_matching_photo(self):
         photo={'url':'https://www.pexels.com/photo/tile-floor-123/',
                'title':'Tile floor', 'raw_content':'Photo by Jane Smith\n\nLicense\n\nFree',
                'images':[{'url':'https://images.pexels.com/photos/123/pexels-photo-123.jpeg?w=1280',
                           'description':'A tile floor'}]}
         with patch.object(im,'tavily_photo_search_data',return_value={'results':[photo]}):
             rows=im.discover_tavily_pexels('tile floor','key')
-        self.assertEqual(len(rows),1)
         self.assertEqual(rows[0]['artist'],'Jane Smith')
-        self.assertEqual(rows[0]['kind'],'pexels')
-        for invalid in ({**photo,'raw_content':'A photographer biography\n\nLicense\n\nFree'},
-                        {**photo,'images':[{'url':'https://images.pexels.com/photos/999/pexels-photo-999.jpeg'}]},
+        self.assertEqual(rows[0]['photo_id'],'123')
+        for raw in ('A photographer biography\n\nLicense\n\nFree','License\n\nFree\n\nPhoto by Someone Else',''):
+            with patch.object(im,'tavily_photo_search_data',return_value={'results':[{**photo,'raw_content':raw}]}):
+                found=im.discover_tavily_pexels('tile floor','key')
+            self.assertEqual(found[0]['artist'],'')
+            self.assertEqual(found[0]['photo_id'],'123')
+            fig=im.figure({'candidate':found[0],'alt':'A tiled floor surface','width':1024,'height':683},'https://nirvanaport.com/wp-content/uploads/example.webp')
+            self.assertIn('Pexels #123',fig);self.assertIn('https://www.pexels.com/photo/tile-floor-123/',fig)
+            self.assertNotIn('Someone Else',fig)
+        for invalid in ({**photo,'images':[{'url':'https://images.pexels.com/photos/999/pexels-photo-999.jpeg'}]},
                         {**photo,'url':'https://www.pexels.com.evil.test/photo/tile-floor-123/'},
-                        {**photo,'raw_content':'License\n\nFree\n\nPhoto by Someone Else'}):
+                        {**photo,'images':[{'url':'https://images.pexels.com.evil.test/photos/123/x.jpeg'}]}):
             with patch.object(im,'tavily_photo_search_data',return_value={'results':[invalid]}):
                 self.assertEqual(im.discover_tavily_pexels('tile floor','key'),[])
+
+    def test_tavily_gallery_extracts_photo_id_without_fabricating_artist(self):
+        gallery={'url':'https://www.pexels.com/search/tile%20floor/', 'title':'Tile floor photos',
+                 'raw_content':'![Blue ceramic tiles](https://images.pexels.com/photos/32021732/pexels-photo-32021732/free-photo-of-colorful-vintage-ceramic-tiles-pattern.jpeg?w=500)', 'images':[]}
+        with patch.object(im,'tavily_photo_search_data',return_value={'results':[gallery]}):
+            found=im.discover_tavily_pexels('tile floor','key')
+        self.assertEqual(len(found),1)
+        self.assertEqual(found[0]['artist'],'')
+        self.assertEqual(found[0]['photo_id'],'32021732')
+        self.assertEqual(found[0]['page'],'https://www.pexels.com/photo/32021732/')
+        self.assertEqual(found[0]['description'],'Blue ceramic tiles')
+        self.assertIn('/pexels-photo-32021732/free-photo-of-',found[0]['thumb'])
+        self.assertIsNone(im._pexels_image('https://images.pexels.com/photos/32021732/pexels-photo-9999/x.jpg'))
+        self.assertIsNone(im._pexels_image('https://images.pexels.com/photos/32021732/pexels-photo-9999.jpeg'))
+
+    def test_local_editorial_fallback_does_not_require_search_or_vision(self):
+        with patch.dict(e.os.environ,{'GROQ_API_KEY':''}):
+            mandatory=e.choose_context_image(self.ARTICLE,topic='Slip resistance tile floor',required_image=True)
+            optional=e.choose_context_image(self.ARTICLE,topic='Slip resistance tile floor',required_image=False)
+        self.assertEqual(mandatory['status'],'selected')
+        self.assertEqual(mandatory['report']['outcome'],'bundled_editorial')
+        image=mandatory['image']
+        self.assertLessEqual(len(image['webp']),150000)
+        self.assertEqual(self.ARTICLE[image['target']['insert_at']-4:image['target']['insert_at']],'</p>')
+        self.assertIn(image['candidate']['page'],im.figure(image,'https://nirvanaport.com/wp-content/uploads/example.webp'))
+        with Image.open(io.BytesIO(image['webp'])) as pic:
+            self.assertEqual(pic.format,'WEBP');self.assertEqual(pic.size,(image['width'],image['height']))
+        self.assertEqual(optional['status'],'unknown')
+
+    def test_every_bundled_photo_is_intact_and_creditable(self):
+        import hashlib
+        from pathlib import Path
+        for item in im._BUNDLED:
+            with self.subTest(image=item['file']):
+                blob=(Path(im.__file__).parent/'assets'/'editorial-fallback'/item['file']).read_bytes()
+                self.assertEqual(hashlib.sha256(blob).hexdigest(),item['sha256'])
+                self.assertLessEqual(len(blob),150000)
+                with Image.open(io.BytesIO(blob)) as pic:
+                    self.assertEqual(pic.format,'WEBP');self.assertEqual(pic.size,(item['width'],item['height']))
+                out=im.figure({'candidate':item['candidate'],'alt':item['alt'],'width':item['width'],'height':item['height']},'https://nirvanaport.com/wp-content/uploads/example.webp')
+                self.assertIn(item['candidate']['page'],out)
+                self.assertIn(item['candidate']['artist'],out)
+
+    def test_offline_last_resort_completes_draft_and_review_without_publishing(self):
+        import copy
+        polished={'title':'Slip safety guide','meta_description':'A tile buyer guide','slug':'slip-safety-guide'}
+        content=self.ARTICLE+'\n<!-- '+e.SOURCE_NOTE+' -->\n<!-- '+e.MARKER+' -->'
+        with patch.dict(e.os.environ,{'GROQ_API_KEY':''}):
+            chosen=e.choose_context_image(self.ARTICLE,topic=polished['title'],required_image=True)
+        self.assertEqual(chosen['status'],'selected')
+        state={'post':None,'alt':''}
+        media={'id':99,'post':5,'mime_type':'image/webp',
+               'source_url':'https://nirvanaport.com/wp-content/uploads/example.webp'}
+        writes=[]
+        def wp(path,data=None,method=None):
+            writes.append((path,data,method))
+            if path=='/posts' and method=='POST':
+                state['post']={'id':5,'author':4,'status':'draft','title':{'raw':data['title']},
+                    'content':{'raw':data['content']},'excerpt':{'raw':data['excerpt']},'slug':data['slug'],
+                    'featured_media':0,'categories':[],'tags':[]}
+                return {'id':5}
+            if path=='/media/99' and method=='POST': state['alt']=data['alt_text'];return {}
+            if path=='/media/99?context=edit': return {**media,'alt_text':state['alt']}
+            if path=='/posts/5' and method=='POST':
+                for key,value in data.items():
+                    if key in ('title','content'): state['post'][key]={'raw':value}
+                    else: state['post'][key]=value
+                return copy.deepcopy(state['post'])
+            raise AssertionError('Unexpected API operation '+path)
+        with patch.object(e,'wp',side_effect=wp),patch.object(e,'current_post',side_effect=lambda _pid:copy.deepcopy(state['post'])), \
+             patch.object(e,'upload_context_image',return_value=media),patch.object(e,'send') as send:
+            e.create_review_draft(polished,content,4,chosen['image'])
+        self.assertTrue(e.post_has_image(state['post']))
+        self.assertEqual(state['post']['status'],'draft')
+        self.assertEqual(e.title(state['post']),polished['title'])
+        self.assertIn('figcaption',e.raw(state['post']))
+        self.assertEqual(send.call_count,1)
+        self.assertFalse(any(data and data.get('status')=='publish' for _,data,_ in writes))
+
+    def test_bundled_fallback_skips_corrupt_files_and_needs_a_paragraph(self):
+        fake={**im._BUNDLED[0],'sha256':'0'*64}
+        with patch.object(im,'_BUNDLED',[fake,im._BUNDLED[1]]):
+            image=im.bundled_editorial_image(self.ARTICLE,e.plain,'grout floor')
+        self.assertEqual(image['candidate']['artist'],'Samiknoov')
+        with self.assertRaises(ValueError): im.bundled_editorial_image('<h2>No paragraph</h2>',e.plain,'tile')
+        intro=im.bundled_editorial_image('<p>Some tile information.</p>',e.plain,'tile')
+        self.assertEqual(intro['target']['insert_at'],len('<p>Some tile information.</p>'))
 
     def test_tavily_is_additional_source_and_its_photos_are_vision_checked(self):
         target={'id':0,'heading':'Floor','text':'x'*100,'insert_at':100,'visual':'tile floor','query':'tile floor'}
