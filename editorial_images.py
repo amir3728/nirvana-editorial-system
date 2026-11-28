@@ -314,6 +314,31 @@ def discover_pexels(query, key):
                            'artist':artist.strip()[:150]})
     return candidates
 
+def tavily_photo_search_data(query, key):
+    """Search only Pexels using a fixed Tavily endpoint; response is untrusted."""
+    if not isinstance(key,str) or not key.strip() or any(ord(c)<33 or ord(c)>126 for c in key):
+        raise ValueError('Tavily key not configured')
+    if not isinstance(query,str) or not re.fullmatch(r'[A-Za-z0-9 ]{4,100}',query):
+        raise ValueError('Invalid image query')
+    body=json.dumps({'query':query,'search_depth':'basic','max_results':5,
+                     'include_images':True,'include_image_descriptions':True,
+                     'include_raw_content':'markdown','include_domains':['pexels.com']}).encode()
+    host,path,address=_target('https://api.tavily.com/search')
+    conn=_PinnedHTTPSConnection(host,address,35,ssl.create_default_context())
+    try:
+        conn.request('POST',path,body=body,headers={'Authorization':'Bearer '+key,
+            'Content-Type':'application/json','Accept':'application/json','User-Agent':'NirvanaEditorialPilot/1.0'})
+        response=conn.getresponse()
+        if response.status!=200: raise ValueError('Tavily HTTP '+str(response.status))
+        raw=response.read(1_000_001)
+        if len(raw)>1_000_000: raise ValueError('Tavily response too large')
+        result=json.loads(raw)
+        if not isinstance(result,dict) or not isinstance(result.get('results'),list):
+            raise ValueError('Invalid Tavily response')
+        return result
+    finally:
+        conn.close()
+
 def _photo_directory_url(value, slug=None):
     try:
         p=urlsplit(value)

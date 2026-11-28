@@ -60,6 +60,32 @@ def main(article=None, topic=''):
     if probe.get('image'):
         photo=probe['image']
         print('Directory-only selected:',photo['candidate']['page'],'WebP bytes:',len(photo['webp']),flush=True)
+    # Temporary, read-only diagnostics: inspect Tavily source-page metadata and
+    # the latest relevant system draft; never log credentials or write to WP.
+    import os
+    if os.environ.get('TAVILY_API_KEY'):
+        for query in ('modern ceramic tile bathroom interior design','ceramic tile floor'):
+            try:
+                data=images.tavily_photo_search_data(query,os.environ['TAVILY_API_KEY'])
+                print('Tavily diagnostic query:',query,'results:',len(data['results']),flush=True)
+                for row in data['results'][:3]:
+                    print('Tavily source metadata:',__import__('json').dumps({
+                        'url':row.get('url'),'title':row.get('title'),
+                        'content':str(row.get('content',''))[:600],
+                        'raw_content':str(row.get('raw_content',''))[:2500],
+                        'images':row.get('images',[])[:2]},ensure_ascii=True),flush=True)
+            except Exception as ex:
+                print('Tavily diagnostic error:',images.error_kind(ex),flush=True)
+    try:
+        me=e.wp('/users/me?context=edit'); drafts=e.own_drafts(me['id'])
+        for post in drafts:
+            if 'slip' in e.title(post).lower():
+                print('Slip draft diagnostic:',__import__('json').dumps({
+                    'id':post.get('id'),'title':e.title(post),'status':post.get('status'),
+                    'modified':post.get('modified_gmt'),'has_figure':'<figure' in e.raw(post),
+                    'image_unavailable':'NIRVANA_IMAGE_UNAVAILABLE' in e.raw(post)},ensure_ascii=True),flush=True)
+    except Exception as ex:
+        print('Draft diagnostic error:',type(ex).__name__,flush=True)
     print('No post, media, or message created.',flush=True)
 
 
