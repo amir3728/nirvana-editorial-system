@@ -156,7 +156,7 @@ class ContextualImageTests(unittest.TestCase):
             return []
         with patch.object(im,'plan',return_value=target),patch.object(im,'discover',side_effect=discover), patch.object(im,'discover_openverse',return_value=[]):
             self.assertEqual(im.choose(self.ARTICLE,e.plain,None,None)['status'],'needed_unavailable')
-        self.assertEqual(calls,['tile grout color','grout color','ceramic tile floor'])
+        self.assertEqual(calls,['tile grout color','grout color','ceramic tile floor','tile floor'])
 
     def test_cc0_own_work_and_fixed_cdn_only(self):
         good=self.discovery(self.metadata())
@@ -331,7 +331,7 @@ class ContextualImageTests(unittest.TestCase):
             result=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':False,'reasons':['broadly_relevant']})
         report=result['report']
         self.assertEqual([x['query'] for x in report['searches'] if 'WordPress' not in x['provider']],
-                         ['ceramic floor tile','ceramic floor tile','floor tile','ceramic tile floor'])
+                         ['ceramic floor tile','ceramic floor tile','floor tile','ceramic tile floor','tile floor'])
         self.assertEqual(next(x for x in report['searches'] if x['provider'].startswith('Openverse'))['error'],'ValueError')
         self.assertEqual(report['checked'][0]['reasons'],['broadly_relevant'])
         self.assertNotIn('secret',json.dumps(report))
@@ -349,7 +349,7 @@ class ContextualImageTests(unittest.TestCase):
             accepted=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':True,'alt':'A ceramic tile floor'})
         self.assertEqual(rejected['status'],'needed_unavailable')
         self.assertEqual(accepted['status'],'selected')
-        self.assertEqual(rejected['report']['searches'][-1]['query'],'ceramic tile floor')
+        self.assertEqual(rejected['report']['searches'][-1]['query'],'tile floor')
 
     def test_overall_article_search_runs_before_generic_floor(self):
         target={'id':0,'heading':'Grout','text':'x'*100,'insert_at':100,'visual':'tile installation',
@@ -362,7 +362,7 @@ class ContextualImageTests(unittest.TestCase):
              patch.object(im,'discover',side_effect=discover):
             result=im.choose(self.ARTICLE,e.plain,None,lambda *_:None)
         self.assertEqual(result['status'],'needed_unavailable')
-        self.assertEqual(calls[-2:],['tiling installation','ceramic tile floor'])
+        self.assertEqual(calls[-3:],['tiling installation','ceramic tile floor','tile floor'])
 
     def test_pexels_api_validates_identity_and_rejects_other_hosts(self):
         good={'id':123,'width':2400,'height':1600,'url':'https://www.pexels.com/photo/ceramic-tile-123/',
@@ -387,6 +387,39 @@ class ContextualImageTests(unittest.TestCase):
         self.assertNotIn('fake-token',conn.path)
         self.assertEqual(rows[0]['thumb'],'https://images.pexels.com/photos/123/pexels-photo-123.jpeg?auto=compress&cs=tinysrgb&w=1280')
         with self.assertRaises(ValueError): im.download_pexels('https://images.pexels.com.evil.test/photos/123/a.jpg?auto=compress&cs=tinysrgb&w=1280')
+
+    def test_tavily_requires_explicit_photo_specific_credit_and_matching_id(self):
+        photo={'url':'https://www.pexels.com/photo/tile-floor-123/',
+               'title':'Tile floor', 'raw_content':'Photo by Jane Smith\n\nLicense\n\nFree',
+               'images':[{'url':'https://images.pexels.com/photos/123/pexels-photo-123.jpeg?w=1280',
+                          'description':'A tile floor'}]}
+        with patch.object(im,'tavily_photo_search_data',return_value={'results':[photo]}):
+            rows=im.discover_tavily_pexels('tile floor','key')
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]['artist'],'Jane Smith')
+        self.assertEqual(rows[0]['kind'],'pexels')
+        for invalid in ({**photo,'raw_content':'A photographer biography\n\nLicense\n\nFree'},
+                        {**photo,'images':[{'url':'https://images.pexels.com/photos/999/pexels-photo-999.jpeg'}]},
+                        {**photo,'url':'https://www.pexels.com.evil.test/photo/tile-floor-123/'},
+                        {**photo,'raw_content':'License\n\nFree\n\nPhoto by Someone Else'}):
+            with patch.object(im,'tavily_photo_search_data',return_value={'results':[invalid]}):
+                self.assertEqual(im.discover_tavily_pexels('tile floor','key'),[])
+
+    def test_tavily_is_additional_source_and_its_photos_are_vision_checked(self):
+        target={'id':0,'heading':'Floor','text':'x'*100,'insert_at':100,'visual':'tile floor','query':'tile floor'}
+        candidate={'kind':'pexels','title':'Tile floor','description':'tile floor',
+                   'page':'https://www.pexels.com/photo/tile-floor-123/',
+                   'thumb':'safe','artist':'Jane Smith'}
+        with patch.dict(im.os.environ,{'TAVILY_API_KEY':'key','PEXELS_API_KEY':''}), \
+             patch.object(im,'plan',return_value=target),patch.object(im,'discover_tavily_pexels',return_value=[candidate]), \
+             patch.object(im,'discover_openverse',return_value=[]),patch.object(im,'discover',return_value=[]), \
+             patch.object(im,'download_pexels',return_value=b'raw'),patch.object(im,'prepare',return_value=(b'webp',1024,683)):
+            result=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':True,'alt':'A ceramic tile floor'})
+        self.assertEqual(result['status'],'selected')
+        self.assertTrue(any(x['provider']=='Tavily / Pexels' for x in result['report']['searches']))
+        fig=im.figure(result['image'],'https://nirvanaport.com/wp-content/uploads/example.webp')
+        self.assertIn('Jane Smith',fig)
+        self.assertIn('Pexels',fig)
 
     def test_photo_directory_checks_source_page_and_cdn(self):
         slug='24869de9a0'
@@ -458,7 +491,7 @@ class ContextualImageTests(unittest.TestCase):
              patch.object(im,'prepare',return_value=(b'webp',1200,800)):
             result=im.choose(self.ARTICLE,e.plain,None,lambda *_: (_ for _ in ()).throw(ValueError('vision unavailable')))
         self.assertEqual(result['status'],'needed_unavailable')
-        self.assertEqual(calls[-2:],['tiling installation','ceramic tile floor'])
+        self.assertEqual(calls[-3:],['tiling installation','ceramic tile floor','tile floor'])
         self.assertEqual(result['report']['checked'][0]['result'],'vision_error')
 
     def test_visual_screen_can_consider_four_candidates(self):

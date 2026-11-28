@@ -60,6 +60,13 @@ def main(article=None, topic=''):
     if probe.get('image'):
         photo=probe['image']
         print('Directory-only selected:',photo['candidate']['page'],'WebP bytes:',len(photo['webp']),flush=True)
+    key=images.os.environ.get('TAVILY_API_KEY','')
+    if key:
+        try:
+            rows=images.discover_tavily_pexels('ceramic tile floor',key)
+            print('Tavily Pexels credited candidates:',len(rows),flush=True)
+        except Exception as exc:
+            print('Tavily Pexels probe error:',images.error_kind(exc),flush=True)
     print('No post, media, or message created.',flush=True)
 
 

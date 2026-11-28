@@ -476,7 +476,7 @@ def image_report_text(content):
             lines.append('Pexels: کلید API تنظیم نشده است.')
         if data.get('stage'):
             lines.append('خطا در برنامه‌ریزی یا انتخاب تصویر: '+str(data.get('error','نامشخص'))[:60])
-        for row in data.get('searches',[])[:10]:
+        for row in data.get('searches',[])[:14]:
             provider=str(row.get('provider',''))[:40]
             query=str(row.get('query',''))[:100]
             result=('خطا: '+str(row['error'])[:40] if 'error' in row else
@@ -1819,7 +1819,8 @@ def _generate_impl(dry_run=False):
     content=polished['article_html']+'\n<!-- '+html.escape(SOURCE_NOTE)+' -->\n<!-- '+MARKER+' -->'
     if foundation:
         content+='\n'+topic_marker(foundation['id'])
-    must_have_image=image_required_after_two(posts)
+    # Every new review needs a relevant image, including a broad illustration.
+    must_have_image=True
     image_result = choose_context_image(polished['article_html'],topic=polished['title'],required_image=must_have_image) if os.environ.get('NIRVANA_CONTEXT_IMAGES_ENABLED') == 'true' else {'status':'disabled'}
     if dry_run:
         print('DRY RUN OUTPUT:',json.dumps({'article':polished,'sources':sources},ensure_ascii=False),flush=True)
@@ -1841,7 +1842,7 @@ def finish_generated_draft(polished,content,uid,image_result,required_image=Fals
             content+='\n<!-- NIRVANA_IMAGE_REPORT:'+encoded+' -->'
     if required_image and status!='selected':
         create_quality_hold(polished,content,uid,reason='image')
-        print('Draft held: after two image-free published posts, an image is required.',flush=True)
+        print('Draft held: no suitable image could be verified.',flush=True)
     elif os.environ.get('NIRVANA_SIMPLE_QA') == 'true':
         if status in ('needed_unavailable','unknown'):
             # Persistent marker ensures resending the review retains the warning.
@@ -2253,11 +2254,10 @@ def callback(cb, uid):
             if action=='x':
                 result=wp('/posts/'+str(pid),{'title':REJECTED+title(post)},'POST')
                 send('❌ مقاله رد شد و به‌صورت پیش‌نویس باقی ماند.',menu_keyboard()); return
-            # Recheck at approval time: earlier pending drafts may have been
-            # approved in a different order since this review was sent.
-            if not post_has_image(post) and image_required_after_two(wp_list('posts')):
-                send('⚠️ دو پست منتشرشده اخیر تصویر ندارند؛ این پیش‌نویس هم تصویر ندارد و منتشر نشد. '
-                     'برای پست بعدی باید تصویر مناسب انتخاب شود.',menu_keyboard()); return
+            # No image-free post is released through this workflow, including
+            # older reviews that were sent before the image requirement changed.
+            if not post_has_image(post):
+                send('⚠️ این پیش‌نویس تصویر ندارد و منتشر نشد. ابتدا باید تصویر مناسب اضافه شود.',menu_keyboard()); return
             # Normal WordPress REST does not support atomic conditional publish.
             # Never overwrite content: edit and approval should not run concurrently.
             result=wp('/posts/'+str(pid),{'status':'publish'},'POST')

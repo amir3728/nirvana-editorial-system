@@ -22,8 +22,8 @@ MAX_PIXELS = 20_000_000
 
 def error_kind(exc):
     """Expose only a safe HTTP status or exception class, never remote content."""
-    match=re.fullmatch(r'(Groq returned|Pexels) HTTP ([1-5][0-9]{2})',str(exc))
-    if match: return ('Groq' if match.group(1)=='Groq returned' else 'Pexels')+' HTTP '+match.group(2)
+    match=re.fullmatch(r'(Groq returned|Pexels|Tavily) HTTP ([1-5][0-9]{2})',str(exc))
+    if match: return ('Groq' if match.group(1)=='Groq returned' else match.group(1))+' HTTP '+match.group(2)
     allowed={'Image cannot fit size limit','Unexpected image response','Image too large',
              'Unapproved image host'}
     return str(exc) if str(exc) in allowed else type(exc).__name__
@@ -314,6 +314,78 @@ def discover_pexels(query, key):
                            'artist':artist.strip()[:150]})
     return candidates
 
+def tavily_photo_search_data(query, key):
+    """Search only Pexels using a fixed Tavily endpoint; response is untrusted."""
+    if not isinstance(key,str) or not key.strip() or any(ord(c)<33 or ord(c)>126 for c in key):
+        raise ValueError('Tavily key not configured')
+    if not isinstance(query,str) or not re.fullmatch(r'[A-Za-z0-9 ]{4,100}',query):
+        raise ValueError('Invalid image query')
+    body=json.dumps({'query':query,'search_depth':'basic','max_results':5,
+                     'include_images':True,'include_image_descriptions':True,
+                     'include_raw_content':'markdown','include_domains':['pexels.com']}).encode()
+    host,path,address=_target('https://api.tavily.com/search')
+    conn=_PinnedHTTPSConnection(host,address,35,ssl.create_default_context())
+    try:
+        conn.request('POST',path,body=body,headers={'Authorization':'Bearer '+key,
+            'Content-Type':'application/json','Accept':'application/json','User-Agent':'NirvanaEditorialPilot/1.0'})
+        response=conn.getresponse()
+        if response.status!=200: raise ValueError('Tavily HTTP '+str(response.status))
+        raw=response.read(1_000_001)
+        if len(raw)>1_000_000: raise ValueError('Tavily response too large')
+        result=json.loads(raw)
+        if not isinstance(result,dict) or not isinstance(result.get('results'),list):
+            raise ValueError('Invalid Tavily response')
+        return result
+    finally:
+        conn.close()
+
+def discover_tavily_pexels(query, key):
+    """Use Tavily as a discovery index, but require explicit photo-specific credit."""
+    data=tavily_photo_search_data(query,key)
+    out=[]; seen=set()
+    for row in data['results'][:5]:
+        if not isinstance(row,dict): continue
+        try:
+            page=urlsplit(row.get('url',''))
+            if (page.scheme!='https' or page.hostname not in ('pexels.com','www.pexels.com')
+                or page.port not in (None,443) or page.username or page.password or page.query or page.fragment): continue
+            match=re.fullmatch(r'/photo/(?:[A-Za-z0-9-]+-)?([1-9][0-9]{0,11})/?',page.path)
+            if not match: continue
+            ident=match.group(1)
+            raw=row.get('raw_content','')
+            if not isinstance(raw,str): continue
+            # Only an explicit attribution line before the license section is usable;
+            # a biography, an image caption or a name from a suggested photo is not.
+            parts=re.split(r'(?im)^License[ \t]*$',raw,maxsplit=1)
+            if len(parts)!=2: continue
+            header=parts[0][:1200]
+            credits=re.findall(r'(?im)^photo(?:graph)? by ([^\n<>]{2,100})\s*$',header)
+            if len(credits)!=1: continue
+            artist=credits[0].strip()
+            if not artist or re.search(r'https?://|[\[\]{}]',artist): continue
+            ims=row.get('images',[])
+            if not isinstance(ims,list): continue
+            for image in ims[:8]:
+                if isinstance(image,str): url=image; desc=''
+                elif isinstance(image,dict): url=image.get('url',''); desc=image.get('description','')
+                else: continue
+                src=urlsplit(url)
+                if (src.scheme!='https' or src.hostname!='images.pexels.com' or src.port not in (None,443)
+                    or src.username or src.password or src.fragment
+                    or not re.fullmatch(r'/photos/'+ident+r'/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png)',src.path,re.I)): continue
+                canonical='https://www.pexels.com'+page.path.rstrip('/')+'/'
+                if canonical in seen: break
+                seen.add(canonical)
+                description=desc if isinstance(desc,str) else ''
+                out.append({'kind':'pexels','title':str(row.get('title',''))[:200] or 'Pexels photograph',
+                            'description':description[:500], 'page':canonical,
+                            'thumb':urlunsplit(('https','images.pexels.com',src.path,'auto=compress&cs=tinysrgb&w=1280','')),
+                            'artist':artist})
+                break
+        except (TypeError,ValueError,AttributeError):
+            continue
+    return out
+
 def _photo_directory_url(value, slug=None):
     try:
         p=urlsplit(value)
@@ -519,11 +591,13 @@ def choose(article_html, plain, call_model, assess_image, *, topic='', required=
     assessed=0
     candidates=[]
     pexels_key=os.environ.get('PEXELS_API_KEY','')
+    tavily_key=os.environ.get('TAVILY_API_KEY','')
     report={'searches':[], 'checked':[], 'outcome':'unavailable',
-            'pexels': 'enabled' if pexels_key else 'not_configured'}
+            'pexels': 'enabled' if pexels_key else ('tavily_search' if tavily_key else 'not_configured')}
     pexels_failed=False
+    tavily_failed=False
     def search(provider, query, func):
-        nonlocal pexels_failed
+        nonlocal pexels_failed,tavily_failed
         try:
             rows=func(query)
             report['searches'].append({'provider':provider,'query':query,
@@ -533,12 +607,15 @@ def choose(article_html, plain, call_model, assess_image, *, topic='', required=
             # Never write exception messages: they may contain URLs or credentials.
             if provider=='Pexels' and error_kind(exc) in ('Pexels HTTP 401','Pexels HTTP 403','Pexels HTTP 429'):
                 pexels_failed=True
+            if provider=='Tavily / Pexels' and error_kind(exc) in ('Tavily HTTP 401','Tavily HTTP 403','Tavily HTTP 429'):
+                tavily_failed=True
             report['searches'].append({'provider':provider,'query':query,
                                        'error':error_kind(exc)})
             return []
     # Openverse supplies only page IDs; authoritative Commons metadata is
     # re-fetched before any candidate is considered. Fall back on its own search.
     candidates=search('Pexels',target['query'],lambda q:discover_pexels(q,pexels_key)) if pexels_key else []
+    if tavily_key: candidates+=search('Tavily / Pexels',target['query'],lambda q:discover_tavily_pexels(q,tavily_key))
     candidates+=search('WordPress Photo Directory',target['query'],discover_photo_directory)
     candidates+=search('Openverse (Wikimedia only)',target['query'],discover_openverse)
     direct=search('Wikimedia Commons',target['query'],discover)
@@ -554,11 +631,12 @@ def choose(article_html, plain, call_model, assess_image, *, topic='', required=
         candidates += [c for c in broad if c['page'] not in seen]
     seen=set()
     general=target.get('general_query') or 'ceramic tile floor'
-    fallback_queries=list(dict.fromkeys(q for q in (general,'ceramic tile floor') if q!=target['query']))
+    fallback_queries=list(dict.fromkeys(q for q in (general,'ceramic tile floor','tile floor') if q!=target['query']))
     for phase in range(1+len(fallback_queries)):
         if phase:
             query=fallback_queries[phase-1]
             candidates=search('Pexels',query,lambda q:discover_pexels(q,pexels_key)) if pexels_key and not pexels_failed else []
+            if tavily_key and not tavily_failed: candidates+=search('Tavily / Pexels',query,lambda q:discover_tavily_pexels(q,tavily_key))
             candidates+=search('WordPress Photo Directory',query,discover_photo_directory)
             candidates+=search('Wikimedia Commons',query,discover)
         for candidate in rank_candidates(candidates,target)[:8]:
@@ -584,6 +662,7 @@ def choose(article_html, plain, call_model, assess_image, *, topic='', required=
                 for query in fallback_queries[phase:]:
                     if pexels_key and not pexels_failed:
                         search('Pexels',query,lambda q:discover_pexels(q,pexels_key))
+                    if tavily_key and not tavily_failed: search('Tavily / Pexels',query,lambda q:discover_tavily_pexels(q,tavily_key))
                     search('WordPress Photo Directory',query,discover_photo_directory)
                     search('Wikimedia Commons',query,discover)
                 return {'status':'needed_unavailable','report':report}

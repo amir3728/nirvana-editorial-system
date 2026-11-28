@@ -73,6 +73,7 @@ class PracticalApprovalTests(unittest.TestCase):
             hold.assert_not_called()
     def test_authorized_matching_approval_publishes_only_status(self):
         published={'status':'publish','link':'https://nirvanaport.com/article/'}
+        self.post['content']['raw'] += '<img src="https://example.com/tile.webp">'
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post),patch.object(e,'wp_list',return_value=[]),patch.object(e,'wp',return_value=published) as write,patch.object(e,'send') as send,patch.object(e,'telegram'):
             e.callback(callback('p',post=self.post),7)
             write.assert_called_once_with('/posts/13',{'status':'publish'},'POST')
@@ -88,6 +89,7 @@ class PracticalApprovalTests(unittest.TestCase):
             with self.subTest(variant=variant),patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=p),patch.object(e,'wp') as write,patch.object(e,'send'),patch.object(e,'telegram'):
                 e.callback(callback('p',post=self.post,sender=sender),7); write.assert_not_called()
     def test_ambiguous_write_never_retried(self):
+        self.post['content']['raw'] += '<img src="https://example.com/tile.webp">'
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post),patch.object(e,'wp_list',return_value=[]),patch.object(e,'wp',side_effect=e.Stop('timeout')) as write,patch.object(e,'send') as send,patch.object(e,'telegram'):
             e.callback(callback('p',post=self.post),7);self.assertEqual(write.call_count,1);self.assertIn('نامشخص',send.call_args.args[0])
     def test_rejection_keeps_draft(self):
@@ -99,10 +101,18 @@ class PracticalApprovalTests(unittest.TestCase):
             e.callback(callback('a',post=self.post),7);e.callback(callback('r',post=self.post),7)
             read.assert_not_called();write.assert_not_called()
 
-    def test_third_imageless_post_cannot_be_published_even_with_approval(self):
+    def test_imageless_post_cannot_be_published_even_with_approval(self):
         empty={'status':'publish','featured_media':0,'content':{'rendered':'<p>Text</p>'}}
         with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post), \
              patch.object(e,'wp_list',return_value=[empty,empty]),patch.object(e,'wp') as write, \
+             patch.object(e,'send') as send,patch.object(e,'telegram'):
+            e.callback(callback('p',post=self.post),7)
+            write.assert_not_called()
+            self.assertIn('منتشر نشد',send.call_args.args[0])
+
+    def test_imageless_post_blocked_without_prior_published_posts(self):
+        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post), \
+             patch.object(e,'wp_list',return_value=[]),patch.object(e,'wp') as write, \
              patch.object(e,'send') as send,patch.object(e,'telegram'):
             e.callback(callback('p',post=self.post),7)
             write.assert_not_called()

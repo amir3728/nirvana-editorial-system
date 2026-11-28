@@ -420,7 +420,8 @@ class PracticalSourceAndSiteTests(unittest.TestCase):
         def fetch(url,limit=240000):
             if 'wp-json/nirvana/v1/tiles' in url: return url,json.dumps(tiles),{}
             return url,'<p>Public page text.</p>',{}
-        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true','NIRVANA_CONTEXT_IMAGES_ENABLED':'false'}), \
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true','NIRVANA_CONTEXT_IMAGES_ENABLED':'true'}), \
+             patch.object(e,'choose_context_image',return_value={'status':'selected','image':{'vetted':True}}), \
              patch.object(e,'wp',return_value={'id':7}),patch.object(e,'wp_list',return_value=[]), \
              patch.object(e,'fetch_public',side_effect=fetch), \
              patch.object(e,'research_with_alternative',return_value=(plan.FOUNDATIONS[0],plan.FOUNDATIONS[0],sources)), \
