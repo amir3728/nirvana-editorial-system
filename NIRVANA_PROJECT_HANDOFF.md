@@ -1,3 +1,10 @@
+## 2026-11-28 — Existing slip-resistance draft repaired
+
+- One-off guarded run https://github.com/amir3728/nirvana-editorial-system/actions/runs/46126998681 rechecked image-free draft 310 against its previously inspected title, owner, status and modified time. It rechecked source metadata and the actual image with the vision model, converted the Commons CC0 photo by Sisters.seamless to a 23,008-byte WebP, added it with attribution and a caption making clear it is not evidence of a slip rating, and verified the saved draft and media. It removed the old missing-image warning/report in that same draft content edit.
+- A fresh Telegram review was sent for the changed draft; it was not published. Old review buttons should fail the content fingerprint check. The run passed 247 safety and 54 image tests; model judgments remain fallible. `NIRVANA_AUTOMATION_ENABLED`, `NIRVANA_POLLING_ENABLED`, and `NIRVANA_CONTEXT_IMAGES_ENABLED` were true on inspection. The one-off repair ran on a separate branch, not the production workflow. The multi-source and Pexels limitations described below still apply.
+
+---
+
 ## 2026-11-28 — Multi-source image search and mandatory images
 
 - User wants multiple independent image paths, broader article-level and finally generic tile imagery, and no image-free posts; Pexels credit must include the artist's actual displayed name. The system now tries existing WordPress Photo Directory, Openverse/Wikimedia and optional Pexels API alongside a bounded Tavily search for Pexels. It retries the article-level general query, `ceramic tile floor`, then `tile floor`; all selected photos still undergo visual and source checks and WebP conversion. New generated drafts without a verified image are held rather than sent for review; bot approval also blocks imageless drafts. Manual WordPress publication and concurrent-edit races are outside this guarantee.
