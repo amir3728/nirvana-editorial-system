@@ -71,3 +71,21 @@ def main(article=None, topic=''):
 
 
 if __name__=='__main__': main()
+
+# One-off read-only diagnostics for the Pexels filename hypothesis and draft caption.
+if __name__=='__main__':
+    import json,re
+    key=images.os.environ.get('TAVILY_API_KEY','')
+    for query in ('32021732 pexels photographer', '7794427 pexels photographer'):
+        try:
+            data=images.tavily_photo_search_data(query,key)
+            for row in data.get('results',[])[:3]:
+                print('Pexels photographer probe:',json.dumps({'query':query,'url':row.get('url'),
+                      'title':row.get('title'),'content':str(row.get('content',''))[:450],
+                      'raw_content':str(row.get('raw_content',''))[:450],
+                      'images':row.get('images',[])[:1]},ensure_ascii=True),flush=True)
+        except Exception as exc: print('Pexels probe error:',images.error_kind(exc),flush=True)
+    post=e.current_post(310)
+    captions=re.findall(r'<figcaption>.*?</figcaption>',e.raw(post),flags=re.I|re.S)
+    print('Current draft:',json.dumps({'id':post['id'],'status':post['status'],'modified_gmt':post.get('modified_gmt'),
+          'fingerprint':e.fingerprint(post),'title':e.title(post),'captions':captions[:2]},ensure_ascii=True),flush=True)
