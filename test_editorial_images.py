@@ -74,9 +74,9 @@ class ContextualImageTests(unittest.TestCase):
         target['visual']='Photograph of L-shaped floor plan divided into rectangles'
         self.assertIsNone(im.generated_l_shape(target))
 
-    def test_no_need_means_no_search(self):
-        with patch.object(im,'discover',side_effect=AssertionError('must not search')):
-            self.assertEqual(im.choose(self.ARTICLE,e.plain,lambda _: {'needed':False},lambda *_:None)['status'],'not_needed')
+    def test_search_is_attempted_even_when_image_is_optional(self):
+        with self.assertRaisesRegex(ValueError,'search is required'):
+            im.choose(self.ARTICLE,e.plain,lambda _: {'needed':False},lambda *_:None)
 
     def test_required_image_planning_cannot_decline(self):
         calls=[]
@@ -86,7 +86,7 @@ class ContextualImageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'required'):
             im.plan(self.ARTICLE,e.plain,no_image,topic='Tile grout',required=True)
         self.assertEqual(len(calls),2)
-        self.assertIn('An image is required',calls[0])
+        self.assertIn('An image search is required',calls[0])
         self.assertIn('broadly relevant',calls[0])
 
     def test_topic_is_passed_to_vision_target(self):
@@ -96,7 +96,7 @@ class ContextualImageTests(unittest.TestCase):
 
     def test_planner_requests_neutral_specific_concept_not_named_product(self):
         prompts=[]
-        self.assertIsNone(im.plan(self.ARTICLE,e.plain,lambda prompt:prompts.append(prompt) or {'needed':False}))
+        im.plan(self.ARTICLE,e.plain,lambda prompt:prompts.append(prompt) or {'needed':True,'section_id':0,'visual':'visible ceramic tile grout','query':'tile grout'})
         self.assertIn('neutral, unbranded example',prompts[0])
         self.assertIn('never imply a generic image depicts a named product',prompts[0])
         self.assertIn('either a clear diagram or a photograph',prompts[0])
@@ -129,7 +129,7 @@ class ContextualImageTests(unittest.TestCase):
         result['general_query']='ceramic tile installation'
         self.assertEqual(im.plan(self.ARTICLE,e.plain,lambda _:result)['general_query'],'ceramic tile installation')
         result['general_query']='https://example.com/'
-        self.assertEqual(im.plan(self.ARTICLE,e.plain,lambda _:result)['general_query'],'')
+        self.assertEqual(im.plan(self.ARTICLE,e.plain,lambda _:result)['general_query'],'large format tile')
 
     def test_planner_receives_overall_article_for_broad_fallback(self):
         prompts=[]
@@ -156,7 +156,7 @@ class ContextualImageTests(unittest.TestCase):
             return []
         with patch.object(im,'plan',return_value=target),patch.object(im,'discover',side_effect=discover), patch.object(im,'discover_openverse',return_value=[]):
             self.assertEqual(im.choose(self.ARTICLE,e.plain,None,None)['status'],'needed_unavailable')
-        self.assertEqual(calls,['tile grout color','grout color','ceramic tile floor','tile floor'])
+        self.assertEqual(calls,['tile grout color','grout color'])
 
     def test_cc0_own_work_and_fixed_cdn_only(self):
         good=self.discovery(self.metadata())
@@ -331,7 +331,7 @@ class ContextualImageTests(unittest.TestCase):
             result=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':False,'reasons':['broadly_relevant']})
         report=result['report']
         self.assertEqual([x['query'] for x in report['searches'] if 'WordPress' not in x['provider']],
-                         ['ceramic floor tile','ceramic floor tile','floor tile','ceramic tile floor','tile floor'])
+                         ['ceramic floor tile','ceramic floor tile','floor tile'])
         self.assertEqual(next(x for x in report['searches'] if x['provider'].startswith('Openverse'))['error'],'ValueError')
         self.assertEqual(report['checked'][0]['reasons'],['broadly_relevant'])
         self.assertNotIn('secret',json.dumps(report))
@@ -345,8 +345,8 @@ class ContextualImageTests(unittest.TestCase):
         with patch.object(im,'plan',return_value=target),patch.object(im,'discover_openverse',return_value=[]), \
              patch.object(im,'discover',side_effect=discover),patch.object(im,'download_thumbnail',return_value=b'raw'), \
              patch.object(im,'prepare',return_value=(b'webp',1200,800)):
-            rejected=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':False,'reasons':['broadly_relevant']})
-            accepted=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':True,'alt':'A ceramic tile floor'})
+            rejected=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':False,'reasons':['broadly_relevant']},required=True)
+            accepted=im.choose(self.ARTICLE,e.plain,None,lambda *_:{'accept':True,'alt':'A ceramic tile floor'},required=True)
         self.assertEqual(rejected['status'],'needed_unavailable')
         self.assertEqual(accepted['status'],'selected')
         self.assertEqual(rejected['report']['searches'][-1]['query'],'tile floor')
@@ -360,9 +360,47 @@ class ContextualImageTests(unittest.TestCase):
             return []
         with patch.object(im,'plan',return_value=target),patch.object(im,'discover_openverse',return_value=[]), \
              patch.object(im,'discover',side_effect=discover):
-            result=im.choose(self.ARTICLE,e.plain,None,lambda *_:None)
+            result=im.choose(self.ARTICLE,e.plain,None,lambda *_:None,required=True)
         self.assertEqual(result['status'],'needed_unavailable')
         self.assertEqual(calls[-3:],['tiling installation','ceramic tile floor','tile floor'])
+
+    def test_topical_fallbacks_precede_generic_and_generic_only_for_third(self):
+        target={'id':0,'heading':'Slip','text':'x'*100,'insert_at':100,'visual':'slip rating',
+                'query':'slip rated tile','general_query':'tile floor safety','related_query':'bathroom tile'}
+        calls=[]
+        with patch.object(im,'plan',return_value=target),patch.object(im,'discover_openverse',return_value=[]), \
+             patch.object(im,'discover',side_effect=lambda q:calls.append(q) or []):
+            im.choose(self.ARTICLE,e.plain,None,None,required=False)
+            self.assertEqual(calls,['slip rated tile','rated tile','tile floor safety','bathroom tile'])
+            calls.clear()
+            im.choose(self.ARTICLE,e.plain,None,None,required=True)
+            self.assertEqual(calls,['slip rated tile','rated tile','tile floor safety','bathroom tile','ceramic tile floor','tile floor'])
+
+    def test_generic_candidate_can_be_reassessed_only_at_last_resort(self):
+        target={'id':0,'heading':'Slip','text':'x'*100,'insert_at':100,'visual':'slip rating',
+                'query':'slip rated tile','general_query':'ceramic tile floor','related_query':'bathroom tile'}
+        candidate={'title':'File:Floor.jpg','description':'tile floor','thumb':'x','page':'example'}
+        levels=[]
+        def assess(t,*_):
+            levels.append(t.get('fallback_level','topic'))
+            return {'accept':'fallback_level' in t,'alt':'A ceramic tile floor'}
+        with patch.object(im,'plan',return_value=target),patch.object(im,'discover_openverse',return_value=[]), \
+             patch.object(im,'discover',side_effect=lambda q:[candidate] if q=='ceramic tile floor' else []), \
+             patch.object(im,'download_thumbnail',return_value=b'raw'),patch.object(im,'prepare',return_value=(b'webp',1200,800)):
+            self.assertEqual(im.choose(self.ARTICLE,e.plain,None,assess,required=False)['status'],'needed_unavailable')
+            levels.clear()
+            self.assertEqual(im.choose(self.ARTICLE,e.plain,None,assess,required=True)['status'],'selected')
+        self.assertEqual(len(levels),2)
+        self.assertEqual(levels[0],'topic')
+        self.assertIn('last-resort editorial',levels[1])
+
+    def test_cc_by_caption_keeps_required_license_and_modification(self):
+        c={'candidate':{'title':'File:Tile.jpg','artist':'Jane','page':'https://commons.wikimedia.org/wiki/File:Tile.jpg',
+                        'license_name':'CC BY 4.0','license_url':'https://creativecommons.org/licenses/by/4.0/'},
+           'alt':'A tile floor','width':1000,'height':800}
+        caption=im.figure(c,'https://nirvanaport.com/wp-content/uploads/example.webp')
+        self.assertIn('Jane',caption);self.assertIn('Tile.jpg',caption)
+        self.assertIn('CC BY 4.0',caption);self.assertIn('resized, WebP',caption)
 
     def test_pexels_api_validates_identity_and_rejects_other_hosts(self):
         good={'id':123,'width':2400,'height':1600,'url':'https://www.pexels.com/photo/ceramic-tile-123/',
@@ -441,7 +479,7 @@ class ContextualImageTests(unittest.TestCase):
         fig=im.figure({'candidate':rows[0],'alt':'Ceramic tile with grout','width':1024,'height':683},
                       'https://nirvanaport.com/wp-content/uploads/example.webp')
         self.assertIn('WordPress Photo Directory',fig)
-        self.assertIn('creativecommons.org/publicdomain/zero/1.0/',fig)
+        self.assertNotIn('converted',fig)
 
     def test_photo_directory_is_searched_and_vision_checked(self):
         target={'id':0,'heading':'Grout','text':'x'*100,'insert_at':100,'visual':'tile grout','query':'tile grout'}
@@ -489,7 +527,7 @@ class ContextualImageTests(unittest.TestCase):
         with patch.object(im,'plan',return_value=target),patch.object(im,'discover_openverse',return_value=[]), \
              patch.object(im,'discover',side_effect=discover),patch.object(im,'download_thumbnail',return_value=b'raw'), \
              patch.object(im,'prepare',return_value=(b'webp',1200,800)):
-            result=im.choose(self.ARTICLE,e.plain,None,lambda *_: (_ for _ in ()).throw(ValueError('vision unavailable')))
+            result=im.choose(self.ARTICLE,e.plain,None,lambda *_: (_ for _ in ()).throw(ValueError('vision unavailable')),required=True)
         self.assertEqual(result['status'],'needed_unavailable')
         self.assertEqual(calls[-3:],['tiling installation','ceramic tile floor','tile floor'])
         self.assertEqual(result['report']['checked'][0]['result'],'vision_error')
@@ -513,8 +551,8 @@ class ContextualImageTests(unittest.TestCase):
                    'alt':'A tile and grout joint','width':1000,'height':800}
         out=im.figure(candidate,'https://nirvanaport.com/wp-content/uploads/2026/11/tile.webp')
         self.assertIn('alt="A tile and grout joint"',out);self.assertIn('Wikimedia Commons',out)
-        self.assertIn('Example tile.jpg',out)
-        self.assertIn('creativecommons.org/publicdomain/zero/1.0/',out)
+        self.assertNotIn('Example tile.jpg',out)
+        self.assertNotIn('converted',out)
         self.assertNotIn('<script>',out)
         with self.assertRaises(ValueError): im.figure(candidate,'https://other.example/tile.webp')
 

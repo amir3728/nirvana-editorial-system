@@ -110,13 +110,14 @@ class PracticalApprovalTests(unittest.TestCase):
             write.assert_not_called()
             self.assertIn('منتشر نشد',send.call_args.args[0])
 
-    def test_imageless_post_blocked_without_prior_published_posts(self):
-        with patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post), \
-             patch.object(e,'wp_list',return_value=[]),patch.object(e,'wp') as write, \
-             patch.object(e,'send') as send,patch.object(e,'telegram'):
-            e.callback(callback('p',post=self.post),7)
-            write.assert_not_called()
-            self.assertIn('منتشر نشد',send.call_args.args[0])
+    def test_imageless_post_can_publish_with_approval_when_not_third(self):
+        for history in ([],[{'status':'publish','featured_media':0,'content':{'rendered':'<p>Text</p>'}}]):
+            with self.subTest(history=history),patch.object(e,'chat_id',return_value=55),patch.object(e,'current_post',return_value=self.post), \
+                 patch.object(e,'wp_list',return_value=history),patch.object(e,'wp',return_value={'status':'publish'}) as write, \
+                 patch.object(e,'send') as send,patch.object(e,'telegram'):
+                e.callback(callback('p',post=self.post),7)
+                write.assert_called_once_with('/posts/13',{'status':'publish'},'POST')
+                self.assertIn('منتشر شد',send.call_args.args[0])
 
     def test_with_an_image_approval_can_proceed(self):
         empty={'status':'publish','featured_media':0,'content':{'rendered':'<p>Text</p>'}}

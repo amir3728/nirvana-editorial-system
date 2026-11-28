@@ -1819,8 +1819,8 @@ def _generate_impl(dry_run=False):
     content=polished['article_html']+'\n<!-- '+html.escape(SOURCE_NOTE)+' -->\n<!-- '+MARKER+' -->'
     if foundation:
         content+='\n'+topic_marker(foundation['id'])
-    # Every new review needs a relevant image, including a broad illustration.
-    must_have_image=True
+    # Only a third consecutive image-free publication needs a generic fallback.
+    must_have_image=image_required_after_two(posts)
     image_result = choose_context_image(polished['article_html'],topic=polished['title'],required_image=must_have_image) if os.environ.get('NIRVANA_CONTEXT_IMAGES_ENABLED') == 'true' else {'status':'disabled'}
     if dry_run:
         print('DRY RUN OUTPUT:',json.dumps({'article':polished,'sources':sources},ensure_ascii=False),flush=True)
@@ -2254,10 +2254,15 @@ def callback(cb, uid):
             if action=='x':
                 result=wp('/posts/'+str(pid),{'title':REJECTED+title(post)},'POST')
                 send('❌ مقاله رد شد و به‌صورت پیش‌نویس باقی ماند.',menu_keyboard()); return
-            # No image-free post is released through this workflow, including
-            # older reviews that were sent before the image requirement changed.
+            # Recheck at approval: other publications may have changed the streak
+            # after this draft was created. Fail closed if history is unavailable.
             if not post_has_image(post):
-                send('⚠️ این پیش‌نویس تصویر ندارد و منتشر نشد. ابتدا باید تصویر مناسب اضافه شود.',menu_keyboard()); return
+                try:
+                    needs_image=image_required_after_two(wp_list('posts'))
+                except Exception:
+                    send('⚠️ وضعیت تصویر پست‌های اخیر بررسی نشد؛ چیزی منتشر نشد. دوباره تلاش کن.',menu_keyboard()); return
+                if needs_image:
+                    send('⚠️ دو پست آخر بی‌تصویرند؛ برای جلوگیری از پست سوم، این پیش‌نویس ابتدا به تصویر نیاز دارد و منتشر نشد.',menu_keyboard()); return
             # Normal WordPress REST does not support atomic conditional publish.
             # Never overwrite content: edit and approval should not run concurrently.
             result=wp('/posts/'+str(pid),{'status':'publish'},'POST')
