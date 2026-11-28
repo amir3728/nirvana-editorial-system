@@ -77,7 +77,7 @@ def main(article=None, topic=''):
             data=images.tavily_photo_search_data('Pexels photo 32021732 ceramic tile',os.environ['TAVILY_API_KEY'])
             for row in data['results'][:5]:
                 print('Tavily photo search metadata:',__import__('json').dumps({'url':row.get('url'),
-                    'raw_content':str(row.get('raw_content',''))[:1600],
+                    'content':str(row.get('content',''))[:1000], 'raw_content':str(row.get('raw_content',''))[:1600],
                     'images':row.get('images',[])[:2]},ensure_ascii=True),flush=True)
         except Exception as ex:
             print('Tavily photo search diagnostic error:',images.error_kind(ex),flush=True)
@@ -89,6 +89,10 @@ def main(article=None, topic=''):
                     'id':post.get('id'),'title':e.title(post),'status':post.get('status'),
                     'modified':post.get('modified_gmt'),'has_figure':'<figure' in e.raw(post),
                     'image_unavailable':'NIRVANA_IMAGE_UNAVAILABLE' in e.raw(post)},ensure_ascii=True),flush=True)
+                result=e.choose_context_image(e.raw(post),topic=e.title(post),required_image=True)
+                print('Actual slip-draft diagnostic status:',result.get('status'),flush=True)
+                if result.get('image'):
+                    pic=result['image']; print('Actual slip-draft candidate:',pic['candidate'].get('page'),'alt:',pic.get('alt'),flush=True)
     except Exception as ex:
         print('Draft diagnostic error:',type(ex).__name__,flush=True)
     print('No post, media, or message created.',flush=True)
