@@ -16,6 +16,7 @@ on:
           - check-image
           - context-image-test
           - resend-reviews
+          - repair-slip-draft
   schedule:
     - cron: '25,55 * * * *'
     - cron: '17 6 * * *'
@@ -47,7 +48,7 @@ jobs:
       - name: Run safety tests
         run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_practical_approval.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py test_bot_menu.py test_topic_plan.py test_wp_bridge_poll.py test_catalogue_images.py test_telegram_edits.py test_edit_button.py
       - name: Test contextual image handling
-        if: (github.event_name == 'workflow_dispatch' && (inputs.operation == 'generate' || inputs.operation == 'dry-run' || inputs.operation == 'dry-run-audit' || inputs.operation == 'context-image-test')) || (github.event_name == 'schedule' && github.event.schedule == '17 6 * * *')
+        if: (github.event_name == 'workflow_dispatch' && (inputs.operation == 'generate' || inputs.operation == 'dry-run' || inputs.operation == 'dry-run-audit' || inputs.operation == 'context-image-test' || inputs.operation == 'repair-slip-draft')) || (github.event_name == 'schedule' && github.event.schedule == '17 6 * * *')
         run: |
           python3 -m pip install -r requirements-images.txt
           python3 -m unittest -q test_editorial_images.py test_image_http_integration.py
@@ -70,4 +71,4 @@ jobs:
           else
             mode=poll
           fi
-          case "$mode" in dry-run-audit) NIRVANA_SIMPLE_QA=false python3 editorial.py dry-run;; generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; context-image-test) python3 image_preflight.py;; *) exit 1;; esac
+          case "$mode" in dry-run-audit) NIRVANA_SIMPLE_QA=false python3 editorial.py dry-run;; generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; context-image-test) python3 image_preflight.py;; repair-slip-draft) python3 repair_slip_draft_310.py;; *) exit 1;; esac

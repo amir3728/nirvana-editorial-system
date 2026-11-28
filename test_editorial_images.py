@@ -557,6 +557,20 @@ class ImageAttachmentTests(unittest.TestCase):
         self.assertTrue(any(args.args[0]=='/posts/5' and args.args[1]['content']==content for args in wp.call_args_list))
         self.assertTrue(any(args.args[0]=='/media/99?context=edit' for args in wp.call_args_list))
 
+    def test_repair_removes_stale_missing_markers_in_same_update(self):
+        original=self.content+'\n<!-- NIRVANA_IMAGE_REPORT:eyJ4IjoxfQ -->\n<!-- NIRVANA_IMAGE_UNAVAILABLE -->'
+        post={**self.post,'content':{'raw':original}}
+        fig=im.figure(self.candidate,self.media['source_url']).replace('</figcaption>','; illustrative only, not evidence of a slip-resistance rating.</figcaption>')
+        expected=(original[:self.pos]+'\n'+fig+'\n'+original[self.pos:]).replace('<!-- NIRVANA_IMAGE_UNAVAILABLE -->','').replace('<!-- NIRVANA_IMAGE_REPORT:eyJ4IjoxfQ -->','')
+        saved={**post,'content':{'raw':expected}}
+        with patch.object(e,'upload_context_image',return_value=self.media), \
+             patch.object(e,'current_post',side_effect=[post,post,saved]), \
+             patch.object(e,'wp',side_effect=[{},self.checked_media,{}]) as wp:
+            self.assertEqual(e.raw(e.attach_context_image(post,original,4,self.candidate,repair_missing=True)),expected)
+        self.assertTrue(any(x.args[0]=='/posts/5' and x.args[1]['content']==expected for x in wp.call_args_list))
+        with patch.object(e,'upload_context_image',side_effect=AssertionError('must not upload')):
+            with self.assertRaises(e.Stop): e.attach_context_image(self.post,self.content,4,self.candidate,repair_missing=True)
+
     def test_unverified_media_never_enters_post_and_is_cleaned(self):
         for field,value in [('post',6),('alt_text','wrong'),('mime_type','image/jpeg'),('source_url','https://evil.example/x')]:
             with self.subTest(field=field),patch.object(e,'upload_context_image',return_value=self.media), \

@@ -2136,10 +2136,12 @@ def upload_context_image(candidate, post_id):
     return media
 
 
-def attach_context_image(post, original_content, uid, candidate):
+def attach_context_image(post, original_content, uid, candidate, *, repair_missing=False):
     """Upload only after vetting, attach to the exact draft, verify, and handle rollback."""
     import editorial_images as images
     pid=post['id']
+    if repair_missing and (original_content.count('<!-- NIRVANA_IMAGE_UNAVAILABLE -->') != 1 or len(re.findall(r'<!-- NIRVANA_IMAGE_REPORT:[A-Za-z0-9_-]{1,16000} -->', original_content)) != 1):
+        raise Stop('Expected prior image failure markers not found')
     if raw(post) != original_content:
         raise Stop('Draft changed before image upload; review not sent')
     target=candidate.get('target',{})
@@ -2153,6 +2155,8 @@ def attach_context_image(post, original_content, uid, candidate):
     mid=media['id']
     try:
         figure=images.figure(candidate,media.get('source_url',''))
+        if repair_missing:
+            figure=figure.replace('</figcaption>', '; illustrative only, not evidence of a slip-resistance rating.</figcaption>')
         current=current_post(pid)
         if not is_ours(current,uid) or current.get('status')!='draft' or fingerprint(current)!=fingerprint(post):
             raise Stop('Draft changed before image placement')
@@ -2165,6 +2169,9 @@ def attach_context_image(post, original_content, uid, candidate):
                 verified_media.get('alt_text')!=candidate['alt']):
             raise Stop('Image metadata readback mismatch; review not sent')
         new_content=original_content[:at]+'\n'+figure+'\n'+original_content[at:]
+        if repair_missing:
+            new_content=new_content.replace('<!-- NIRVANA_IMAGE_UNAVAILABLE -->','',1)
+            new_content=re.sub(r'<!-- NIRVANA_IMAGE_REPORT:[A-Za-z0-9_-]{1,16000} -->','',new_content,count=1)
         wp('/posts/'+str(pid),{'content':new_content},'POST')
         saved=current_post(pid)
         if (not is_ours(saved,uid) or saved.get('status')!='draft' or raw(saved)!=new_content
