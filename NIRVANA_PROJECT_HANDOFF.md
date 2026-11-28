@@ -1,3 +1,10 @@
+## 2026-11-28 — Current draft caption shortened
+
+- One-off version-bound run https://github.com/amir3728/nirvana-editorial-system/actions/runs/46128334601 shortened the CC0 photo caption on draft 310 to the photographer and linked Wikimedia Commons source, verified the draft, and sent a fresh Telegram review. It did not publish. Earlier review buttons refer to an older fingerprint; use the latest message.
+- Image search reports now retain up to 30 provider/query entries so later topical and editorial fallback searches are visible. Pexels captions link the photographer's name to the source page. Automated Pexels acceptance still requires a verified photographer name; URL or filename alone did not provide one in the live probes.
+
+---
+
 ## 2026-11-28 — Corrected image priority and shorter credits
 
 - User clarified that specific section imagery comes first, then the main topic and a related topic. If none is verified, a draft may be reviewed without an image unless it would be the third consecutive published image-free post. Only in that third-post case, search for a generic editorial tile image as a final fallback; if none can be verified, hold rather than publish. At approval, recheck the two latest published posts: if the streak changed, block an imageless publication and require a new image/review. Human approval remains required for every post; manual publication and concurrent edits are outside the bot guarantee.

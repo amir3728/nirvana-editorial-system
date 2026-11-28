@@ -717,7 +717,7 @@ def figure(candidate, media_url):
                 '<figcaption>Illustrative diagram: split the floor into rectangles and add their areas.</figcaption></figure>')
     if c.get('kind') == 'pexels':
         return ('<figure class="wp-block-image"><img src="'+escape(media_url)+'" alt="'+escape(candidate['alt'])+'" width="'+str(candidate['width'])+'" height="'+str(candidate['height'])+'" loading="lazy" />'
-                '<figcaption>Photo: '+escape(c['artist'])+' / <a href="'+escape(c['page'])+'">Pexels</a></figcaption></figure>')
+                '<figcaption>Photo: <a href="'+escape(c['page'])+'">'+escape(c['artist'])+'</a> / Pexels</figcaption></figure>')
     if c.get('kind') == 'wp_photos':
         return ('<figure class="wp-block-image"><img src="'+escape(media_url)+'" alt="'+escape(candidate['alt'])+'" width="'+str(candidate['width'])+'" height="'+str(candidate['height'])+'" loading="lazy" />'
                 '<figcaption>Photo: '+escape(c['artist'])+' / <a href="'+escape(c['page'])+'">WordPress Photo Directory</a></figcaption></figure>')

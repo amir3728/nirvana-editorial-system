@@ -476,7 +476,7 @@ def image_report_text(content):
             lines.append('Pexels: کلید API تنظیم نشده است.')
         if data.get('stage'):
             lines.append('خطا در برنامه‌ریزی یا انتخاب تصویر: '+str(data.get('error','نامشخص'))[:60])
-        for row in data.get('searches',[])[:14]:
+        for row in data.get('searches',[])[:30]:
             provider=str(row.get('provider',''))[:40]
             query=str(row.get('query',''))[:100]
             result=('خطا: '+str(row['error'])[:40] if 'error' in row else

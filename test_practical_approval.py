@@ -34,6 +34,13 @@ class PracticalApprovalTests(unittest.TestCase):
         self.assertIn('File:Tile.jpg',message)
         self.assertIn('broadly_relevant',message)
 
+    def test_image_report_keeps_later_fallback_searches(self):
+        import base64, json
+        rows=[{'provider':'Wikimedia Commons','query':'query '+str(i),'eligible':0} for i in range(22)]
+        encoded=base64.urlsafe_b64encode(json.dumps({'searches':rows,'checked':[]}).encode()).decode().rstrip('=')
+        report=e.image_report_text('<!-- NIRVANA_IMAGE_REPORT:'+encoded+' -->')
+        self.assertIn('query 21',report)
+
     def test_catalogue_prefers_relevance_then_less_recent_products(self):
         tiles=[{'title':'Adrian','url':'https://nirvanaport.com/tiles/adrian/'},
                {'title':'Arena','url':'https://nirvanaport.com/tiles/arena/'},
