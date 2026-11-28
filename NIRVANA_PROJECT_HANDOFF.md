@@ -1,3 +1,10 @@
+## 2026-11-28 — Image-selection error fixed
+
+- Scheduled generation https://github.com/amir3728/nirvana-editorial-system/actions/runs/45863751031 produced a draft about tile slip-resistance ratings without an image. Searches included `shod ramp tile`, `ramp tile`, `tile slip resistance` and `ceramic tile floor` across WordPress Photo Directory, Openverse and Wikimedia Commons. A Wikimedia candidate reached visual assessment, but `TypeError` stopped selection. The cause was a Boolean parameter named `required` shadowing the credential-lookup function; production passed the Boolean to the vision API. Search fallback was logged, but no candidate could be approved after this error.
+- Renamed the Boolean argument and added a regression test that exercises the production wrapper. Read-only https://github.com/amir3728/nirvana-editorial-system/actions/runs/46125613821 exercised the actual wrapper with the real vision model and selected a WordPress Photo Directory grout photo; 246 safety and 51 image tests passed. This was a synthetic example and no post, media or message was created. Vision and image-rights judgments remain fallible. The existing slip-resistance draft was not modified by this fix; inspect live state before modifying it.
+
+---
+
 ## 2026-11-26 — WordPress Photo Directory
 
 - User asked to finish the image flow, including broader searches and WebP, and said no Pexels key was provided. A bounded WordPress Photo Directory source was added as a keyless alternative, not as a substitute claim that Pexels is active. It uses the official public photo API, fixed-host source and image validation, bounded downloads, visual suitability checks, WebP conversion, search reporting and source attribution. Existing image safeguards and explicit post-by-post Telegram approval remain.
