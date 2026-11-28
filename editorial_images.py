@@ -339,6 +339,28 @@ def tavily_photo_search_data(query, key):
     finally:
         conn.close()
 
+def tavily_extract_pexels(ids, key):
+    if not isinstance(key,str) or not key.strip() or any(ord(c)<33 or ord(c)>126 for c in key):
+        raise ValueError('Tavily key not configured')
+    if not isinstance(ids,list) or not 1<=len(ids)<=5 or any(not isinstance(i,str) or not re.fullmatch(r'[1-9][0-9]{0,11}',i) for i in ids):
+        raise ValueError('Invalid photo ids')
+    body=json.dumps({'urls':['https://www.pexels.com/photo/'+i+'/' for i in ids],
+                     'extract_depth':'basic','include_images':True,'format':'markdown'}).encode()
+    host,path,address=_target('https://api.tavily.com/extract')
+    conn=_PinnedHTTPSConnection(host,address,35,ssl.create_default_context())
+    try:
+        conn.request('POST',path,body=body,headers={'Authorization':'Bearer '+key,
+            'Content-Type':'application/json','Accept':'application/json','User-Agent':'NirvanaEditorialPilot/1.0'})
+        response=conn.getresponse()
+        if response.status!=200: raise ValueError('Tavily HTTP '+str(response.status))
+        raw=response.read(1_000_001)
+        if len(raw)>1_000_000: raise ValueError('Tavily response too large')
+        data=json.loads(raw)
+        if not isinstance(data,dict) or not isinstance(data.get('results'),list): raise ValueError('Invalid Tavily response')
+        return data
+    finally:
+        conn.close()
+
 def _photo_directory_url(value, slug=None):
     try:
         p=urlsplit(value)

@@ -64,18 +64,15 @@ def main(article=None, topic=''):
     # the latest relevant system draft; never log credentials or write to WP.
     import os
     if os.environ.get('TAVILY_API_KEY'):
-        for query in ('modern ceramic tile bathroom interior design','ceramic tile floor'):
-            try:
-                data=images.tavily_photo_search_data(query,os.environ['TAVILY_API_KEY'])
-                print('Tavily diagnostic query:',query,'results:',len(data['results']),flush=True)
-                for row in data['results'][:3]:
-                    print('Tavily source metadata:',__import__('json').dumps({
-                        'url':row.get('url'),'title':row.get('title'),
-                        'content':str(row.get('content',''))[:600],
-                        'raw_content':str(row.get('raw_content',''))[:2500],
-                        'images':row.get('images',[])[:2]},ensure_ascii=True),flush=True)
-            except Exception as ex:
-                print('Tavily diagnostic error:',images.error_kind(ex),flush=True)
+        try:
+            data=images.tavily_extract_pexels(['32021732','35493890'],os.environ['TAVILY_API_KEY'])
+            print('Tavily extract result counts:',len(data['results']),len(data.get('failed_results',[])),flush=True)
+            for row in data['results']:
+                print('Tavily exact photo metadata:',__import__('json').dumps({'url':row.get('url'),
+                    'raw_content':str(row.get('raw_content',''))[:3000],
+                    'images':row.get('images',[])[:3]},ensure_ascii=True),flush=True)
+        except Exception as ex:
+            print('Tavily extract diagnostic error:',images.error_kind(ex),flush=True)
     try:
         me=e.wp('/users/me?context=edit'); drafts=e.own_drafts(me['id'])
         for post in drafts:
