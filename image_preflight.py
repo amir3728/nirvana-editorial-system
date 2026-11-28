@@ -54,7 +54,7 @@ def main(article=None, topic=''):
          patch.object(images,'discover_openverse',return_value=[]), \
          patch.object(images,'discover',return_value=[]), \
          patch.dict(images.os.environ,{'PEXELS_API_KEY':''}):
-        probe=images.choose(article,e.plain,None,assess,topic='Tile grout')
+        probe=e.choose_context_image(article,topic='Tile grout',required_image=True)
     print('Directory-only probe status:',probe['status'],flush=True)
     print('Directory-only probe report:',__import__('json').dumps(probe.get('report',{}),ensure_ascii=True),flush=True)
     if probe.get('image'):

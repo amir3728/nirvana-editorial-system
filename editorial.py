@@ -1820,7 +1820,7 @@ def _generate_impl(dry_run=False):
     if foundation:
         content+='\n'+topic_marker(foundation['id'])
     must_have_image=image_required_after_two(posts)
-    image_result = choose_context_image(polished['article_html'],topic=polished['title'],required=must_have_image) if os.environ.get('NIRVANA_CONTEXT_IMAGES_ENABLED') == 'true' else {'status':'disabled'}
+    image_result = choose_context_image(polished['article_html'],topic=polished['title'],required_image=must_have_image) if os.environ.get('NIRVANA_CONTEXT_IMAGES_ENABLED') == 'true' else {'status':'disabled'}
     if dry_run:
         print('DRY RUN OUTPUT:',json.dumps({'article':polished,'sources':sources},ensure_ascii=False),flush=True)
         print('Context image status:', image_result['status'], '(nothing uploaded)', flush=True)
@@ -2087,7 +2087,7 @@ def insert_catalogue_image(content, image):
     if at<0: raise Stop('Article missing introduction; image not inserted')
     return content[:at+4]+'\n'+figure+'\n'+content[at+4:]
 
-def choose_context_image(article_html,topic='',required=False):
+def choose_context_image(article_html,topic='',required_image=False):
     """Optional conservative selector: every failure means no upload."""
     if not os.environ.get('GROQ_API_KEY'):
         print('Context image omitted: vision provider is not configured.', flush=True)
@@ -2104,7 +2104,7 @@ def choose_context_image(article_html,topic='',required=False):
         def assess(target,candidate,data):
             return images.assess_with_groq(target,candidate,data,api=api,required=required,
                      system_rules=SYSTEM_RULES,plain=plain,consume_request=consume)
-        result=images.choose(article_html,plain,plan_model,assess,topic=topic,required=required)
+        result=images.choose(article_html,plain,plan_model,assess,topic=topic,required=required_image)
         print('Context image:',result['status'],flush=True)
         if result.get('report'):
             print('Image search report:',json.dumps(result['report'],ensure_ascii=True),flush=True)

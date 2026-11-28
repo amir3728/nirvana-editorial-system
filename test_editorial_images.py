@@ -563,6 +563,20 @@ class ImageAttachmentTests(unittest.TestCase):
             with self.assertRaises(e.Stop): e.attach_context_image(self.post,self.content,4,self.candidate)
         wp.assert_not_called()
 
+    def test_real_wrapper_supplies_credential_lookup_to_vision(self):
+        def chooser(article, plain, model, assess, **kwargs):
+            verdict=assess({'heading':'Tile','text':'Text','visual':'Tile floor'},
+                           {'title':'Tile','description':'Tile'},b'webp')
+            return {'status':'selected' if verdict['accept'] else 'needed_unavailable'}
+        def vision(*args, **kwargs):
+            self.assertTrue(callable(kwargs['required']))
+            self.assertEqual(kwargs['required']('GROQ_API_KEY'),'test-key')
+            return {'accept':True,'alt':'A tile floor'}
+        with patch.dict(e.os.environ,{'GROQ_API_KEY':'test-key'}), \
+             patch.object(im,'choose',side_effect=chooser), \
+             patch.object(im,'assess_with_groq',side_effect=vision):
+            self.assertEqual(e.choose_context_image(self.content,required_image=True)['status'],'selected')
+
     def test_disabled_or_failed_vision_never_uploads(self):
         with patch.dict(e.os.environ,{'GROQ_API_KEY':''}), patch.object(e,'upload_context_image',side_effect=AssertionError('must not upload')):
             self.assertEqual(e.choose_context_image(self.content)['status'],'unknown')
