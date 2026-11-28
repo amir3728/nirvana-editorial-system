@@ -16,6 +16,7 @@ on:
           - check-image
           - context-image-test
           - resend-reviews
+          - shorten-caption-310
   schedule:
     - cron: '25,55 * * * *'
     - cron: '17 6 * * *'
@@ -70,4 +71,4 @@ jobs:
           else
             mode=poll
           fi
-          case "$mode" in dry-run-audit) NIRVANA_SIMPLE_QA=false python3 editorial.py dry-run;; generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; context-image-test) python3 image_preflight.py;; *) exit 1;; esac
+          case "$mode" in dry-run-audit) NIRVANA_SIMPLE_QA=false python3 editorial.py dry-run;; generate|dry-run|poll|resend-reviews) python3 editorial.py "$mode";; setup-bridge) python3 bridge_admin.py setup;; activate-bridge) python3 bridge_admin.py activate;; check-image) python3 image_probe.py;; context-image-test) python3 image_preflight.py;; shorten-caption-310) python3 shorten_caption_310.py;; *) exit 1;; esac
