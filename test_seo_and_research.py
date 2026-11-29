@@ -92,3 +92,17 @@ class RankMathTests(unittest.TestCase):
                  patch.object(e,'wp') as wp,patch.object(e,'send'),patch.object(e,'telegram'):
                 e.callback(cb,7)
                 wp.assert_not_called()
+
+class AbsorptionScreenTests(unittest.TestCase):
+    def test_flags_observed_unsubstantiated_example(self):
+        article={'title':'Water Absorption (WTR)','meta_description':'Water absorption ratings determine whether a tile is suitable for wet areas.',
+                 'article_html':'<p>Their low absorption helps keep water from reaching the substrate.</p><p>Use impervious tiles for exterior decks and shower floors.</p>'}
+        issues=e.absorption_source_issues(article,[{'text':'Water absorption is a measurable property.'}])
+        self.assertGreaterEqual(len(issues),4)
+        self.assertTrue(any(x['excerpt']=='WTR' for x in issues))
+    def test_supported_description_and_negated_suitability_not_flagged(self):
+        article={'title':'Water absorption','meta_description':'Water absorption alone does not determine suitability.',
+                 'article_html':'<p>Check the product test result and installation guidance.</p>'}
+        self.assertEqual(e.absorption_source_issues(article,[{'text':'Water absorption is measurable.'}]),[])
+    def test_abbreviation_allowed_if_source_explains_it(self):
+        self.assertEqual(e.absorption_source_issues({'title':'WTR','article_html':''},[{'text':'WTR denotes a test result.'}]),[])

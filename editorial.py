@@ -104,6 +104,9 @@ PRACTICAL_STYLE_RULES = (
     "Link naturally to relevant verified Nirvana pages where useful; never invent links or details. "
     "External attribution or links are optional and should appear only when the linked source "
     "actually supports the nearby statement and helps readers; do not add a mandatory references list. "
+    "Water absorption is not waterproofing, slip resistance or proof of suitability for a wet area or exterior; "
+    "avoid recommendations based only on absorption class. Never claim low absorption prevents water reaching "
+    "the substrate. Use abbreviations such as WTR only when the evidence actually defines them. "
     "PEI describes abrasion resistance, not slip resistance; never label a PEI class as a slip rating. "
     "Do not infer slip resistance or durability from finish alone, or specify grout joints solely "
     "from a matte or glossy finish. Distinguish product-specific guidance from universal advice. "
@@ -1684,6 +1687,33 @@ def known_slip_issues(article_html):
             for m in re.finditer(pattern,text,re.I)][:12]
 
 
+def absorption_source_issues(article, sources):
+    """Catch observed unsupported water-absorption suitability claims, not all discussion.
+
+    Water absorption is a product property, not a standalone waterproofing,
+    slip, freeze-thaw or application approval. Relevant product test results
+    and installation systems must be checked separately.
+    """
+    fields=[str(article.get(k,'')) for k in ('title','seo_title','meta_description','article_html')]
+    text=plain(' '.join(fields))
+    issues=[]
+    if re.search(r'\bWTR\b',text) and not any(re.search(r'\bWTR\b',str(s.get('text',''))) for s in sources):
+        issues.append({'excerpt':'WTR','reason':'The supplied source excerpts do not establish this abbreviation; use water absorption instead.'})
+    patterns=(
+        r'\b(?:water )?absorption(?: ratings?)?\b[^.!?]{0,100}\b(?:determine|determines|guarantee|guarantees|ensure|ensures)\b[^.!?]{0,100}\b(?:suitab\w*|wet|outdoor|exterior)',
+        r'\b(?:low|lower|low[- ]water) absorption\b[^.!?]{0,100}\b(?:keep|keeps|prevent|prevents|stop|stops|block|blocks)\b[^.!?]{0,100}\b(?:water|moisture)\b',
+        r'\b(?:impervious|vitreous|low[- ]absorption)\b[^.!?]{0,120}\b(?:suitable|recommended|works well|use[d]?|choos\w*|provide[s]?)\b[^.!?]{0,120}\b(?:outdoor|exterior|wet areas?|showers?|pool|bathroom|humidity|stability)',
+        r'\b(?:impervious|vitreous)\b[^!?]{0,120}\b(?:suitable|recommended)\b[^!?]{0,90}\b(?:freez\w*|frozen|crack\w*|these conditions|water ingress)',
+        r'\b(?:use|choose|aim for|select)\b[^.!?]{0,60}\b(?:impervious|vitreous)\b[^.!?]{0,120}\b(?:outdoor|exterior|wet areas?|showers?|pool|bathroom|humidity|stability)',
+    )
+    for pattern in patterns:
+        for m in re.finditer(pattern,text,re.I):
+            snippet=m.group()[:250]
+            if re.search(r'\b(?:does not|do not|doesn.t|cannot|can not|not necessarily)\b',snippet,re.I): continue
+            issues.append({'excerpt':snippet,'reason':'Do not infer installation suitability or waterproofing from absorption alone; use the relevant product and installation guidance.'})
+            if len(issues)>=12: return issues
+    return issues
+
 def practical_source_review(article, sources, internal_pages, internal_products, urls, diagnostics=False):
     """One focused source check, with up to two corrections and rechecks.
 
@@ -1720,7 +1750,7 @@ def practical_source_review(article, sources, internal_pages, internal_products,
                       'count:',len(issues) if isinstance(issues,list) else 'not a list',flush=True)
             if format_attempt: raise Stop('Invalid practical source check')
             print('Practical source check: retrying invalid response format.',flush=True)
-        issues=(issues+undocumented_product_ratings(article['article_html'],internal_products)+known_slip_issues(article['article_html']))[:12]
+        issues=(absorption_source_issues(article,sources)+issues+undocumented_product_ratings(article['article_html'],internal_products)+known_slip_issues(article['article_html']))[:12]
         if not issues:
             print('Practical source check completed; model judgment is fallible.',flush=True)
             return article
