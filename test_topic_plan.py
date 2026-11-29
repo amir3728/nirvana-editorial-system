@@ -479,9 +479,24 @@ class PracticalSourceAndSiteTests(unittest.TestCase):
                 with self.assertRaisesRegex(e.Stop,'Invalid practical source check'):
                     e.practical_source_review(article,source,[],[],[])
         issue={'issues':[{'excerpt':'word word word','reason':'not supported'}]}
-        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in [issue,article,issue]]):
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in [issue,article,issue,article,issue]]):
             with self.assertRaisesRegex(e.Stop,'unresolved claims'):
                 e.practical_source_review(article,source,[],[],[])
+
+    def test_source_check_allows_second_correction_only_after_recheck(self):
+        import json
+        article={'title':'Tile finish','seo_title':'Tile finish','meta_description':'Tile finish',
+                 'slug':'tile-finish','primary_keyword':'tile finish','article_html':'<p>'+('word '*310)+'</p>'}
+        source=[{'url':'https://one.example/a','title':'Tile','text':'Source text.'}]
+        a={'issues':[{'excerpt':'first issue','reason':'unsupported'}]}
+        b={'issues':[{'excerpt':'second issue','reason':'unsupported'}]}
+        responses=[a,article,b,article,{'issues':[]}]
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), \
+             patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in responses]) as model:
+            self.assertEqual(e.practical_source_review(article,source,[],[],[]),article)
+        self.assertEqual(model.call_count,5)
+        self.assertIn('first issue',model.call_args_list[-1].args[0])
+        self.assertIn('second issue',model.call_args_list[-1].args[0])
 
     def test_pei_sources_are_relevant_curated_and_allowed(self):
         urls={u for u,_ in e.curated_candidates('Understanding PEI Abrasion Ratings for Tile Durability')}
