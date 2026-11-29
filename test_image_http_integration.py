@@ -73,11 +73,12 @@ class LocalHTTPImageTests(unittest.TestCase):
         self.candidate={'target':{'insert_at':pos},'webp':b'fake-local-only-webp','width':1200,'height':800,
             'alt':'Grout between adjacent tiles','candidate':{'artist':'A Photographer',
             'page':'https://commons.wikimedia.org/wiki/File:Tile.jpg','license_name':'CC0','license_url':images.CC0}}
-        self.polished={'title':'Tile guide','meta_description':'Summary','slug':'tile-guide'}
+        self.polished={'title':'Tile guide','seo_title':'Tile guide','primary_keyword':'tile guide','meta_description':'Summary','slug':'tile-guide'}
 
     def run_create(self):
         with patch.object(e,'WP','http://127.0.0.1:'+str(self.server.server_port)), \
              patch.dict(e.os.environ,{'WORDPRESS_USERNAME':'local','WORDPRESS_APP_PASSWORD':'local'}), \
+             patch.object(e,'set_and_verify_rankmath'),patch.object(e,'read_rankmath',return_value=e.seo_values(self.polished)), \
              patch.object(e,'wait_for_review') as review:
             e.create_review_draft(self.polished,self.content,4,self.candidate)
             return review.call_count
@@ -98,7 +99,7 @@ class LocalHTTPImageTests(unittest.TestCase):
         with self.assertRaises(e.Stop):self.run_create()
         self.assertIsNone(self.server.media)
         self.assertTrue(self.server.post['title']['raw'].startswith(e.HOLD))
-        self.assertEqual(self.server.post['content']['raw'],self.content)
+        self.assertEqual(self.server.post['content']['raw'],self.content+'\n'+e.SEO_MARKER)
         self.assertIn(('DELETE','/media/99'),self.server.calls)
 
 if __name__=='__main__': unittest.main()

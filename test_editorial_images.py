@@ -493,7 +493,7 @@ class ContextualImageTests(unittest.TestCase):
 
     def test_offline_last_resort_completes_draft_and_review_without_publishing(self):
         import copy
-        polished={'title':'Slip safety guide','meta_description':'A tile buyer guide','slug':'slip-safety-guide'}
+        polished={'title':'Slip safety guide','seo_title':'Slip safety guide','primary_keyword':'slip safety', 'meta_description':'A tile buyer guide','slug':'slip-safety-guide'}
         content=self.ARTICLE+'\n<!-- '+e.SOURCE_NOTE+' -->\n<!-- '+e.MARKER+' -->'
         with patch.dict(e.os.environ,{'GROQ_API_KEY':''}):
             chosen=e.choose_context_image(self.ARTICLE,topic=polished['title'],required_image=True)
@@ -518,7 +518,8 @@ class ContextualImageTests(unittest.TestCase):
                 return copy.deepcopy(state['post'])
             raise AssertionError('Unexpected API operation '+path)
         with patch.object(e,'wp',side_effect=wp),patch.object(e,'current_post',side_effect=lambda _pid:copy.deepcopy(state['post'])), \
-             patch.object(e,'upload_context_image',return_value=media),patch.object(e,'send') as send:
+             patch.object(e,'upload_context_image',return_value=media),patch.object(e,'set_and_verify_rankmath'), \
+             patch.object(e,'read_rankmath',return_value=e.seo_values(polished)),patch.object(e,'send') as send:
             e.create_review_draft(polished,content,4,chosen['image'])
         self.assertTrue(e.post_has_image(state['post']))
         self.assertEqual(state['post']['status'],'draft')
@@ -749,12 +750,12 @@ class ImageAttachmentTests(unittest.TestCase):
 class ImageHoldTests(unittest.TestCase):
     def test_image_draft_is_held_until_placement_succeeds(self):
         content='<p>Text.</p><p>'+e.SOURCE_NOTE+'</p><!-- '+e.MARKER+' -->'
-        polished={'title':'Tile guide','meta_description':'Summary','slug':'tile-guide'}
+        polished={'title':'Tile guide','seo_title':'Tile guide SEO','primary_keyword':'tile guide','meta_description':'Summary','slug':'tile-guide'}
         held={'id':5,'author':4,'status':'draft','title':{'raw':e.HOLD+'Tile guide'},
-              'content':{'raw':content},'featured_media':0,'slug':'tile-guide'}
+              'content':{'raw':content+'\n'+e.SEO_MARKER},'featured_media':0,'slug':'tile-guide'}
         with patch.object(e,'wp',return_value={'id':5}) as wp, \
              patch.object(e,'current_post',return_value=held), \
-             patch.object(e,'attach_context_image',side_effect=e.Stop('placement failed')), \
+             patch.object(e,'set_and_verify_rankmath'),patch.object(e,'attach_context_image',side_effect=e.Stop('placement failed')), \
              patch.object(e,'wait_for_review') as review:
             with self.assertRaises(e.Stop): e.create_review_draft(polished,content,4,{'example':True})
         self.assertTrue(wp.call_args.args[1]['title'].startswith(e.HOLD))
@@ -762,13 +763,14 @@ class ImageHoldTests(unittest.TestCase):
 
     def test_image_draft_released_only_after_verified_placement(self):
         content='<p>Text.</p><p>'+e.SOURCE_NOTE+'</p><!-- '+e.MARKER+' -->'
-        polished={'title':'Tile guide','meta_description':'Summary','slug':'tile-guide'}
+        polished={'title':'Tile guide','seo_title':'Tile guide SEO','primary_keyword':'tile guide','meta_description':'Summary','slug':'tile-guide'}
         held={'id':5,'author':4,'status':'draft','title':{'raw':e.HOLD+'Tile guide'},
-              'content':{'raw':content},'featured_media':0,'slug':'tile-guide'}
-        placed={**held,'content':{'raw':content+'<figure>image</figure>'}}
+              'content':{'raw':content+'\n'+e.SEO_MARKER},'featured_media':0,'slug':'tile-guide'}
+        placed={**held,'content':{'raw':content+'\n'+e.SEO_MARKER+'<figure>image</figure>'}}
         released={**placed,'title':{'raw':'Tile guide'}}
         with patch.object(e,'wp',return_value={'id':5}) as wp, \
              patch.object(e,'current_post',side_effect=[held,placed,released]), \
+             patch.object(e,'set_and_verify_rankmath'),patch.object(e,'read_rankmath',return_value=e.seo_values(polished)), \
              patch.object(e,'attach_context_image',return_value=placed), \
              patch.object(e,'wait_for_review') as review:
             e.create_review_draft(polished,content,4,{'example':True})

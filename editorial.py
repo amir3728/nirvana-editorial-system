@@ -23,6 +23,7 @@ SITE = 'https://nirvanaport.com'
 WP = SITE + '/wp-json/wp/v2'
 MODEL = 'gemini-3.1-flash-lite'
 MARKER = 'NIRVANA_EDITORIAL_SYSTEM_V1'
+SEO_MARKER = '<!-- NIRVANA_SEO_MANAGED_V1 -->'
 REJECTED = '[Rejected] '
 HOLD = '[Needs verification] '
 SOURCE_NOTE = 'We strive to use reliable sources for our content.'
@@ -430,6 +431,53 @@ def fingerprint(p):
     data={'id':p['id'],'author':p['author'],'status':p['status'],'title':title(p),'content':raw(p),'slug':p['slug'],'excerpt':p.get('excerpt',{}).get('raw',''),'featured_media':p.get('featured_media',0),'categories':p.get('categories',[]),'tags':p.get('tags',[])}
     return hashlib.sha256(json.dumps(data,sort_keys=True,ensure_ascii=False).encode()).hexdigest()[:16]
 
+SEO_FIELDS=('title','description','focus_keyword','robots','canonical','og_title','og_description','twitter_title','twitter_description')
+
+def rankmath_request(path,payload=None,method=None):
+    auth=base64.b64encode((required('WORDPRESS_USERNAME')+':'+required('WORDPRESS_APP_PASSWORD')).encode()).decode()
+    return api(SITE+'/wp-json/'+path,payload,{'Authorization':'Basic '+auth},method)[0]
+
+def seo_values(polished):
+    values={'title':polished.get('seo_title'),'description':polished.get('meta_description'),
+            'focus_keyword':polished.get('primary_keyword')}
+    for key,value in values.items():
+        if (not isinstance(value,str) or not value.strip() or len(value)>500 or
+                value!=value.strip() or '<' in value or '>' in value or re.search(r'%[a-z_][a-z_0-9]*%',value,re.I)):
+            raise Stop('Invalid SEO '+key+'; draft not created')
+    return values
+
+def read_rankmath(pid):
+    if type(pid)!=int or pid<=0: raise Stop('Invalid SEO post ID')
+    data=rankmath_request('wp-abilities/v1/abilities/rank-math/get-post-seo-meta/run?'+urlencode({'input[post_id]':pid}))
+    if not isinstance(data,dict) or data.get('post_id')!=pid or data.get('error'):
+        raise Stop('Rank Math SEO readback unavailable')
+    for field in SEO_FIELDS:
+        value=data.get(field)
+        if field=='robots':
+            if not isinstance(value,list) or not all(isinstance(x,str) for x in value):
+                raise Stop('Rank Math robots readback unavailable')
+        elif not isinstance(value,str): raise Stop('Rank Math '+field+' readback unavailable')
+    return {field:data[field] for field in SEO_FIELDS}
+
+def set_and_verify_rankmath(post,uid,expected):
+    if (not is_ours(post,uid) or post.get('status')!='draft' or
+            not title(post).startswith(HOLD) or SEO_MARKER not in raw(post)):
+        raise Stop('SEO target is not a verified held draft')
+    pid=post['id']
+    rankmath_request('rankmath/v1/updateMeta',{'objectType':'post','objectID':pid,'meta':{
+        'rank_math_title':expected['title'],'rank_math_description':expected['description'],
+        'rank_math_focus_keyword':expected['focus_keyword']}},'POST')
+    actual=read_rankmath(pid)
+    if any(actual[k]!=v for k,v in expected.items()):
+        raise Stop('Rank Math SEO readback mismatch; draft remains held')
+    return actual
+
+def review_fingerprint(post):
+    core=fingerprint(post)
+    if SEO_MARKER not in raw(post): return core
+    data={'post':core,'seo':read_rankmath(post['id'])}
+    return hashlib.sha256(json.dumps(data,sort_keys=True,ensure_ascii=False).encode()).hexdigest()[:16]
+
 def is_ours(p, user_id):
     return p.get('author')==user_id and MARKER in raw(p)
 
@@ -506,7 +554,7 @@ def wait_for_review(post, extra=''):
     pid=post.get('id')
     if type(pid)!=int or pid<=0: raise Stop('Invalid review target')
     preview=SITE+'/?p='+str(pid)+'&preview=true'
-    sig=fingerprint(post)
+    sig=review_fingerprint(post)
     if '<!-- NIRVANA_IMAGE_UNAVAILABLE -->' in raw(post):
         extra=('⚠️ برای این مقاله تصویر مناسب پیدا یا بررسی نشد؛ پیش‌نویس بدون تصویر است. '
                'پیش از تأیید، مناسب بودن مقاله بدون تصویر را هم بررسی کن.\n\n'
@@ -516,7 +564,8 @@ def wait_for_review(post, extra=''):
          '\n\nبررسی متن و منابع با هوش مصنوعی انجام شده و ممکن است خطا داشته باشد. '
          'برای اصلاح متن، دکمه درخواست اصلاح را بزن و بگو کدام بخش چگونه تغییر کند. '
          'از زدن تأیید تا اعلام نتیجه هم‌زمان در وردپرس ویرایش نکن؛ کنترل هم‌زمانی قطعی نیست. '
-         'فیلدهای جداگانه Rank Math در بررسی تغییرات دکمه نیستند.')
+         + ('فیلدهای سئوی Rank Math هم در بررسی تغییرات هستند.' if SEO_MARKER in raw(post) else
+            'فیلدهای جداگانه Rank Math در بررسی تغییرات دکمه نیستند.'))
     keyboard=[[{'text':'✅ تأیید و انتشار','callback_data':f'p:{pid}:{sig}'},
                {'text':'❌ رد','callback_data':f'x:{pid}:{sig}'}],
               [{'text':'✏️ درخواست اصلاح','callback_data':f'e:{pid}:{sig}'}]]+menu_keyboard()
@@ -630,7 +679,7 @@ def reply_edit_request(msg, uid):
     post=current_post(pid)
     def eligible(p):
         return (is_ours(p,uid) and p.get('status')=='draft' and
-                not title(p).startswith((HOLD,REJECTED)) and SOURCE_NOTE in raw(p) and fingerprint(p)==sig)
+                not title(p).startswith((HOLD,REJECTED)) and SOURCE_NOTE in raw(p) and review_fingerprint(p)==sig)
     if not eligible(post):
         send('⚠️ نسخه مقاله تغییر کرده یا آماده بررسی نیست؛ ابتدا نسخه تازه را درخواست کن. هیچ ویرایشی انجام نشد.',menu_keyboard()); return True
     content=raw(post); body=content.split('<h2>References</h2>',1)[0]
@@ -1469,6 +1518,26 @@ def generate(dry_run=False):
         _generation_free_only=previous
 
 
+def tavily_research_candidates(query):
+    """Additional discovery only: pages still undergo the normal safe fetch and review."""
+    key=os.environ.get('TAVILY_API_KEY','')
+    if not key or not isinstance(query,str) or not 3<=len(query)<=150:
+        return []
+    try:
+        data,_=api('https://api.tavily.com/search',
+                   {'query':query,'search_depth':'basic','max_results':10,
+                    'include_domains':list(TRUSTED_RESEARCH_DOMAINS)},
+                   {'Authorization':'Bearer '+key},'POST')
+        results=data.get('results',[]) if isinstance(data,dict) else []
+        if not isinstance(results,list): return []
+        return [(row['url'],str(row.get('title',''))[:160]) for row in results[:10]
+                if isinstance(row,dict) and isinstance(row.get('url'),str)
+                and trusted_research_url(row['url'])]
+    except (Stop,TypeError,ValueError):
+        print('Tavily research unavailable; continuing with other search paths.',flush=True)
+        return []
+
+
 def fetch_topic_sources(proposal):
     """Find bounded, independently hosted candidate sources for one topic."""
     queries=proposal.get('queries')
@@ -1501,6 +1570,7 @@ def fetch_topic_sources(proposal):
                 parser=BingResultLinks(); parser.feed(search_page); links+=parser.links
                 print('Using secondary search for a query.',flush=True)
             except Stop: pass
+        groups.append(tavily_research_candidates(query))
         groups.append(links)
     candidates=interleave_candidates(groups)
     sources=[]; domains=set()
@@ -1513,6 +1583,9 @@ def fetch_topic_sources(proposal):
             final, body, headers=fetch_public(u)
             host=urlparse(final).hostname or ''
             if not trusted_research_url(final) or any(host==x or host.endswith('.'+x) for x in excluded): continue
+            # A generic home page is not topic-specific evidence, and must not
+            # consume the limited source budget before useful technical pages.
+            if urlparse(final).path in ('','/'): continue
             # One excerpt per site; duplicate mirrors do not count as independent sources.
             domain='.'.join(host.lower().split('.')[-2:])
             txt=plain(body)
@@ -2196,32 +2269,40 @@ def attach_context_image(post, original_content, uid, candidate):
 
 
 def create_review_draft(polished,content,uid,image_candidate=None):
-    """Save a draft only, then send its actual saved version for approval."""
+    """Hold a new draft until image and Rank Math writes have been verified."""
     if SOURCE_NOTE not in content or MARKER not in content: raise Stop('Missing required review marker')
-    # A draft requiring an image remains held until placement and readback succeed.
-    expected_title=(HOLD if image_candidate is not None else '')+polished['title']
+    expected_seo=seo_values(polished)
+    content+='\n'+SEO_MARKER
+    expected_title=HOLD+polished['title']
     post=wp('/posts',{'title':expected_title,'content':content,'excerpt':polished['meta_description'],
                       'slug':polished['slug'],'featured_media':0,'status':'draft'},'POST')
     post=current_post(post['id'])
     if not is_ours(post,uid) or post.get('status')!='draft' or title(post)!=expected_title:
         raise Stop('Saved draft could not be verified; inspect WordPress')
-    if SOURCE_NOTE not in raw(post): raise Stop('Saved draft lost source note; inspect WordPress')
+    if SOURCE_NOTE not in raw(post) or SEO_MARKER not in raw(post): raise Stop('Saved draft lost marker; inspect WordPress')
     if post.get('featured_media') != 0: raise Stop('Saved draft unexpectedly has featured media; inspect WordPress')
     for item in re.findall(r'<!--\s*NIRVANA_TOPIC:([a-z0-9]+(?:-[a-z0-9]+)*)\s*-->',content):
         if topic_marker(item) not in raw(post): raise Stop('Saved draft lost topic marker; inspect WordPress')
+    set_and_verify_rankmath(post,uid,expected_seo)
     if image_candidate is not None:
         post=attach_context_image(post,content,uid,image_candidate)
-        current=current_post(post['id'])
-        if fingerprint(current)!=fingerprint(post) or title(current)!=expected_title:
-            raise Stop('Image draft changed before release; review not sent')
-        wp('/posts/'+str(post['id']),{'title':polished['title']},'POST')
-        released=current_post(post['id'])
-        if (not is_ours(released,uid) or released.get('status')!='draft' or
-                title(released)!=polished['title'] or raw(released)!=raw(post) or released.get('featured_media')!=0):
-            raise Stop('Image draft release could not be verified; review not sent')
-        post=released
-    wait_for_review(post)
-    print('Draft sent for explicit Telegram review; not published.')
+    current=current_post(post['id'])
+    if fingerprint(current)!=fingerprint(post) or title(current)!=expected_title:
+        raise Stop('Draft changed before release; review not sent')
+    actual=read_rankmath(post['id'])
+    if any(actual[k]!=v for k,v in expected_seo.items()):
+        raise Stop('SEO changed before release; review not sent')
+    wp('/posts/'+str(post['id']),{'title':polished['title']},'POST')
+    released=current_post(post['id'])
+    if (not is_ours(released,uid) or released.get('status')!='draft' or
+            title(released)!=polished['title'] or raw(released)!=raw(post) or
+            released.get('featured_media')!=post.get('featured_media')):
+        raise Stop('Draft release could not be verified; review not sent')
+    actual=read_rankmath(post['id'])
+    if any(actual[k]!=v for k,v in expected_seo.items()):
+        raise Stop('SEO changed after release; review not sent')
+    wait_for_review(released)
+    print('Draft and SEO sent for explicit Telegram review; not published.')
 
 
 def callback(cb, uid):
@@ -2241,7 +2322,7 @@ def callback(cb, uid):
         except Stop: pass
         post=current_post(pid)
         if (not is_ours(post,uid) or post.get('status')!='draft' or
-            title(post).startswith((HOLD,REJECTED)) or SOURCE_NOTE not in raw(post) or fingerprint(post)!=sig):
+            title(post).startswith((HOLD,REJECTED)) or SOURCE_NOTE not in raw(post) or review_fingerprint(post)!=sig):
             send('⚠️ نسخه مقاله تغییر کرده یا آماده بررسی نیست؛ /review را بفرست. هیچ ویرایشی انجام نشد.',menu_keyboard()); return
         telegram('sendMessage',{'chat_id':chat_id(),
             'text':'✏️ درخواست اصلاح برای «'+plain(title(post))[:180]+'»\n\n'
@@ -2258,7 +2339,7 @@ def callback(cb, uid):
         try:
             post=current_post(pid)
             if (not is_ours(post,uid) or post.get('status')!='draft' or
-                title(post).startswith((HOLD,REJECTED)) or fingerprint(post)!=sig or SOURCE_NOTE not in raw(post)):
+                title(post).startswith((HOLD,REJECTED)) or review_fingerprint(post)!=sig or SOURCE_NOTE not in raw(post)):
                 send('⚠️ نوشته تغییر کرده یا آماده انتشار نیست. هیچ تغییری انجام نشد؛ /review را بفرست.',menu_keyboard()); return
             if action=='x':
                 result=wp('/posts/'+str(pid),{'title':REJECTED+title(post)},'POST')

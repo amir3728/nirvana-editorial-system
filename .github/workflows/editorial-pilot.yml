@@ -45,7 +45,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run safety tests
-        run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_practical_approval.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py test_bot_menu.py test_topic_plan.py test_wp_bridge_poll.py test_catalogue_images.py test_telegram_edits.py test_edit_button.py
+        run: python3 -m unittest -q test_editorial.py test_publication_gap.py test_practical_approval.py test_fetch_security_gap.py test_pinned_fetch_prototype.py test_pinned_fetch_tls.py test_bot_menu.py test_topic_plan.py test_wp_bridge_poll.py test_catalogue_images.py test_telegram_edits.py test_edit_button.py test_seo_and_research.py
       - name: Test contextual image handling
         if: (github.event_name == 'workflow_dispatch' && (inputs.operation == 'generate' || inputs.operation == 'dry-run' || inputs.operation == 'dry-run-audit' || inputs.operation == 'context-image-test')) || (github.event_name == 'schedule' && github.event.schedule == '17 6 * * *')
         run: |
@@ -55,6 +55,8 @@ jobs:
         run: |
           php -l wp-telegram-bridge/nirvana-telegram-bridge.php
           php test_wp_bridge.php
+          php -l wp-sitemap-cache/nirvana-sitemap-cache.php
+          php test_sitemap_cache.php
       - name: Generate draft or process decisions
         env:
           TAVILY_API_KEY: ${{ ((github.event_name == 'schedule' && github.event.schedule == '17 6 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.operation == 'generate' || inputs.operation == 'dry-run' || inputs.operation == 'context-image-test'))) && secrets.TAVILY_API_KEY || '' }}

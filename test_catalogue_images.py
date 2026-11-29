@@ -16,21 +16,27 @@ class CatalogueImageTests(unittest.TestCase):
         for url,width in [('https://evil.example/img-render.webp',1024),(e.SITE+'/wp-content/uploads/img-render.webp',100)]:
             with self.assertRaises(e.Stop): e.catalogue_image({'article_html':''},[{'title':'X','permalink':e.SITE+'/tiles/x/','gallery':[{'url':url,'width':width,'height':1024}]}])
     def test_draft_without_image_is_sent_for_review(self):
+        import copy
         content='<p>Useful text.</p><p>'+e.SOURCE_NOTE+'</p><!-- '+e.MARKER+' -->'
-        polished={'title':'X','meta_description':'A guide','slug':'x'}
-        saved={'id':5,'author':4,'status':'draft','title':{'raw':'X'},
-               'content':{'raw':content},'featured_media':0}
-        with patch.object(e,'wp',return_value={'id':5}) as wp, \
-             patch.object(e,'current_post',return_value=saved), \
-             patch.object(e,'wait_for_review') as review, \
-             patch.object(e,'catalogue_image',side_effect=AssertionError('must not select rejected renders')):
+        polished={'title':'X','seo_title':'X SEO','primary_keyword':'tile','meta_description':'A guide','slug':'x'}
+        state={}
+        def wp(path,payload=None,method=None):
+            if path=='/posts':
+                state.update({'id':5,'author':4,'status':'draft','title':{'raw':payload['title']},
+                  'content':{'raw':payload['content']},'excerpt':{'raw':payload['excerpt']},
+                  'slug':'x','featured_media':0,'categories':[],'tags':[]})
+                return {'id':5}
+            state['title']['raw']=payload['title'];return copy.deepcopy(state)
+        seo=e.seo_values(polished)
+        with patch.object(e,'wp',side_effect=wp),patch.object(e,'current_post',side_effect=lambda _:copy.deepcopy(state)), \
+             patch.object(e,'set_and_verify_rankmath'),patch.object(e,'read_rankmath',return_value=seo), \
+             patch.object(e,'wait_for_review') as review:
             e.create_review_draft(polished,content,4)
-        payload=wp.call_args.args[1]
-        self.assertEqual(payload['status'],'draft')
-        self.assertEqual(payload['featured_media'],0)
-        self.assertEqual(payload['content'],content)
-        self.assertNotIn('<img',payload['content'])
-        review.assert_called_once_with(saved)
+        self.assertEqual(state['status'],'draft')
+        self.assertEqual(state['featured_media'],0)
+        self.assertIn(e.SEO_MARKER,state['content']['raw'])
+        self.assertNotIn('<img',state['content']['raw'])
+        review.assert_called_once()
 
     def test_image_free_draft_still_requires_marker_and_verified_readback(self):
         polished={'title':'X','meta_description':'A guide','slug':'x'}
