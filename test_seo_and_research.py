@@ -36,6 +36,15 @@ class RankMathTests(unittest.TestCase):
         self.assertEqual(path,'rankmath/v1/updateMeta');self.assertEqual(method,'POST')
         self.assertEqual(payload['meta']['rank_math_focus_keyword'],'tile guide')
         self.assertIn('get-post-seo-meta/run?',request.call_args_list[1].args[0])
+    def test_rank_math_entity_encoding_compares_rendered_text_not_raw_escaping(self):
+        expected={'title':"Tile & Ceramic Buyer's Guide",'description':'Tile & stone','focus_keyword':'tile'}
+        actual={'title':"Tile &amp; Ceramic Buyer's Guide",'description':'Tile &amp; stone','focus_keyword':'tile'}
+        self.assertTrue(e.seo_matches(actual,expected))
+        self.assertFalse(e.seo_matches({**actual,'focus_keyword':'other'},expected))
+        self.assertEqual(e.seo_values({'seo_title':'Tile &amp; stone','meta_description':'Guide','primary_keyword':'tile'})['title'],'Tile & stone')
+        with self.assertRaises(e.Stop):
+            e.seo_values({'seo_title':'Tile &lt;script&gt;','meta_description':'Guide','primary_keyword':'tile'})
+
     def test_mismatch_and_denial_do_not_count_as_verified(self):
         wrong={**self.full,'focus_keyword':''}
         with patch.object(e,'rankmath_request',side_effect=[{},wrong]),self.assertRaises(e.Stop):

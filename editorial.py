@@ -442,7 +442,7 @@ def seo_values(polished):
             'focus_keyword':polished.get('primary_keyword')}
     for key,value in values.items():
         if not isinstance(value,str): raise Stop('Invalid SEO '+key+'; draft not created')
-        value=value.strip()
+        value=html.unescape(value).strip()
         if (not value or len(value)>500 or '<' in value or '>' in value or
                 re.search(r'%[a-z_][a-z_0-9]*%',value,re.I)):
             raise Stop('Invalid SEO '+key+'; draft not created')
@@ -462,6 +462,12 @@ def read_rankmath(pid):
         elif not isinstance(value,str): raise Stop('Rank Math '+field+' readback unavailable')
     return {field:data[field] for field in SEO_FIELDS}
 
+def seo_matches(actual,expected):
+    # Rank Math escapes ampersands in stored metadata (e.g. & -> &amp;).
+    # Compare decoded text, not arbitrary fuzzy or whitespace-normalized values.
+    return all(isinstance(actual.get(k),str) and html.unescape(actual[k])==v
+               for k,v in expected.items())
+
 def set_and_verify_rankmath(post,uid,expected):
     if (not is_ours(post,uid) or post.get('status')!='draft' or
             not title(post).startswith(HOLD) or SEO_MARKER not in raw(post)):
@@ -471,7 +477,7 @@ def set_and_verify_rankmath(post,uid,expected):
         'rank_math_title':expected['title'],'rank_math_description':expected['description'],
         'rank_math_focus_keyword':expected['focus_keyword']}},'POST')
     actual=read_rankmath(pid)
-    if any(actual[k]!=v for k,v in expected.items()):
+    if not seo_matches(actual,expected):
         raise Stop('Rank Math SEO readback mismatch; draft remains held')
     return actual
 
@@ -2293,7 +2299,7 @@ def create_review_draft(polished,content,uid,image_candidate=None):
     if fingerprint(current)!=fingerprint(post) or title(current)!=expected_title:
         raise Stop('Draft changed before release; review not sent')
     actual=read_rankmath(post['id'])
-    if any(actual[k]!=v for k,v in expected_seo.items()):
+    if not seo_matches(actual,expected_seo):
         raise Stop('SEO changed before release; review not sent')
     wp('/posts/'+str(post['id']),{'title':polished['title']},'POST')
     released=current_post(post['id'])
@@ -2302,7 +2308,7 @@ def create_review_draft(polished,content,uid,image_candidate=None):
             released.get('featured_media')!=post.get('featured_media')):
         raise Stop('Draft release could not be verified; review not sent')
     actual=read_rankmath(post['id'])
-    if any(actual[k]!=v for k,v in expected_seo.items()):
+    if not seo_matches(actual,expected_seo):
         raise Stop('SEO changed after release; review not sent')
     wait_for_review(released)
     print('Draft and SEO sent for explicit Telegram review; not published.')
