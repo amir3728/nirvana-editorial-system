@@ -16,3 +16,8 @@ if isinstance(plugins,list): print('SEO/cache plugins',[(p.get('plugin'),p.get('
 for route in ('nirvana-editorial/v1/seo/305','wp/v2/settings?context=edit'):
  status,obj=get(route); print('ROUTE',route,'status',status, 'SEO setting keys:',[k for k in obj if 'rank' in k.lower() or 'sitemap' in k.lower()] if isinstance(obj,dict) else [])
 print('Read-only audit: no post, setting, message or media was modified.')
+for route in ('wp-abilities/v1/abilities/rank-math/get-post-seo-meta', 'wp-abilities/v1/abilities/rank-math/get-post-seo-meta/run?input%5Bpost_id%5D=305', 'wp-abilities/v1/abilities/rank-math/get-sitemap-status/run'):
+ status,obj=get(route); print('ABILITY',route,'status',status)
+ if isinstance(obj,dict):
+  print('ABILITY data', {k:obj.get(k) for k in ('name','post_id','title','description','focus_keyword','seo_score','error','code','message','enabled') if k in obj})
+print('Rank Math role:',bool(caps.get('rank_math_onpage_general')),'sitemap role:',bool(caps.get('rank_math_sitemap')))
