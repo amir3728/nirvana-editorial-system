@@ -106,7 +106,9 @@ PRACTICAL_STYLE_RULES = (
     "actually supports the nearby statement and helps readers; do not add a mandatory references list. "
     "Water absorption is not waterproofing, slip resistance or proof of suitability for a wet area or exterior; "
     "avoid recommendations based only on absorption class. Never claim low absorption prevents water reaching "
-    "the substrate. Use abbreviations such as WTR only when the evidence actually defines them. "
+    "the substrate or is universally required for every wet area. Meeting an absorption threshold alone does "
+    "not grant the right to use a certification mark. Do not state a specific laboratory test duration or method "
+    "unless the supplied source directly establishes it. Use abbreviations such as WTR only when the evidence actually defines them. "
     "PEI describes abrasion resistance, not slip resistance; never label a PEI class as a slip rating. "
     "Do not infer slip resistance or durability from finish alone, or specify grout joints solely "
     "from a matte or glossy finish. Distinguish product-specific guidance from universal advice. "
@@ -1710,12 +1712,20 @@ def absorption_source_issues(article, sources):
     """
     fields=[str(article.get(k,'')) for k in ('title','seo_title','meta_description','article_html')]
     text=plain(' '.join(fields))
+    text=re.sub(r'[\u2010-\u2015\u2212]', '-', text)
     issues=[]
     if re.search(r'\bWTR\b',text) and not any(re.search(r'\bWTR\b',str(s.get('text',''))) for s in sources):
         issues.append({'excerpt':'WTR','reason':'The supplied source excerpts do not establish this abbreviation; use water absorption instead.'})
+    source_text=' '.join(str(s.get('text','')) for s in sources)
+    if (re.search(r'\b(?:water absorption|ASTM\s*C373)\b',text,re.I) and
+            re.search(r'\b(?:24[-\s]?(?:hour|hours|hr))\b',text,re.I) and
+            not re.search(r'\b(?:24[-\s]?(?:hour|hours|hr))\b',source_text,re.I)):
+        issues.append({'excerpt':'24-hour test duration','reason':'The supplied excerpts do not establish this particular duration; omit it.'})
     patterns=(
         r'\b(?:water )?absorption(?: ratings?)?\b[^.!?]{0,100}\b(?:determine|determines|guarantee|guarantees|ensure|ensures)\b[^.!?]{0,100}\b(?:suitab\w*|wet|outdoor|exterior)',
         r'\b(?:low|lower|low[- ]water) absorption\b[^.!?]{0,100}\b(?:keep|keeps|prevent|prevents|stop|stops|block|blocks)\b[^.!?]{0,100}\b(?:water|moisture)\b',
+        r'\b(?:low|lower) (?:water )?absorption\b[^.!?]{0,100}\b(?:necessary|required|essential)\b[^.!?]{0,100}\b(?:wet|outdoor|exterior|shower)',
+        r'\b(?:meet|meets|meeting)\b[^.!?]{0,80}\b(?:limit|threshold|rating)\b[^.!?]{0,100}\b(?:can|may) carry\b[^.!?]{0,80}\b(?:certification|certified)\b',
         r'\b(?:impervious|vitreous|low[- ]absorption)\b[^.!?]{0,120}\b(?:suitable|recommended|works well|use[d]?|choos\w*|provide[s]?)\b[^.!?]{0,120}\b(?:outdoor|exterior|wet areas?|showers?|pool|bathroom|humidity|stability)',
         r'\b(?:impervious|vitreous)\b[^!?]{0,120}\b(?:suitable|recommended)\b[^!?]{0,90}\b(?:freez\w*|frozen|crack\w*|these conditions|water ingress)',
         r'\b(?:use|choose|aim for|select)\b[^.!?]{0,60}\b(?:impervious|vitreous)\b[^.!?]{0,120}\b(?:outdoor|exterior|wet areas?|showers?|pool|bathroom|humidity|stability)',

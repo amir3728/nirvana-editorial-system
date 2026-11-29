@@ -100,6 +100,12 @@ class AbsorptionScreenTests(unittest.TestCase):
         issues=e.absorption_source_issues(article,[{'text':'Water absorption is a measurable property.'}])
         self.assertGreaterEqual(len(issues),4)
         self.assertTrue(any(x['excerpt']=='WTR' for x in issues))
+    def test_flags_unverified_test_duration_and_universal_wet_area_claim(self):
+        article={'title':'Absorption', 'article_html':'<p>Low water absorption is necessary for wet-area use.</p><p>The test takes 24-hour immersion.</p><p>Products that meet this limit can carry the PTCA certification mark.</p>'}
+        issues=e.absorption_source_issues(article,[{'text':'A water absorption threshold.'}])
+        self.assertGreaterEqual(len(issues),3)
+        self.assertTrue(any('24-hour' in x['excerpt'] for x in issues))
+
     def test_supported_description_and_negated_suitability_not_flagged(self):
         article={'title':'Water absorption','meta_description':'Water absorption alone does not determine suitability.',
                  'article_html':'<p>Check the product test result and installation guidance.</p>'}
