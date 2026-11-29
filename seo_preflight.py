@@ -44,6 +44,13 @@ def main():
     except Exception as err:
         failure=err
         print('SAFE STOP: production draft path failed:',type(err).__name__,str(err)[:180],flush=True)
+        if created:
+            try:
+                actual=e.read_rankmath(created[0]); expected=e.seo_values(polished)
+                print('Test values expected:',repr(expected),flush=True)
+                print('Test values observed:',repr({k:actual[k] for k in expected}),flush=True)
+            except Exception:
+                print('Test metadata details unavailable.',flush=True)
     finally:
         for pid in created:
             try:
