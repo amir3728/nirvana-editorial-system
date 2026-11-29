@@ -104,5 +104,15 @@ class AbsorptionScreenTests(unittest.TestCase):
         article={'title':'Water absorption','meta_description':'Water absorption alone does not determine suitability.',
                  'article_html':'<p>Check the product test result and installation guidance.</p>'}
         self.assertEqual(e.absorption_source_issues(article,[{'text':'Water absorption is measurable.'}]),[])
+    def test_remove_unverified_abbreviation_preserves_link_target(self):
+        article={'title':'Water Absorption (WTR)', 'seo_title':'WTR guide',
+                 'meta_description':'About WTR','primary_keyword':'WTR rating',
+                 'article_html':'<p><a href="https://example.com/WTR">WTR</a> explained.</p>'}
+        result=e.remove_unverified_wtr(article,[{'text':'absorption'}])
+        self.assertEqual(result['title'],'Water Absorption')
+        self.assertEqual(result['seo_title'],'water absorption guide')
+        self.assertEqual(result['article_html'],'<p><a href="https://example.com/WTR">water absorption</a> explained.</p>')
+        self.assertEqual(e.remove_unverified_wtr(article,[{'text':'WTR defined'}]),article)
+
     def test_abbreviation_allowed_if_source_explains_it(self):
         self.assertEqual(e.absorption_source_issues({'title':'WTR','article_html':''},[{'text':'WTR denotes a test result.'}]),[])
