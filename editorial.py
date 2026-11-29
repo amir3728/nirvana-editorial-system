@@ -441,9 +441,12 @@ def seo_values(polished):
     values={'title':polished.get('seo_title'),'description':polished.get('meta_description'),
             'focus_keyword':polished.get('primary_keyword')}
     for key,value in values.items():
-        if (not isinstance(value,str) or not value.strip() or len(value)>500 or
-                value!=value.strip() or '<' in value or '>' in value or re.search(r'%[a-z_][a-z_0-9]*%',value,re.I)):
+        if not isinstance(value,str): raise Stop('Invalid SEO '+key+'; draft not created')
+        value=value.strip()
+        if (not value or len(value)>500 or '<' in value or '>' in value or
+                re.search(r'%[a-z_][a-z_0-9]*%',value,re.I)):
             raise Stop('Invalid SEO '+key+'; draft not created')
+        values[key]=value
     return values
 
 def read_rankmath(pid):

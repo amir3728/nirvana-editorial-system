@@ -64,6 +64,11 @@ class RankMathTests(unittest.TestCase):
         with patch.object(e,'rankmath_request') as req:
             self.assertEqual(e.review_fingerprint(self.p),e.fingerprint(self.p))
             req.assert_not_called()
+    def test_seo_values_trim_harmless_surrounding_whitespace(self):
+        values=e.seo_values({'seo_title':'  Tile guide  ','meta_description':' Useful guide ',
+                             'primary_keyword':' tile guide '})
+        self.assertEqual(values,{'title':'Tile guide','description':'Useful guide','focus_keyword':'tile guide'})
+
     def test_invalid_values_do_not_create_draft(self):
         polished={'title':'Example','slug':'example','seo_title':'','meta_description':'Description','primary_keyword':'tile'}
         with patch.object(e,'wp') as wp,self.assertRaises(e.Stop):
