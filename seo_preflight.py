@@ -10,8 +10,8 @@ import editorial as e
 def main():
     marker='NIRVANA_TEMP_SEO_CONTRACT_'+uuid.uuid4().hex
     subject='[TEMP SEO TEST - DO NOT PUBLISH]'
-    polished={'title':subject,'seo_title':'Tile SEO Contract Test 314159',
-              'meta_description':'Temporary SEO contract test description. Never publish.',
+    polished={'title':subject,'seo_title':"Tile & Ceramic Buyer's Guide – Contract Test 314159",
+              'meta_description':"Temporary & unpublished buyer's guide: never publish.",
               'primary_keyword':'tile contract test', 'slug':'temp-seo-'+uuid.uuid4().hex}
     content='<p>Temporary diagnostic draft. Never publish.</p><p>'+e.SOURCE_NOTE+'</p><!-- '+e.MARKER+' -->\n<!-- '+marker+' -->'
     me=e.wp('/users/me?context=edit'); uid=me.get('id')
