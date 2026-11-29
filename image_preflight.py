@@ -65,9 +65,29 @@ def main(article=None, topic=''):
         try:
             rows=images.discover_tavily_pexels('ceramic tile floor',key)
             print('Tavily Pexels name-or-ID candidates:',len(rows),flush=True)
-            if rows: print('Pexels candidate source:',rows[0]['page'],'credit:',rows[0].get('artist') or ('Pexels #'+rows[0]['photo_id']),flush=True)
+            if rows:
+                print('Pexels candidate source:',rows[0]['page'],'credit:',rows[0].get('artist') or ('Pexels #'+rows[0]['photo_id']),flush=True)
+                pexels_target={'id':0,'heading':'Tile floors','text':'Ceramic tile floors and their appearance.',
+                               'insert_at':0,'visual':'A ceramic tile floor','query':'ceramic tile floor',
+                               'general_query':'tile floor','topic':'Ceramic tile floors'}
+                with patch.object(images,'plan',return_value=pexels_target), \
+                     patch.object(images,'discover_tavily_pexels',return_value=rows), \
+                     patch.object(images,'discover_photo_directory',return_value=[]), \
+                     patch.object(images,'discover_openverse',return_value=[]), \
+                     patch.object(images,'discover',return_value=[]), \
+                     patch.dict(images.os.environ,{'PEXELS_API_KEY':''}):
+                    actual=e.choose_context_image(article,topic='Ceramic tile floors')
+                print('Pexels-only live pipeline:',actual['status'],flush=True)
+                if actual.get('image'):
+                    picked=actual['image']; credit=picked['candidate'].get('artist') or ('Pexels #'+picked['candidate']['photo_id'])
+                    print('Pexels-only selected:',picked['candidate']['page'],'credit:',credit,'WebP bytes:',len(picked['webp']),flush=True)
         except Exception as exc:
             print('Tavily Pexels probe error:',images.error_kind(exc),flush=True)
+    with patch.dict(images.os.environ,{'GROQ_API_KEY':''}):
+        offline=e.choose_context_image(article,topic='Slip resistance tile floor',required_image=True)
+    print('No-vision offline fallback:',offline['status'],flush=True)
+    if offline.get('image'):
+        picked=offline['image'];print('Offline fallback source:',picked['candidate']['page'],'WebP bytes:',len(picked['webp']),flush=True)
     print('No post, media, or message created.',flush=True)
 
 
