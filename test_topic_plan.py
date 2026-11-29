@@ -498,6 +498,22 @@ class PracticalSourceAndSiteTests(unittest.TestCase):
         self.assertIn('first issue',model.call_args_list[-1].args[0])
         self.assertIn('second issue',model.call_args_list[-1].args[0])
 
+    def test_source_correction_repairs_verbatim_before_fact_recheck(self):
+        import json
+        copied='these fourteen words come directly from the source and should not appear unchanged in the article at all'
+        base={'title':'Tile finish','seo_title':'Tile finish','meta_description':'Tile finish',
+              'slug':'tile-finish','primary_keyword':'tile finish','article_html':'<p>'+('originalword '*240)+'</p>'}
+        correction={**base,'article_html':'<p>'+copied+' '+('word '*230)+'</p>'}
+        final={**base,'article_html':'<p>'+('differentword '*240)+'</p>'}
+        source=[{'url':'https://one.example/a','title':'Tile','text':copied}]
+        answers=[{'issues':[{'excerpt':'old claim','reason':'unsupported'}]},correction,
+                 {'article_html':final['article_html']},{'issues':[]}]
+        with patch.dict(e.os.environ,{'NIRVANA_SIMPLE_QA':'true'}), \
+             patch.object(e,'gemini',side_effect=[(json.dumps(x),{}) for x in answers]) as model:
+            self.assertEqual(e.practical_source_review(base,source,[],[],[]),final)
+        self.assertEqual(model.call_count,4)
+        self.assertIn('previous_issues',model.call_args_list[-1].args[0])
+
     def test_pei_sources_are_relevant_curated_and_allowed(self):
         urls={u for u,_ in e.curated_candidates('Understanding PEI Abrasion Ratings for Tile Durability')}
         self.assertIn('https://www.lworldtiles.com/pei-do-you-know-what-it-is-how-abrasion-resistance-determine',urls)

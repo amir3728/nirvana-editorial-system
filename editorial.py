@@ -1795,6 +1795,10 @@ def practical_source_review(article, sources, internal_pages, internal_products,
              json.dumps({'evidence':evidence,'allowed_links':urls,'article':article,'issues':issues},ensure_ascii=False))
         article=json_response(gemini(fix,json_mode=True)[0],'practical source correction')
         validate_article(article,urls)
+        # Correct source overlap after a factual rewrite, then recheck facts on
+        # the next pass. Never treat a plagiarism repair as factual validation.
+        article=revise_if_verbatim(article,sources,json.dumps(
+            {'evidence':evidence,'allowed_links':urls},ensure_ascii=False),urls)
         originality_check(article['article_html'],sources)
         risky_wording_check(article['article_html'])
     raise Stop('Practical source check did not finish')
